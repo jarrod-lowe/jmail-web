@@ -38,8 +38,8 @@ Why:
 - **In jmail-core:** a wrapped app that carries its own files has a different origin, so the API would need
   CORS. Logging in would go through the system's browser, with its own return address in Cognito.
 
-**Reasons to add them:** being the iPhone's default mail app, full offline use, or a failed
-[device test](#the-device-test).
+**The reason to add them** would be a failed [device test](#the-device-test). Being the iPhone's default mail
+app and full offline use aren't needed (the owner, 2026-12-27).
 
 ## Rules that keep the choice open
 
@@ -49,24 +49,16 @@ Why:
 
 ## The device test
 
-Before building the real app, put a small throwaway one, with invented mail, on an iPhone, an Android phone
-and a Mac. It needs nothing from core except a test login.
-
-| Try | Looking for |
-| --- | --- |
-| A list of 50,000 threads | Smooth scrolling, and a jump to any date |
-| Badly made HTML email | Readable on a phone, and contained in its frame |
-| A notification | Arrives with the app closed, and opens the right thread |
-| A passkey login | Works in the installed app, and comes back to it |
-| Writing a reply | Selecting, pasting and autocorrect behave |
-| Leaving it unused for two weeks | Whether login and stored mail survive |
+Before building the real app, a small throwaway one with invented mail goes on an iPhone, an Android phone
+and a Mac. **[DEVICE-TEST.md](DEVICE-TEST.md) is the plan:** what is tried, what counts as a pass, and what
+happens if something fails. Logging in is the biggest risk, on iPhone.
 
 ## Decisions for the owner
 
-| | Suggestion |
+| | Suggestion or decision |
 | --- | --- |
 | 1. Accept this proposal | Yes, if the device test passes |
-| 2. Is being the iPhone's default mail app, or full offline use, a must? | If so, plan for wrappers from the start |
+| 2. Is being the iPhone's default mail app, or full offline use, a must? | **Decided 2026-12-27: neither is** |
 | 3. What works offline | Recent mail can be read, and simple actions wait to be sent. No offline search |
 | 4. The toolkit | Choose it with the device test, by trying the list and the reply box |
 | 5. The web address | Before anyone enrols. Installed apps and notifications belong to the app's address, and passkeys to the login page's |
