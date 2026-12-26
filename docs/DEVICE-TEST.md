@@ -1,6 +1,6 @@
 # The device test: plan
 
-**Planned on 2026-12-27. Nothing is built.** It answers one question before the real app is started: is
+**Planned on 2026-12-27. Nothing is built, and other design work comes first** (the owner). It answers one question before the real app is started: is
 [one installable web app](PLATFORMS.md) good enough on an iPhone, an Android phone and a Mac?
 
 It is a throwaway, in `spikes/device-test/`. **All its mail is invented**, and none of its code goes into the
@@ -10,7 +10,7 @@ real app.
 
 | | Tests | Needs | When |
 | --- | --- | --- | --- |
-| **Part 1** | List, email display, notifications, writing, storage | GitHub Pages. No AWS and no cost | Any time |
+| **Part 1** | List, email display, notifications, writing, storage | GitHub Pages. No AWS and no cost | After the other design work |
 | **Part 2** | Logging in with a passkey | The test user pool from [core's PR 2.1](https://github.com/jarrod-lowe/jmail-core/blob/main/docs/design/IMPLEMENTATION-PLAN.md#goal-2-log-in-and-call-the-api), and an app client that returns to the test page | As soon as that PR is deployed |
 
 **Part 2 is the bigger risk.** There are old reports of logins on iPhone finishing in Safari and not in the

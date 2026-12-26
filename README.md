@@ -10,7 +10,7 @@ The user interface for jmail, a personal messaging service. It talks only to the
 
 - **Proposed:** [one installable web app for every system](docs/PLATFORMS.md).
 - **Not decided:** the toolkit, the look, and what works offline.
-- **Next:** the [device test](docs/DEVICE-TEST.md), which is planned but not built.
+- **Next:** other design work, then the [device test](docs/DEVICE-TEST.md), which is planned but not built.
 
 ## What belongs where
 
