@@ -10,7 +10,7 @@ The user interface for jmail, a personal messaging service. It talks only to the
 
 - **Proposed:** [one installable web app for every system](docs/PLATFORMS.md).
 - **Not decided:** the toolkit, the look, and what works offline.
-- **Next:** the [device test](docs/PLATFORMS.md#the-device-test).
+- **Next:** the [device test](docs/DEVICE-TEST.md), which is planned but not built.
 
 ## What belongs where
 
@@ -28,5 +28,6 @@ If the UI needs something the API doesn't offer, change the API's design in jmai
 
 1. [CLAUDE.md](CLAUDE.md): the working rules. They apply to people too.
 2. [docs/PLATFORMS.md](docs/PLATFORMS.md): which systems it runs on, how, and what that costs.
-3. jmail-core's [concept](https://github.com/jarrod-lowe/jmail-core/blob/main/docs/design/CONCEPT.md)
+3. [docs/DEVICE-TEST.md](docs/DEVICE-TEST.md): the plan for trying it on real devices first.
+4. jmail-core's [concept](https://github.com/jarrod-lowe/jmail-core/blob/main/docs/design/CONCEPT.md)
    and [client protocol](https://github.com/jarrod-lowe/jmail-core/blob/main/docs/design/architecture/PROTOCOL.md).
