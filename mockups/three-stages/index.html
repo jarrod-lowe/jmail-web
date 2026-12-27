@@ -200,8 +200,8 @@ html:has(.days){scroll-padding-top:calc(var(--top) + 72px)}
 .cardbar .boxes button{display:flex;align-items:center;justify-content:center;gap:9px;min-height:50px;font-size:15px}.cardbar .boxes [data-w=arch]{flex:1.25}.cardbar kbd{margin:0}.bar6 kbd{color:inherit;background:none;border-color:currentColor}}
 .isopen:not(.fold)>.line .side{display:none}
 @media(min-width:1000px) and (hover:hover){.line:hover .strip{opacity:1;pointer-events:auto}}
-/* touch and small screens: any card slides left and uncovers its boxes; Move does the same */
-@media(max-width:999px){.strip{display:none}
+/* small screens, and any that can be touched, however wide: any card slides left and uncovers its boxes; Move does the same */
+@media(max-width:999px),(any-pointer:coarse){.strip{display:none}
 .line{overflow:clip}.face{grid-template-columns:minmax(0,1fr) 50px;position:relative;z-index:1;touch-action:pan-y;transition:transform .2s cubic-bezier(.2,.7,.3,1)}
 .tray{display:flex;flex-direction:column;position:absolute;inset:0 0 0 auto;width:300px;visibility:hidden}.tray p{font-size:13px;font-weight:650;line-height:15px;padding:7px 0 0;text-align:center}.tray .boxes{flex:1}
 .out .tray,.drag .tray{visibility:visible}.out .face{transform:translateX(-300px)}.drag .face{transition:none}
@@ -1295,7 +1295,7 @@ let gAt = 0;
 let drag = null, swallow = 0, press = null;
 /* Some phones drop the first tap after a quick flick, so a box in a tray answers to the finger lifting, and ignores the click that may follow. */
 document.addEventListener('pointerup', e => { const p = press, b = e.target.closest?.('.tray button'); press = null; if (!p || p.b !== b || Math.hypot(e.clientX - p.x, e.clientY - p.y) > 12) return; b.click(); swallow = Date.now() + 400; });
-document.addEventListener('pointerdown', e => { drag = null; swallow = 0; press = e.pointerType === 'touch' && e.isPrimary && e.target.closest?.('.tray button') ? { b: e.target.closest('.tray button'), x: e.clientX, y: e.clientY } : null; if (e.pointerType !== 'touch' || !e.isPrimary || e.clientX < 24 || e.target.closest?.('input, textarea')) return; const f = e.target.closest?.('.face'), l = f?.parentElement, t = l?.querySelector('.tray'); if (!t || !t.offsetWidth) return;
+document.addEventListener('pointerdown', e => { drag = null; swallow = 0; press = e.pointerType !== 'mouse' && e.isPrimary && e.target.closest?.('.tray button') ? { b: e.target.closest('.tray button'), x: e.clientX, y: e.clientY } : null; if (e.pointerType === 'mouse' || !e.isPrimary || e.clientX < 24 || e.target.closest?.('input, textarea')) return; const f = e.target.closest?.('.face'), l = f?.parentElement, t = l?.querySelector('.tray'); if (!t || !t.offsetWidth) return;
   drag = { f, l, key: l.querySelector('[data-a=tray]').dataset.k, w: t.offsetWidth, x: e.clientX, y: e.clientY, at: e.timeStamp, id: e.pointerId, on: false, from: l.classList.contains('out') ? -t.offsetWidth : 0 }; drag.pos = drag.from; });
 document.addEventListener('pointermove', e => { const d = drag; if (!d || e.pointerId !== d.id) return; const dx = e.clientX - d.x, dy = e.clientY - d.y;
   if (!d.on) { if (Math.max(Math.abs(dx), Math.abs(dy)) < 8) return; if (Math.abs(dx) < Math.abs(dy) * 1.3 || (dx > 0 && !d.from)) { drag = null; swallow = Math.abs(dx) > 12 ? Date.now() + 400 : 0; return; } d.on = true; if (ui.tray !== d.key) setTray(null); d.l.classList.add('drag'); try { d.f.setPointerCapture(d.id); } catch {} }
