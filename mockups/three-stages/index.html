@@ -169,13 +169,13 @@ html:has(.days){scroll-padding-top:calc(var(--top) + 72px)}
 .msg.mine{background:none;box-shadow:none;padding:0;margin:0}.slipbox{background:var(--quiet);border-radius:14px;padding:0 14px}.slipbox.own{background:var(--note);border-radius:4px 14px 14px 14px}.slipbox .mh{min-height:40px;align-items:center}.slipbox .mh>span:not(.nm){color:var(--ink);display:flex;align-items:center;gap:5px;font-size:14px}.slipbox .mh>span:not(.nm) svg{width:15px;height:15px}.slipbox .mh time{color:var(--ink)}.slipbox .mb{padding-bottom:12px;margin-top:-4px}
 /* what kind of message, who gets it, and the button for it: one box, never apart */
 .say{margin-top:14px;border-radius:14px;box-shadow:inset 0 0 0 1.5px var(--edge);padding:6px;display:grid;gap:4px;background:var(--card)}.say.own{background:var(--note);border-radius:4px 14px 14px 14px;box-shadow:none}
-.say:has(textarea:focus){box-shadow:inset 0 0 0 2.5px var(--acc)}
+.say:has(textarea:focus){box-shadow:inset 0 0 0 2px var(--ink)}
 .types{display:flex;flex-wrap:wrap;gap:6px}.types button{display:flex;align-items:center;gap:7px;min-height:44px;padding:0 15px 0 12px;border-radius:10px;font-size:15px;font-weight:650;box-shadow:inset 0 0 0 1.5px var(--edge)}.types svg{width:17px;height:17px}.types [aria-pressed=true]{background:var(--btn);color:var(--btnink);box-shadow:none}
 .say textarea{width:100%;border:0;background:none;resize:none;padding:10px 8px;min-height:46px;field-sizing:content;max-height:min(220px,calc(var(--vh,100dvh) - 300px));border-radius:10px;display:block}.say :is(textarea,.fl input):focus{outline:0}
 .fl{display:flex;align-items:center;gap:8px;padding-inline-start:8px;font-weight:600;color:var(--mut);border-bottom:1.5px solid var(--edge)}.fl input{flex:1;min-height:44px;border:0;background:none;padding:0;color:var(--ink);font-weight:400}.fl:focus-within{border-color:var(--acc);box-shadow:0 1.5px var(--acc)}
 .end{display:flex;align-items:center;gap:10px;padding-inline-start:8px}.for{flex:1;display:flex;align-items:center;gap:6px;font-size:14px;font-weight:600;line-height:1.3;overflow-wrap:anywhere}.for svg{width:16px;height:16px}.for b{color:var(--acc)}
 .say:not(.in,.has,:has(textarea:focus,input:focus,.end :focus)) .end{display:none}
-.own .bar6 [data-w=arch]{background:#604868}
+.own .bar6{--btn:light-dark(#35203b,#ffd9d1);--btnink:light-dark(#fff,#1f1225)}.own .bar6 [data-w=arch]{border-color:var(--note)!important}
 .say.in{margin:0;padding:10px;gap:8px}.say.in textarea{min-height:92px;font-size:17px;max-height:calc(var(--vh,100dvh) - 340px)}.say.in.own{padding:12px}.say.in.own .end{min-height:28px;padding:0}.say.in.own textarea{background:var(--card)}
 .after{display:grid;gap:14px}.after .go{display:grid;gap:10px}.after .btn small{display:block;font-weight:500}
 .tools .addn{width:auto;display:flex;align-items:center;gap:8px;padding:0 15px 0 12px;font-weight:650;background:#ffd9d1;color:#1f1225;border-radius:12px;height:40px;margin:2px 8px 2px 0}.tools .addn:hover{background:#ffd9d1;filter:brightness(1.06)}
