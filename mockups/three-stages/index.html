@@ -1049,7 +1049,7 @@ function start(d) {
   fresh(); let s = d?.core ? d : null; if (!s) try { s = JSON.parse(localStorage.getItem(KEY)); } catch {}
   try { if (s?.core) for (const c of [s.core, ...[...(s.hist || []), ...(s.redo || [])].flatMap(e => [e.a, e.b])]) older(c, s.core.day || 0); } catch { s = null; }
   /* A save from before notes existed keeps its mail as it was and gains the starting notes. */
-  if (s?.core?.t && SEEDS.some(i => s.core.t[i])) { const base = core.t; ({ core, hist, redo } = s); hist ||= []; redo ||= []; ui = { ...ui, ...s.ui }; core.sort ||= {}; core.askM ??= -1; if (ui.open && !core.t[ui.open.id]) ui.open = null; for (const i of SEEDS) core.t[i] ||= base[i]; ui.tray = null; adopt(); norm(); }
+  if (s?.core?.t && SEEDS.some(i => s.core.t[i])) { const base = core.t; ({ core, hist, redo } = s); hist ||= []; redo ||= []; ui = { ...ui, ...s.ui }; for (const i in ui.moved) if (!ui.moved[i]?.was || !core.t[i]) delete ui.moved[i]; core.sort ||= {}; core.askM ??= -1; if (ui.open && !core.t[ui.open.id]) ui.open = null; for (const i of SEEDS) core.t[i] ||= base[i]; ui.tray = null; adopt(); norm(); }
   if (!PARTS[ui.part]) ui.part = 'think'; const h = readHash(); if (h) { if (h.v !== ui.view || h.part && h.part !== ui.part) core.run = null; ui.view = h.v; ui.part = h.part || ui.part; }
   render({ still: true }); setTimeout(() => scrollTo(0, ui.scroll[spot()] || 0), 0);
 }
