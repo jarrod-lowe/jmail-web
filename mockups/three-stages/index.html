@@ -238,13 +238,12 @@ details.q{margin-top:10px;color:var(--mut);font-size:15px}details.q summary{min-
 .ed{display:grid;gap:7px}.ed label{font-weight:650}.ed div{display:flex;gap:8px;flex-wrap:wrap}
 .ed input,.find input,.dates input{flex:1 1 220px;min-height:46px;border:0;border-radius:12px;box-shadow:inset 0 0 0 1.5px var(--edge);background:var(--card);padding:8px 14px}
 .ed .btn{min-height:46px}.ed small{font-size:14px;color:var(--mut)}
-.asks{margin-top:14px}
 .cal{display:grid;grid-template-columns:repeat(7,1fr);gap:4px}
 .cal>*{min-height:48px;border-radius:9px;display:grid;place-content:center;text-align:center;font-size:15px;line-height:1.1;font-variant-numeric:tabular-nums}
 .cal small{font-size:13px;color:var(--mut)}.cal .today{box-shadow:inset 0 0 0 1.5px var(--edge)}
 .coming .day{color:var(--ink);font-size:17px;padding:4px 8px;margin:14px -6px 6px;width:fit-content}.coming .row:not(.isopen)>.line .sum{display:none}
 .moment{margin-bottom:30px}.moment h2{display:flex;gap:10px;align-items:center}.moment .sechead{gap:8px 16px;margin-bottom:12px}.moment .rows{gap:10px}
-.moment .row:not(.isopen)>.line .sum,.asks .row:not(.isopen)>.line .sum{display:none}
+.moment .row:not(.isopen)>.line .sum{display:none}
 
 /* everything */
 .find{display:flex;gap:10px;margin-bottom:14px;position:relative}.find svg{position:absolute;left:14px;top:15px;color:var(--mut)}.find input{min-height:50px;padding-inline-start:44px;font-size:17px}
@@ -567,7 +566,7 @@ MAIL.forEach(([id, place, sort, who, subj, sum, m, x = {}]) => { TH[id] = { id, 
 const WAITS = { listen:'Somewhere I can listen', desk:'At my desk' };
 const PARTS = { think: 'Think', moments: 'Moments', back: 'Coming back' }, HASH = { think: 'think', moments: 'moments', back: 'coming-back' };
 /* Where a card can go: word on its box, words on a card marked for it in Sweep, words in a count, icon. */
-const DEST = { read: ['Now', 'Going to Now', 'Now', 'now'], listen: ['Listen', 'For headphones', 'headphones', 'listen'], desk: ['Desk', 'For your desk', 'desk', 'desk'], think: ['Think', 'To think about', 'Think', 'think'], day: ['A day', '', 'a day you picked', 'day'], arch: ['Archive', 'Archiving', 'archive', 'arch'] };
+const DEST = { read: ['Now', 'Going to Now', 'Now', 'now'], listen: ['Listen', 'Going to Listen', 'Listen', 'listen'], desk: ['Desk', 'Going to Desk', 'Desk', 'desk'], think: ['Think', 'To think about', 'Think', 'think'], day: ['A day', '', 'a day you picked', 'day'], arch: ['Archive', 'Archiving', 'archive', 'arch'] };
 /* The six boxes, always in this order, the same on every screen. */
 const SIX = ['read', 'listen', 'desk', 'think', 'day', 'arch'];
 let core, ui, hist = [], redo = [];
@@ -673,7 +672,7 @@ const unseen = id => newCount(id) > 0 && !(ui.view === 'sweep' && !S(id).r), see
 const mark = id => { const T = TH[id], n = T.who.find(n => n !== 'You') || 'You'; return `<span class="mk ${T.sort} ${hue(n)} ${seen(id) ? 'seen' : ''}" aria-hidden="true">${T.sort === 'n' ? ic(state(id).icon) : T.sort === 'y' ? ic('pen') : esc(n[0])}</span>${T.sort === 'n' ? '<span class="sr">Notification. </span>' : T.sort === 'b' ? '<span class="sr">Bulk mail. </span>' : T.sort === 'y' ? '<span class="sr">Your note. </span>' : ''}`; };
 const small = (id, n, old) => `<span class="mk sm ${n === 'You' ? 'p me' : TH[id].sort + ' ' + hue(n)} ${old ? 'seen' : ''}" aria-hidden="true">${esc(n[0])}</span>`;
 /* Why a thread came back. It says only what this thread shows: they may have answered somewhere else. */
-const day3 = t => `${wd(t).slice(0, 3)} ${dm(t)}`, PLACE = { think: 'Think', listen: 'Moments, for headphones', desk: 'Moments, for your desk' };
+const day3 = t => `${wd(t).slice(0, 3)} ${dm(t)}`, PLACE = { think: 'Think', listen: 'Listen', desk: 'Desk' };
 const cameBy = id => { const s = S(id); return s.p === 'read' ? s.bk || (s.ret ? { why: 'day' } : null) : null; };
 /* What you had written, with no answer, when it came back. */
 const before = id => unanswered(id, S(id).ret ? at(S(id).ret) : Infinity), askWord = l => l.some(m => m[2].includes('?')) ? 'asked' : 'wrote';
@@ -785,13 +784,13 @@ const partHead = () => hid(PARTS[ui.part], `<nav class="parts" aria-label="Parts
 const W = {
   think() { const m = meant(), ask = oldAsk(), rest = m.filter(i => i !== ask);
     return partHead() + `<main>${!m.length ? '<div class="todo"><h2>Nothing here</h2><p class="mut">When something needs some thought, move it to Think and it will come here.</p></div>'
-      : `<ul class="rows">${(ui.all ? rest : core.trio).map(i => thread(i, { think: true })).join('')}</ul>`}
+      : `<ul class="rows">${(ui.all ? m : ask ? [...core.trio, ask] : core.trio).map(i => thread(i, { ask: i === ask, think: true })).join('')}</ul>`}
 ${m.length > 3 ? `<div class="sechead">${!ui.all && rest.length > 3 ? '<button class="link" data-a="others" data-f="others">Show me three others</button>' : ''}<button class="link" data-a="all" data-f="all" aria-expanded="${ui.all}">${ui.all ? 'Show three at a time' : 'See all'}</button></div>` : ''}
-${ask ? `<ul class="rows asks">${thread(ask, { ask: true, think: true })}</ul>` : ''}</main>`; },
+</main>`; },
   /* What could be done in a place, listed under that place. */
-  moments() { const name = { listen: 'Headphones', desk: 'Desk' }, ask = oldAsk('moments');
-    return partHead() + `<main>${inPart('moments').length ? '' : '<div class="todo"><p class="mut">Nothing here. Move something to Listen or Desk and it will wait here.</p></div>'}${['listen', 'desk'].map(k => [k, waits(k).filter(i => i !== ask)]).filter(x => x[1].length).map(([k, l]) => { const open = ui.mo.includes(k), some = open || l.length <= 6 ? l : l.slice(0, 5);
-      return `<section class="moment" aria-labelledby="mo-${k}"><div class="sechead"><h2 id="mo-${k}">${ic(k)}${name[k]}</h2><button class="btn" data-a="run" data-k="${k}" data-f="run:${k}">I’m there now<span class="sr">: ${name[k].toLowerCase()}</span></button></div><ul class="rows">${some.map(i => thread(i)).join('')}</ul>${l.length > 6 ? `<button class="link" data-a="more" data-k="${k}" data-f="more:${k}" aria-expanded="${open}">${open ? 'Show fewer' : `Show all ${l.length}`}</button>` : ''}</section>`; }).join('')}${ask ? `<ul class="rows asks">${thread(ask, { ask: true })}</ul>` : ''}</main>`; },
+  moments() { const name = { listen: 'Listen', desk: 'Desk' }, ask = oldAsk('moments');
+    return partHead() + `<main>${inPart('moments').length ? '' : '<div class="todo"><p class="mut">Nothing here. Move something to Listen or Desk and it will wait here.</p></div>'}${['listen', 'desk'].map(k => [k, waits(k)]).filter(x => x[1].length).map(([k, l]) => { const open = ui.mo.includes(k), few = l.slice(0, 5), some = open || l.length <= 6 ? l : l.includes(ask) && !few.includes(ask) ? [...few.slice(0, 4), ask] : few;
+      return `<section class="moment" aria-labelledby="mo-${k}"><div class="sechead"><h2 id="mo-${k}">${ic(k)}${name[k]}</h2><button class="btn" data-a="run" data-k="${k}" data-f="run:${k}">I’m there now<span class="sr">: ${name[k]}</span></button></div><ul class="rows">${some.map(i => thread(i, { ask: i === ask })).join('')}</ul>${l.length > 6 ? `<button class="link" data-a="more" data-k="${k}" data-f="more:${k}" aria-expanded="${open}">${open ? 'Show fewer' : `Show all ${l.length}`}</button>` : ''}</section>`; }).join('')}</main>`; },
   back() { const days = coming(); let h = '';
     const t0 = d0(now()) * DAY, end = iso(t0 + 14 * DAY), on = d => days.filter(i => S(i).d === d).length, far = days.filter(i => S(i).d > end), tag = (d, x, y, l, n, c = '') => `<button ${c} data-a="today" data-d="${d}" data-f="day:${c ? 'later' : d}" aria-label="${l}, ${pl(n, 'thread')}">${x}<span>${y}<i aria-hidden="true">${n}</i></span></button>`;
     const row = !days.length ? '' : `<div class="days" role="navigation" aria-label="Jump to a day"><div class="dl">${Array.from({ length: 14 }, (_, n) => { const t = t0 + (n + 1) * DAY, d = iso(t), x = `<small>${wd(t).slice(0, 3)}</small>`, y = new Date(t).getUTCDate(), c = on(d); return c ? tag(d, x, y, long(t), c) : `<span aria-hidden="true">${x}${y}</span>`; }).join('')}</div>${far.length ? tag(S(far[0]).d, '', 'Later', 'Later', far.length, 'class="later"') : ''}</div>`;
@@ -894,7 +893,7 @@ function reveal(id) { const e = $(`[data-row="${id}"]`); if (!e) return; e.getAn
 function openThread(id, lv = 1) { ui.tray = null; ui.noting = null; const e = $(`[data-row="${id}"]`); if (ui.open && ui.open.id !== id) markRead(); ui.open = { v: ui.view, id, lv }; ui.back = e ? { id, y: e.getBoundingClientRect().top } : null; ui.sent = null; ui.would = null; render({ anchor: id, focus: 'm:' + id }); reveal(id); }
 const topOf = id => { const e = $(`[data-row="${id}"]`); return e ? Math.max(e.getBoundingClientRect().top, lid() + 8) : undefined; };
 function closeThread() { const id = ui.open.id, y = ui.back?.id === id ? ui.back.y : topOf(id); markRead(); ui.open = null; render({ anchor: id, y, focus: 'm:' + id }); }
-const SENT = { read: 'Moved to Now', listen: 'Moved to Moments, for headphones', desk: 'Moved to Moments, for your desk', think: 'Moved to Think', arch: 'Archived' };
+const SENT = { read: 'Moved to Now', listen: 'Moved to Listen', desk: 'Moved to Desk', think: 'Moved to Think', arch: 'Archived' };
 /* What every box does, outside Sweep. */
 function move(id, w, d) { const s = S(id), b = s.bk, fresh = s.p === 'new', r = s.r, ask = ['think', 'moments'].find(k => oldAsk(k) === id), at0 = here(id); if (w === at0 && w !== 'day') return;
   leave(id, `${w === 'day' ? `Back in Now ${onDay(d)}` : SENT[w]}: ${short(id)}`, () => { if (ask) core[ask === 'think' ? 'asked' : 'askM'] = core.day;
