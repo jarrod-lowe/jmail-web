@@ -9,7 +9,7 @@
 <style>
 :root{color-scheme:light dark;
 --band:light-dark(#35203b,#452a52);--bandink:#fbf4f9;--bandmut:#dccbe0;
---bg:light-dark(#e5dbe6,#0b080f);--card:light-dark(#fff,#3d3649);--rim:light-dark(#7b6d82,#9a90a8);--lift:0 0 0 1px var(--rim),0 2px 4px light-dark(#35203b26,#000);--note:light-dark(#ffe89a,#f0d068);
+--bg:light-dark(#e5dbe6,#0b080f);--card:light-dark(#fff,#3d3649);--rim:light-dark(#7b6d82,#9a90a8);--lift:0 0 0 1px var(--rim),0 2px 4px light-dark(#35203b26,#000);--note:light-dark(#ffe89a,#f0d068);--lab:light-dark(#dde9e6,#1f423d);
 --ink:light-dark(#1f1225,#fff);--mut:light-dark(#4b3b51,#e0d9e9);--line:light-dark(#d5c8d6,#6b6279);
 --soft:light-dark(#fde6e1,#4a3560);--quiet:light-dark(#f3ecf4,#282231);--msg:light-dark(#fff,#1a1522);--mine:light-dark(#dce9fb,#173553);
 --acc:light-dark(#a92817,#ffb3a3);--btn:light-dark(#35203b,#ffd9d1);--btnink:light-dark(#fff,#1f1225);
@@ -104,7 +104,31 @@ kbd{font:600 13px/1 inherit;font-family:inherit;border:1px solid currentColor;bo
 .ai{width:15px!important;height:15px!important;vertical-align:-2px;margin-inline-end:6px;opacity:.75}
 .st{grid-column:2/-1;margin-top:4px;font-size:15px;line-height:1.4;font-weight:600}
 .st.live{color:var(--acc)}.st.done{color:var(--mut);font-weight:500}
-.where{grid-column:2/-1;margin-top:6px;font-size:14px;font-weight:600;color:var(--mut)}
+.where{grid-column:2/-1;margin-top:6px;font-size:14px;font-weight:600;color:var(--mut);display:flex;align-items:center;gap:6px;white-space:nowrap}.where>span:first-child{flex:0 0 auto;max-width:100%;overflow:hidden;text-overflow:ellipsis}.where .lab{max-width:150px}
+/* a label: a small tag with a hole in it, for what a thread is about */
+.lab{display:inline-flex;align-items:center;gap:6px;background:var(--lab);color:var(--ink);border-radius:4px;padding:0 8px 0 7px;font-size:13px;line-height:19px;font-weight:500;min-width:26px;max-width:100%}.lab::before{content:"";flex:none;width:6px;height:6px;border-radius:50%;background:var(--card);box-shadow:0 0 0 1px var(--edge)}.lab>span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.lab svg{width:14px;height:14px}
+.labs{display:flex;flex-wrap:wrap;align-items:center;gap:0 8px;margin:-6px 0 8px}.labs button{min-height:44px;display:flex;align-items:center;max-width:100%}.labs .lab,.lrow .lab,.mlist .lab{font-size:15px;line-height:28px;padding-inline-end:10px}.labs [aria-expanded=true] .lab{box-shadow:inset 0 0 0 1.5px var(--edge)}
+.tagb{display:inline-flex;align-items:center;gap:6px;min-height:44px;font-size:15px;font-weight:600;color:var(--mut);padding:0 6px}.tagb:hover{color:var(--ink);text-decoration:underline;text-underline-offset:4px}.tagb svg{width:16px;height:16px}
+.labwhy{background:var(--quiet);border-radius:12px;padding:10px 14px 2px;margin:0 0 14px;font-size:15px}.labwhy p{overflow-wrap:anywhere}.labwhy div{display:flex;flex-wrap:wrap;gap:0 20px}
+.labf{border-top:1.5px solid var(--line);padding-top:10px;margin-top:-10px}.lrow{display:flex;flex-wrap:wrap;gap:0 8px;align-items:center}.lrow button{min-height:44px;display:flex;align-items:center;max-width:100%}.labo{gap:8px;font-weight:600;padding:0 12px;border-radius:10px}.labo:hover{background:var(--quiet)}.labo svg{width:17px;height:17px}.labo[aria-expanded=true] .chev{rotate:180deg}
+.lpanel{margin-top:6px;background:var(--card);border-radius:12px;box-shadow:inset 0 0 0 1px var(--edge);padding:6px}.lpanel .link{padding:0 10px}.lpanel input,.labdlg input{width:100%;min-height:46px;border:0;border-radius:10px;box-shadow:inset 0 0 0 1.5px var(--edge);background:var(--card);padding:8px 13px}
+.lopts{max-height:min(300px,42vh);overflow:auto;overscroll-behavior:contain}.lopts button{display:flex;align-items:center;gap:11px;width:100%;min-height:44px;padding:5px 10px;border-radius:8px;line-height:1.3}.lopts button:hover{background:var(--quiet)}.lopts button>span:not(.tick){flex:1;overflow-wrap:anywhere}.lopts small{display:block;font-size:13px;color:var(--mut)}.lopts b{font-weight:600;font-size:15px;color:var(--mut)}.lopts>p{padding:10px}.lopts :focus-visible{outline-offset:-3px}
+.tick{width:22px;height:22px;flex:none;border-radius:6px;box-shadow:inset 0 0 0 1.5px var(--edge);display:grid;place-items:center}[aria-checked=true]>.tick{background:var(--btn);color:var(--btnink);box-shadow:none}.tick svg{width:15px;height:15px;stroke-width:3}.tick i{width:10px;height:2.5px;background:currentColor}
+.res{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:0 14px}.res p{overflow-wrap:anywhere}.none{padding:12px 0;display:grid;gap:14px}.none p{overflow-wrap:anywhere}.none>div{display:flex;flex-wrap:wrap;gap:8px}.none .btn{overflow-wrap:anywhere}
+.labdlg .one{margin:-8px 0 12px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.labdlg .lopts{margin:8px -6px;max-height:min(340px,calc(var(--vh,100dvh) - 250px))}.pkend{display:flex;justify-content:space-between;align-items:center;gap:12px}
+.mlist>li{border-top:1px solid var(--line)}.mlist>li>button{display:flex;align-items:center;gap:10px;width:100%;min-height:52px}.mlist>li>button b{margin-inline-start:auto;flex:none;font-weight:500;font-size:15px;color:var(--mut)}.mlist .chev{width:17px;height:17px}.mlist [aria-expanded=true] .chev{rotate:180deg}
+.mbody{padding:2px 0 12px;display:grid;gap:10px;justify-items:start}.mbody form{width:100%}.mbody form label{font-size:15px;font-weight:600}.mbody form>div{display:flex;gap:8px}.mbody input{flex:1}.err{color:var(--acc);font-size:15px;font-weight:600}.rule{display:flex;align-items:center;justify-content:space-between;gap:12px;width:100%;font-size:15px}.rule p,.ask p{overflow-wrap:anywhere}.rule .btn{flex:none}.ask{background:var(--quiet);border-radius:12px;padding:12px 14px;width:100%}.ask p{margin-bottom:12px}
+small{font-weight:400}
+dialog.ruledlg:not(.full){width:min(920px,calc(100vw - 24px));padding:22px 24px 0}.rgrid{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);gap:0 32px;align-items:start;min-height:min(420px,50vh)}.ruledlg h3{margin:14px 0 6px}.ruledlg h4{font-size:15px;margin:14px 0 2px}.ruledlg :is(select,input:not([type=radio])){width:100%;min-height:44px;border:0;border-radius:10px;box-shadow:inset 0 0 0 1.5px var(--edge);background:var(--card);color:var(--ink);font:inherit;padding:6px 11px}.ruledlg option{background:var(--card);color:var(--ink)}.rnote{font-size:15px;margin-bottom:8px}
+.rrows{display:grid;gap:6px}.rrows>li{border-radius:12px;box-shadow:inset 0 0 0 1px var(--line)}.rrows>li.on{background:var(--quiet);box-shadow:inset 0 0 0 1.5px var(--edge)}.rrows>li>button{display:flex;align-items:center;gap:11px;width:100%;min-height:48px;padding:6px 12px}.rrows>li>button>span:last-child{flex:1;display:flex;flex-wrap:wrap;gap:0 10px;align-items:baseline}.rrows b{font-weight:650}.rv{flex:1 1 150px;color:var(--mut);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.red{display:grid;align-items:start;grid-template-columns:128px minmax(0,1fr);gap:8px;padding:0 12px 12px}.how1{line-height:44px;padding-inline-start:4px}.red>div{display:grid;gap:8px}.hint{font-size:14px;line-height:1.35;color:var(--mut)}.radd{display:flex;gap:6px}.radd input{flex:1}.radd .btn{min-height:44px;padding-inline:14px}
+.bits,.rchips{display:flex;flex-wrap:wrap;gap:6px}.bits button{min-height:44px;min-width:44px;text-align:center;padding:0 11px;border-radius:9px;background:var(--card);box-shadow:inset 0 0 0 1.5px var(--edge);overflow-wrap:anywhere}.bits [aria-pressed=true]{background:var(--btn);color:var(--btnink);box-shadow:none;font-weight:650}.bits .on1{margin-inline-start:-6px;border-start-start-radius:0;border-end-start-radius:0}.bits button:has(+.on1){border-start-end-radius:0;border-end-end-radius:0}
+.rchips button{display:flex;align-items:center;gap:7px;min-height:44px;padding:0 9px 0 12px;border-radius:9px;background:var(--card);box-shadow:inset 0 0 0 1.5px var(--edge);font-weight:600;text-align:start;overflow-wrap:anywhere}.rchips svg{width:15px;height:15px}
+.rnh{display:flex;align-items:center;justify-content:space-between;padding-inline-start:12px}.rnh button{width:44px;height:44px;display:grid;place-items:center}.radn{margin-top:6px}
+.rlist{display:grid}.rlist li{padding:8px 0;border-bottom:1px solid var(--line);line-height:1.3}.rlist b{display:block;font-weight:600;overflow-wrap:anywhere}.rlist span{font-size:14px;color:var(--mut);overflow-wrap:anywhere}.warn{background:var(--soft);border-radius:10px;padding:10px 13px;font-weight:600;font-size:15px}
+#rl{margin-top:18px;display:grid;gap:7px}#rl label,#rw legend{font-weight:700;padding:0}#rw{padding:12px 0 18px}#rw fieldset{border:0;margin:0;padding:0}#rw label{display:flex;align-items:center;gap:10px;min-height:44px}#rw input{width:20px;height:20px;margin:0;accent-color:var(--btn)}
+#rf{position:sticky;bottom:0;z-index:2;background:var(--card);border-top:1.5px solid var(--edge);margin:0 -24px;padding:9px 24px calc(12px + env(safe-area-inset-bottom,0px))}.rsay{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;font-size:15px;line-height:1.35;overflow-wrap:anywhere;min-height:20px}#rf>div{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-top:4px}.rcount{display:flex;align-items:center;gap:6px;min-height:46px;font-size:18px;font-weight:700}.rcount svg{width:17px;height:17px}.rule>div{display:flex;gap:6px;flex:none}
+dialog #toast{position:sticky;bottom:0;left:0;translate:0 0;width:auto;max-width:none;margin-top:14px;justify-content:space-between}
 .un{--pl:77px;--pr:16px;padding:4px var(--pr) 0 var(--pl);background:inherit;border-radius:0 0 14px 14px}
 /* One row of days that stays under the tabs. Only days with something on them can be tapped. */
 .days{position:sticky;top:var(--top);z-index:5;display:flex;gap:8px;background:var(--bg);margin:0 -8px 6px;padding:4px 8px}.days.off{visibility:hidden}
@@ -274,7 +298,7 @@ dialog h2{margin-bottom:4px}.dh{display:flex;justify-content:space-between;align
 .x{width:44px;height:44px;display:grid;place-items:center;margin:-10px -10px 0 0;flex:none;border-radius:10px}
 .dates{display:flex;gap:8px;margin-top:14px;flex-wrap:wrap;align-items:end}.dates label{flex:1 1 100%;font-size:15px}
 .cal button:hover{background:var(--quiet)}.cal button{box-shadow:inset 0 0 0 1px var(--line);place-content:center}
-.keys{display:grid;grid-template-columns:auto 1fr;gap:9px 16px;font-size:15px;margin:0}.keys dt{display:flex;gap:4px}.keys dd{margin:0}.keys kbd{margin:0;opacity:1;border-color:var(--edge)}
+dl.keys{display:grid;grid-template-columns:auto 1fr;gap:9px 16px;font-size:15px;margin:0}.keys dt{display:flex;gap:4px}.keys dd{margin:0}.keys kbd{margin:0;opacity:1;border-color:var(--edge)}
 dialog.full{width:min(760px,100vw);height:100dvh;max-height:100dvh;border-radius:0;padding:0;background:#fff}
 dialog.full .dh{position:sticky;top:0;z-index:2;margin:0;padding:10px 16px 10px 20px;background:var(--band);color:var(--bandink);align-items:center}dialog.full .x{margin:0}dialog.full h2{font-size:17px;margin:0}
 
@@ -287,7 +311,7 @@ aside{position:static}
 
 body.held #toast{bottom:98px!important}
 
-.places{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:8px}.places button{background:var(--card);width:auto;display:flex;gap:8px;box-shadow:inset 0 0 0 1px var(--edge)}
+aside{gap:4px}.labf{border:0;padding:0;margin:0 0 10px}.labo{background:none;box-shadow:inset 0 0 0 1px var(--edge)}.places{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:8px}.places button{background:var(--card);width:auto;display:flex;gap:8px;box-shadow:inset 0 0 0 1px var(--edge)}
 body[data-view=everything] #app{display:flex;flex-direction:column}body[data-view=everything] aside{order:1}body[data-view=everything] main{order:2;width:100%}
 .convo.tl{grid-template-columns:158px minmax(0,1fr);gap:18px}
 .bar{padding:0 16px;gap:10px}nav button{padding-inline:14px}
@@ -316,6 +340,7 @@ nav button{width:100%;height:58px;padding:9px 2px 0;flex-direction:column;align-
 .todo{padding:14px}
 dialog:not(.full){margin:auto 0 0;width:100vw;max-width:100vw;border-radius:20px 20px 0 0;margin-bottom:var(--kb,0px);max-height:calc(var(--vh,100dvh) - 12px);padding:18px 16px;padding-bottom:calc(20px + env(safe-area-inset-bottom,0px))}
 dialog.full{width:100vw;max-width:100vw;margin:0}
+dialog.ruledlg:not(.full){width:100vw;padding:16px 16px 0;height:calc(var(--vh,100dvh) - 12px)}.rgrid{display:block}#rf{margin:0 -16px;padding-inline:16px}.red{grid-template-columns:minmax(0,1fr)}.rule{flex-wrap:wrap}.rule p{flex:1 1 100%}
 footer{padding:18px 16px 120px}.rest{margin-inline:-6px;padding:18px 16px}.rest .btn{width:100%}.next{margin-inline:-6px}footer p{flex:1 1 100%}
 }
 @media(max-width:374px){.mh{gap:6px!important}.mh span:empty{display:none}.mh time{margin-inline-start:auto;font-size:13px;letter-spacing:-.01em}.brand{font-size:19px}nav button{font-size:13px}}
@@ -357,9 +382,9 @@ const MAIL = [
  ['Harbour Books','12-27 07:10','You have 220 points on your Harbour card. That’s $11 off anything in the shop.\nPoints last two years. These ones expire on Sunday 31 January 2027.']]],
 ['tide','new','b',['The Morning Tide'],'Sunday edition: the quiet week','Sunday news digest: ferry timetable changes, a warm dry week ahead, a profile of a lighthouse keeper’s daughter, and a plum cake.',[
  ['The Morning Tide','12-27 06:30','Good morning. It’s the quiet week, so this is a short one.\nFerries: the summer timetable starts tomorrow, with two extra late sailings on Fridays.\nWeather: warm and dry through to New Year’s Eve, with a sea breeze most afternoons.\nLong read: she grew up in the last staffed lighthouse on the coast, and still can’t sleep without a light on.\nTo cook: a plum cake that takes one bowl.\nBack on Wednesday.']]],
-['nightly','new','n',['Buildyard'],'tidewatch: nightly build','',[
- ['Buildyard','12-26 23:10','tidewatch, nightly build number 211: failed.\nCould not download one package. This is often temporary. We’ll try again by ourselves.',{st:'Failed'}],
- ['Buildyard','12-26 23:30','tidewatch, nightly build number 211, second try: passed.\nAll 340 tests passed.',{st:'Passed',ok:1}]],{go:['See the build','open the build']}],
+['nightly','new','n',['Buildyard'],'tidemaps: nightly build','',[
+ ['Buildyard','12-26 23:10','tidemaps, nightly build number 211: failed.\nCould not download one package. This is often temporary. We’ll try again by ourselves.',{st:'Failed'}],
+ ['Buildyard','12-26 23:30','tidemaps, nightly build number 211, second try: passed.\nAll 340 tests passed.',{st:'Passed',ok:1}]],{go:['See the build','open the build']}],
 ['parcel','new','n',['ParcelPath'],'Shade tent from Bunkhouse Outdoors','',[
  ['ParcelPath','12-24 07:02','Your parcel from Bunkhouse Outdoors is on its way. We expect to deliver it on Saturday 26 December.',{st:'On its way'}],
  ['ParcelPath','12-26 17:40','Your parcel is out for delivery, but the driver is running late today. New time: between 7:30 and 8:30 pm.',{st:'Out for delivery'}],
@@ -371,8 +396,8 @@ const MAIL = [
 ['cricket','new','o',['Westhill Cricket Club'],'Juniors: back on Saturday 9 January','Junior cricket restarts Saturday 9 January at 9 am. They need one parent to score; reply if you can.',[
  ['Westhill Cricket Club','12-23 19:00','That’s a wrap for the year. Thanks to everyone who helped with gear and lifts. We’ll send the January details soon.'],
  ['Westhill Cricket Club','12-26 15:05','Juniors are back on Saturday 9 January, 9 am at the bottom ground. Hats and drink bottles please.\nMilo’s team needs one parent to score. It’s easy and there’s a chair. Reply to this if you can.']],{r:1}],
-['review','new','n',['Lou, on Codeshelf'],'tidewatch: sort harbours by distance','',[
- ['Lou, on Codeshelf','12-26 13:48','Lou asked you to review a pull request in tidewatch.\nSort harbours by distance. Two files changed, 48 lines added, 12 removed.\nLou wrote: “No rush, but it’s blocking the map.”',{st:'Your review was asked for'}]],{go:['See the changes','open the pull request']}],
+['review','new','n',['Buildyard'],'tidewatch: sort harbours by distance','',[
+ ['Buildyard','12-26 13:48','Lou asked you to review a pull request in tidewatch.\nSort harbours by distance. Two files changed, 48 lines added, 12 removed.\nLou wrote: “No rush, but it’s blocking the map.”',{st:'Your review was asked for'}]],{go:['See the changes','open the pull request']}],
 ['bunk1','new','b',['Bunkhouse Outdoors'],'Boxing Day sale: up to half price','Boxing Day sale on tents, packs and boots, up to half price. Ends at midnight on Sunday 27 December.',[
  ['Bunkhouse Outdoors','12-26 12:30','Up to half price on tents, packs and boots. In store and online until midnight on Sunday 27 December.\nReturns are free until the end of January.']]],
 ['hb4','new','b',['Harbour Books'],'How was your last book?','Asks for a star rating of The Orchard Keeper’s Map, bought in November. Optional.',[
@@ -384,9 +409,9 @@ const MAIL = [
 ['jo','new','p',['Aunty Jo'],'Thank you, and a photo','Aunty Jo says thanks for the jigsaw, which is half done. She asks which day in January suits a visit.',[
  ['Aunty Jo','12-25 15:48','Thank you all for the jigsaw. A thousand pieces, and most of them sky. You are cruel people.'],
  ['Aunty Jo','12-25 17:20','Half done already, photo to follow when I work out the phone. Would you all like to come out for a day in January? Any weekend but the 16th. Tell me which and I’ll do a pavlova.']]],
-['dep1','new','n',['Freshen, on Codeshelf'],'tidewatch: update chart-lines to 3.1.4','',[
- ['Freshen, on Codeshelf','12-25 04:00','Update chart-lines from 3.1.3 to 3.1.4. A small fix, no changes needed in your code.',{st:'Opened'}],
- ['Freshen, on Codeshelf','12-25 04:20','All checks passed, so this update was merged by itself, as you’ve set up for small fixes.',{st:'Merged',ok:1}]],{go:['See the update','open the pull request']}],
+['dep1','new','n',['Buildyard'],'tidewatch: update chart-lines to 3.1.4','',[
+ ['Buildyard','12-25 04:00','Update chart-lines from 3.1.3 to 3.1.4. A small fix, no changes needed in your code.',{st:'Opened'}],
+ ['Buildyard','12-25 04:20','All checks passed, so this update was merged by itself, as you’ve set up for small fixes.',{st:'Merged',ok:1}]],{go:['See the update','open the pull request']}],
 ['cal','new','n',['Calendar'],'Lunch at Mum’s','',[
  ['Calendar','12-24 18:00','Reminder: Lunch at Mum’s, Monday 28 December, 12 pm to 3 pm.\nNote: bring the big chilly bin.',{st:'Monday 28 December, 12 pm'}]],{go:['Open in calendar','open the event'],plain:1}],
 ['school','new','o',['Kauri Street School'],'Term 1 dates and uniform','Term 1 starts Wednesday 3 February. The uniform shop opens once, on Thursday 28 January, 9 am to noon.',[
@@ -397,8 +422,8 @@ const MAIL = [
  ['Quiet Machines','12-24 11:30','Episode 88 is out, 52 minutes. We spend an afternoon with a typewriter repairer who has worked at the same bench since 1974, and hear what a good carriage return should sound like.']],{go:['Listen','open the podcast'],item:'New podcast, 52 min'}],
 ['savvy','new','b',['Savvy Basket'],'Your receipt','Grocery receipt for $212.65 on Thursday 24 December. One swap: no fresh mint, so they sent basil.',[
  ['Savvy Basket','12-24 09:00','Thanks for your order. 43 items, $212.65, paid by card.\nOne swap: fresh mint was out of stock, so we sent basil. If you’d rather not have it, tell us within 14 days for a refund.']]],
-['dep2','new','n',['Freshen, on Codeshelf'],'tidewatch: update map-tiles to 5.0','',[
- ['Freshen, on Codeshelf','12-24 04:00','Update map-tiles from 4.8 to 5.0. This is a major version: the way you load a map has changed, so your code needs an edit.\nWe won’t merge this one by ourselves.',{st:'Opened'}]],{go:['See the update','open the pull request']}],
+['dep2','new','n',['Buildyard'],'tidemaps: update map-tiles to 5.0','',[
+ ['Buildyard','12-24 04:00','Update map-tiles from 4.8 to 5.0. This is a major version: the way you load a map has changed, so your code needs an edit.\nWe won’t merge this one by ourselves.',{st:'Opened'}]],{go:['See the update','open the pull request']}],
 ['council','new','o',['Ferncliff District Council'],'Kerbside collection over the holidays','Your rubbish day moves from Monday 28 to Tuesday 29 December. Recycling as well as rubbish. Back to Mondays in January.',[
  ['Ferncliff District Council','12-23 17:30','Collections move by one day because of the public holiday.\nIf your day is usually Monday, put rubbish and recycling out by 7 am on Tuesday 29 December. Collections go back to Mondays from 4 January.']]],
 
@@ -550,7 +575,7 @@ const $ = q => document.querySelector(q), $$ = q => [...document.querySelectorAl
 const esc = s => String(s).replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
 const copy = o => JSON.parse(JSON.stringify(o));
 const pl = (n, one, many) => `${n} ${n === 1 ? one : many || one + 's'}`;
-const P = { msg:'M4 5h16v11H11l-4.500 4v-4H4z', plus:'M12 5v14M5 12h14', down:'M5 9l7 7 7-7', check:'M4 12.5l5.5 5.5L20 6.5', undo:'M8 5L3.5 9.5 8 14M4 9.5h10a6 6 0 010 12h-3', redo:'M16 5l4.5 4.5L16 14M20 9.5H10a6 6 0 000 12h3', search:'M10.5 4a6.5 6.5 0 110 13 6.5 6.5 0 010-13zM15.5 15.5L21 21', x:'M5 5l14 14M19 5L5 19',
+const P = { tag:'M4 4.500h8l8.500 8.500-7.500 7.500L4 12zM8 8.500h.1', msg:'M4 5h16v11H11l-4.500 4v-4H4z', plus:'M12 5v14M5 12h14', down:'M5 9l7 7 7-7', check:'M4 12.5l5.5 5.5L20 6.5', undo:'M8 5L3.5 9.5 8 14M4 9.5h10a6 6 0 010 12h-3', redo:'M16 5l4.5 4.5L16 14M20 9.5H10a6 6 0 000 12h3', search:'M10.5 4a6.5 6.5 0 110 13 6.5 6.5 0 010-13zM15.5 15.5L21 21', x:'M5 5l14 14M19 5L5 19',
   listen:'M4 15v-3a8 8 0 0116 0v3M4 14h3v6H5.5A1.500 1.500 0 014 18.500zM20 14h-3v6h1.500a1.500 1.500 0 001.500-1.500z', desk:'M3 5h18v11H3zM9 20h6M12 16v4', reply:'M9 6L3.500 11.500 9 17M4 11.500h9a7 7 0 017 7', think:'M9 18h6M10 21h4M8.500 15a6.500 6.500 0 117 0v1h-7z', day:'M4 6h16v14H4zM4 10.500h16M8 3.500V7M16 3.500V7',
   ai:'M4 6h16M4 12h16M4 18h9', live:'M12 3.500l9 16.500H3zM12 10v4.500M12 17.400v.1', go:'M8 5.500v13l10.500-6.500z', arch:'M3.500 5h17v4h-17zM5 9v11h14V9M10 13h4', flag:'M6 21V4h11l-2.500 4L17 12H6', skip:'M5 5l8 7-8 7zM18 5v14', back:'M10 6l-6 6 6 6M4 12h16', full:'M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5', dots:'M5 12h.1M12 12h.1M19 12h.1', sort:'M4 5h16v14H4zM9.5 5v14M14.7 5v14', lock:'M6 11h12v9H6zM8.5 11V8a3.5 3.5 0 017 0v3', stack:'M4 9.5h16V20H4zM6.5 6.5h11M9 3.5h6M4 10l8 6 8-6', now: 'M4 13.5V20h16v-6.5M4 13.500L6.500 5h11L20 13.500M4 13.500h5l1 2.500h4l1-2.500h5', clock: 'M12 3.500a8.500 8.500 0 110 17 8.500 8.500 0 010-17zM12 7.500V12l3 2', env: 'M3.500 6h17v12.500h-17zM4 7l8 6 8-6', pen:'M4 20l1-4.500L16 4.500l3.500 3.500L8.500 19zM14 6.500l3.500 3.500' };
 const ic = (n, c = '') => `<svg class="i ${c}" viewBox="0 0 24 24" aria-hidden="true"><path d="${P[n]}"/></svg>`;
@@ -573,9 +598,21 @@ const dayName = t => ago(t) === 0 ? 'today' : ago(t) === -1 ? 'tomorrow' : long(
 /* ---------- The types of message ----------
    Plain settings, as a server would send them, one entry for each type. A thread is a list of messages, and only messages have a type.
    tone is a meaning, not a style. audience is who can see it: "participants" or "you". create is there only if a person can write one.
+   details are what a rule may look at: what it's called, what kind of thing it is, the ways it can be matched, and how to say it. "search" marks the one a search turns into.
    The page asks this table and never looks for a type by name. A new type is a new entry. */
 const TYPES = {
-  "email": { "name": "Email", "icon": "envelope", "tone": "plain", "audience": "participants", "create": { "finish": "send", "fields": ["to", "subject"], "button": "Send email" } },
+  "email": { "name": "Email", "icon": "envelope", "tone": "plain", "audience": "participants", "create": { "finish": "send", "fields": ["to", "subject"], "button": "Send email" },
+    "details": [
+      { "key": "from", "name": "From", "kind": "address", "match": ["is", "any", "contains", "ends"], "say": "from {}" },
+      { "key": "to", "name": "To", "kind": "address", "match": ["is", "any", "ends"], "say": "to {}" },
+      { "key": "subject", "name": "Subject", "kind": "text", "match": ["contains", "starts", "is"], "say": "with {} in the subject" },
+      { "key": "list", "name": "Mailing list", "kind": "choice", "match": ["is", "any"], "say": "on the {} list" },
+      { "key": "file", "name": "Has a file", "kind": "yesno", "match": ["is"], "say": "with a file" },
+      { "key": "project", "name": "Project", "kind": "choice", "match": ["is", "any"], "say": "in {}" },
+      { "key": "reason", "name": "Reason", "kind": "choice", "match": ["is", "any"], "say": "about a {}" },
+      { "key": "text", "name": "Text", "kind": "text", "match": ["contains"], "say": "with {} in the text" },
+      { "key": "any", "name": "Anywhere in it", "kind": "text", "match": ["contains"], "say": "with {} anywhere in it", "search": true }
+    ] },
   "note": { "name": "Note", "icon": "pen", "tone": "private", "audience": "account", "create": { "finish": "save", "fields": [], "button": "Save note" } }
 };
 /* This page's own drawings and styles for the names above, with a plain one for a name it doesn't know. */
@@ -590,6 +627,51 @@ const buttonOf = k => ofType(k).create.finish === 'send' && !sends(k) ? 'Save' :
 const kinds = id => { const l = msgs(id).map(m => m[3].type); return [...new Set([...Object.keys(TYPES), ...l])].filter(k => l.includes(k)); };
 const TH = {}, ORDER = [];
 MAIL.forEach(([id, place, sort, who, subj, sum, m, x = {}]) => { m.forEach(y => y[3] = { type: 'email', ...y[3] }); TH[id] = { id, place, sort, mine: sort === 'y', who, subj, sum, m, ...x }; ORDER.push(id); });
+/* ---------- Labels ----------
+   A place says what you're doing with a thread, and there's always one. A label says what it's about: any number, or none, and moving a thread never changes them.
+   On a thread, lb holds each label's own story: why a rule added it, 1 if it was added by hand, or 0 if it was taken off by hand, which no rule may undo.
+   Names are the person's own words, so they're kept as plain text and looked up by id. */
+const LABELS = { l1: 'Kids', l2: 'House', l3: 'Money', l4: 'Family', l5: 'Receipts', l6: 'Tidewatch' };
+const any = (key, ...v) => ({ key, how: 'any', v });
+const RULES = [['l1', any('from', 'Kauri Street School', 'Westhill Cricket Club', 'Westhill Pools')], ['l2', any('from', 'Brightwater Plumbing', 'Ridgeline Gates', 'Coastline Power', 'Emberline Heating', 'Trueform Appliances')], ['l3', any('from', 'Southbank Insurance', 'Ledger & Lane Accounting', 'Harakeke Retirement Fund')], ['l4', any('from', 'Hana', 'Aunty Jo', 'Grandad', 'Cousin Rewi')], ['l5', any('from', 'Savvy Basket', 'Corner Camera', 'Dune Linen')], ['l6', { key: 'project', how: 'is', v: ['tidewatch'] }]].map(([lab, ...all], i) => ({ id: 'r' + (i + 1), lab, type: 'email', all, not: [] }));
+const BYHAND = { fence: ['l2'], wood: ['l2'], claim: ['l2'], rates: ['l2', 'l5'], tent: ['l5'], dad70: ['l4'] };
+/* What some of the invented mail carries beside its words, the way a real sender's extra headers would. */
+const about = (o, ...l) => l.forEach(i => TH[i].m.forEach(m => { if (m[0] !== 'You' && m[3].type === 'email') m[3].about = { ...m[3].about, ...o }; }));
+about({ project: 'tidewatch', reason: 'Pipeline' }, 'release'); about({ project: 'tidemaps', reason: 'Pipeline' }, 'nightly'); about({ project: 'tidewatch', reason: 'Review' }, 'review'); about({ project: 'tidewatch', reason: 'Update' }, 'dep1'); about({ project: 'tidemaps', reason: 'Update' }, 'dep2');
+about({ list: 'Harbour Books offers' }, 'hb1', 'hb2', 'hb4'); about({ list: 'Bunkhouse sales' }, 'bunk1', 'bunk2'); about({ list: 'Morning Tide Sunday' }, 'tide'); about({ list: 'The Long Weekend Letter' }, 'letter'); about({ list: 'School newsletter' }, 'school');
+about({ file: true }, 'power', 'savvy', 'camp', 'tax', 'jo', 'photo', 'rates', 'oven', 'school'); about({ to: 'shop@jmail.example' }, 'hb1', 'hb2', 'hb3', 'hb4', 'bunk1', 'bunk2', 'savvy', 'tent', 'photo', 'linen'); about({ to: 'code@jmail.example' }, 'release', 'nightly', 'review', 'dep1', 'dep2');
+/* ---------- Rules ----------
+   A rule looks at one message at a time. Everything in "all" must fit, and nothing in "not" may. What it can look at comes from the type's details. */
+const details = t => ofType(t).details || [], detail = (t, k) => details(t).find(d => d.key === k);
+const ADDR = {}; for (const i in TH) for (const n of TH[i].who) { const x = n.toLowerCase().replace(/[^a-z0-9]+/g, '.').replace(/^\.|\.$/g, ''); ADDR[n] = TH[i].sort === 'p' ? `${x}@post.example` : `hello@${x.replaceAll('.', '')}.example`; }
+const addr = n => n.includes('@') ? n : get(ADDR, n, '');
+const facts = (i, m) => ({ from: m[0], to: 'you@jmail.example', subject: TH[i].subj, text: m[2], any: [m[0], TH[i].subj, m[2]].join('\n'), ...m[3].about });
+const low = x => String(x).normalize().toLocaleLowerCase().replace(/\s+/g, ' ').trim();
+/* Words are found from their beginning, so "bill" finds "bills" but not "spill". */
+const hasWords = (t, w) => new RegExp((/^[\p{L}\p{N}]/u.test(low(w)) ? '(?<![\\p{L}\\p{N}])' : '') + low(w).replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'u').test(low(t));
+const whole = (t, c) => { const d = detail(t, c.key); return !!d && (d.kind === 'yesno' || c.v.length > 0 && c.v.every(x => low(x))); };
+function fits(d, c, x) { if (x === undefined || x === '' || x === false) return false; if (d.kind === 'yesno') return true; const l = d.kind === 'address' ? [x, addr(x)].filter(Boolean) : [x], v = c.v.map(low);
+  return c.how === 'contains' ? v.every(y => hasWords(l.join(' '), y)) : c.how === 'starts' ? l.some(n => low(n).startsWith(v[0])) : c.how === 'ends' ? l.some(n => low(n).endsWith(v[0])) : l.some(n => v.includes(low(n))); }
+/* What keeps a message out of a rule: nothing if it fits, and null if the rule can't be about it at all. Private messages, and your own, never fit. */
+function misses(r, i, m) { if (m[0] === 'You' || isPrivate(m) || m[3].type !== r.type || !r.all.length || ![...r.all, ...r.not].every(c => whole(r.type, c))) return null; const f = facts(i, m), hit = c => fits(detail(r.type, c.key), c, f[c.key]);
+  return [...r.all.filter(c => !hit(c)).map(c => ({ c, x: f[c.key] })), ...r.not.filter(hit).map(c => ({ c, x: f[c.key], not: true }))]; }
+const fitting = (r, i) => msgs(i).findLast(m => misses(r, i, m)?.length === 0);
+/* A rule in a sentence. A label's reason is the same sentence, with only the value that this message had. */
+const oneOf = l => l.length > 1 ? l.slice(0, -1).join(', ') + ' or ' + l.at(-1) : l[0], anA = x => (/^[aeiou]/i.test(x) ? 'an ' : 'a ') + x, quoted = l => both(l.map(x => `“${x}”`));
+function clause(t, c, not, f) { const d = detail(t, c.key), n = d.name.toLowerCase(), say = d.say || `with ${n} {}`, put = x => say.replace('{}', () => x), v = f !== undefined && c.how === 'any' ? c.v.filter(x => fits(d, { how: 'is', v: [x] }, f)) : c.v;
+  if (d.kind === 'yesno') return d.say || `with ${n}`; if (c.how === 'contains') return put(d.kind === 'address' ? `anyone with ${quoted(v)}` : quoted(v));
+  if (c.how === 'starts' || c.how === 'ends') return d.kind === 'address' ? put(`an address ${c.how === 'ends' ? 'ending' : 'starting'} ${v[0]}`) : `with ${anA(n)} ${c.how === 'ends' ? 'ending' : 'starting'} “${v[0]}”`;
+  if (d.kind === 'text') return `with the ${n} “${oneOf(v)}”`; if (not && d.kind === 'choice') return oneOf(v); return say.includes('a {}') ? say.replace('a {}', () => oneOf(v.map(x => anA(x.toLowerCase())))) : put(oneOf(v)); }
+const sentence = (r, f) => { const l = (g, not) => r[g].filter(c => whole(r.type, c)).map(c => clause(r.type, c, not, f?.[c.key])), y = l('all'), n = l('not', true); return y.join(', ') + (n.length ? `, but not ${oneOf(n)}` : ''); };
+const upper = x => x.replace(/^./, c => c.toUpperCase()), why = (r, i, m) => sentence(r, facts(i, m));
+const firstLabels = i => { const o = {}; if (!TH[i] || !SEEDS.includes(i)) return o; for (const r of RULES) { const m = TH[i].m.findLast(m => misses(r, i, m)?.length === 0); if (m) o[r.lab] = why(r, i, m); } for (const l of BYHAND[i] || []) o[l] = 1; return o; };
+const labName = l => core.labels[l], tidy = s => s.replace(/\s+/g, ' ').trim().slice(0, 60), same = (x, y) => x.normalize().toLocaleLowerCase() === y.normalize().toLocaleLowerCase();
+const byName = (x, y) => labName(x).localeCompare(labName(y), 'en-NZ', { sensitivity: 'base', numeric: true });
+const allLabels = () => Object.keys(core.labels).sort(byName), labs = i => Object.keys(S(i).lb).filter(l => S(i).lb[l] && l in core.labels).sort(byName);
+const withLabel = l => ids(i => S(i).lb[l]), senders = i => [...new Set(mail(i).map(m => m[0]).filter(n => n !== 'You'))];
+const nextId = (p, l) => p + (1 + Math.max(0, ...l.map(x => +x.slice(1) || 0)));
+/* A new message has come in: the rules it fits add what isn't there, and never what was taken off by hand. */
+const heed = (i, m) => { for (const r of core.rules) if (misses(r, i, m)?.length === 0 && !(r.lab in S(i).lb)) S(i).lb[r.lab] = why(r, i, m); };
 const WAITS = { listen:'Somewhere I can listen', desk:'At my desk' };
 const PARTS = { think: 'Think', moments: 'Moments', back: 'Coming back' }, HASH = { think: 'think', moments: 'moments', back: 'coming-back' };
 /* Where a card can go: the word on its box, and its icon. */
@@ -600,10 +682,10 @@ let core, ui, hist = [], redo = [];
 function fresh() {
   const t = {};
   for (const id of SEEDS) { const T = TH[id], w = { listen:1, desk:1, day:1, mean:1 }[T.place];
-    t[id] = { p: w ? 'waiting' : T.place, w: w ? (T.place === 'mean' ? 'think' : T.place) : null, d: T.d || null, bk: null, s: T.s || '', since: T.since || null, r: T.r ?? (T.place === 'new' ? 0 : T.m.length), x: [], ret: null, k: null }; 
+    t[id] = { p: w ? 'waiting' : T.place, w: w ? (T.place === 'mean' ? 'think' : T.place) : null, d: T.d || null, bk: null, s: T.s || '', since: T.since || null, r: T.r ?? (T.place === 'new' ? 0 : T.m.length), x: [], ret: null, k: null, lb: firstLabels(id) }; 
     if (T.place === 'read' && T.r === undefined) t[id].r = 0; }
-  core = { t, day: 0, batch: [], bn: 0, left: [], again: false, sw: { n: 0, kept: 0, arch: 0 }, trio: [], asked: -1, askM: -1, run: null };
-  ui = { view: 'sweep', part: 'think', open: null, grp: [], all: false, edit: null, q: '', filt: 'all', msg: {}, draft: {}, mo: [], mode: {}, to: {}, make: null, tray: null, sent: null, would: null, orig: [], scroll: {}, back: null, moved: {} };
+  core = { t, day: 0, batch: [], bn: 0, left: [], again: false, sw: { n: 0, kept: 0, arch: 0 }, trio: [], asked: -1, askM: -1, run: null, labels: { ...LABELS }, rules: copy(RULES) };
+  ui = { view: 'sweep', part: 'think', open: null, grp: [], all: false, edit: null, q: '', filt: 'all', labs: [], labo: false, lq: '', lab: null, offer: null, offered: [], msg: {}, draft: {}, mo: [], mode: {}, to: {}, make: null, tray: null, sent: null, would: null, orig: [], scroll: {}, back: null, moved: {} };
   hist = []; redo = []; adopt(); norm();
 }
 const S = id => core.t[id];
@@ -660,7 +742,7 @@ function act(label, fn, o = {}) {
 const put = part => { for (const k in part) if (k !== 't') core[k] = copy(part[k]); for (const i in part.t) if (part.t[i]) core.t[i] = copy(part.t[i]); else delete core.t[i]; adopt(); };
 function travel(from, to, side) {
   const e = from.pop(); if (!e) return toast(side === 'b' ? 'Nothing to undo' : 'Nothing to redo');
-  put(e[side]); norm(); to.push(e); ui.view = e.view; ui.part = e.part || ui.part; ui.open = side === 'b' ? copy(e.open) : null; ui.grp = side === 'b' && e.grp ? [...e.grp] : ui.grp.filter(w => idsIn('g:' + w).length > 1); ui.sent = null; ui.edit = null; ui.tray = null;
+  put(e[side]); norm(); to.push(e); ui.view = e.view; ui.part = e.part || ui.part; ui.open = side === 'b' ? copy(e.open) : null; ui.grp = side === 'b' && e.grp ? [...e.grp] : ui.grp.filter(w => idsIn('g:' + w).length > 1); ui.sent = null; ui.edit = null; ui.tray = null; ui.lab = ui.offer = null;
   toast((side === 'b' ? 'Undone: ' : 'Done again: ') + e.label, false, side === 'b');
   const id = Object.keys(e.b.t).find(i => core.t[i]); if (ui.open && !core.t[ui.open.id]) ui.open = null;
   /* Crossing from one batch to another goes back to where you were in it, or on to the top of the next. */
@@ -790,7 +872,7 @@ const boxBtn = (key, w, pre, { at, many, kb } = {}) => { const l = DEST[w][0], i
 const placeOf = i => { const s = S(i); return s.p === 'waiting' ? `waiting ${s.w} ${s.d || ''}` : s.p; };
 const movedNow = i => ui.view === 'everything' && ui.moved[i] && ui.moved[i].at !== placeOf(i) ? { w: here(i), d: S(i).d } : null;
 /* A moved card keeps the words it had, so it doesn't change shape under your finger. */
-const asWas = (i, fn) => { const s = core.t[i]; core.t[i] = { ...ui.moved[i].was, x: s.x, s: s.s }; try { return fn(); } finally { core.t[i] = s; } };
+const asWas = (i, fn) => { const s = core.t[i]; core.t[i] = { ...ui.moved[i].was, x: s.x, s: s.s, lb: s.lb }; try { return fn(); } finally { core.t[i] = s; } };
 const here = id => { const s = S(id); return s.p === 'waiting' ? s.w : s.p === 'new' ? null : s.p; };
 
 function boxes(key, pre, kb) { const g = idsIn(key), many = g.length > 1 ? g.length : 0;
@@ -802,7 +884,7 @@ const moveBtn = (key, l) => `<div class="side"><button data-a="tray" data-k="${e
 const line = (key, n, l, main, under = '') => `<div class="line${ui.tray === key ? ' out' : ''}"><div class="face">${main}${moveBtn(key, l)}${under ? `<div class="under">${under}</div>` : ''}</div>${strip(key, n)}${tray(key, n)}</div>`;
 const cardbar = id => `<div class="cardbar"><div class="boxes bar6" role="group" aria-label="Move this to">${boxes(id, 'o', true)}</div></div>`;
 const rail = id => `<div class="rail"><button class="pin" data-a="open" data-id="${id}" data-f="pin:${id}" aria-expanded="true" aria-label="Fold up: ${esc(TH[id].subj)}">${small(id, TH[id].who.find(n => n !== 'You') || 'You')}<b>${names(TH[id])}</b><span>${esc(TH[id].subj)}</span>${ic('down')}</button></div>`;
-function unfold(id, lv) { const T = TH[id], m = msgs(id), n = m.length, r = S(id).r, box = waitBox(id);
+function unfold(id, lv) { const T = TH[id], m = msgs(id), n = m.length, r = S(id).r, box = waitBox(id) + labRow(id);
   if (T.sort === 'n') return `<div class="un">${box}${noteCard(id)}<ol>${m.map((x, i) => isPrivate(x) ? message(id, x, i, true, true) : '').join('')}</ol>${composer(id)}${cardbar(id)}</div>`;
   const sum = !sumOf(id) ? '' : `<div class="sumbox">${ic('ai')}<div><small>Summary, written by AI</small>${esc(sumOf(id))}</div></div>`;
   const c = mail(id).length, li = m.findLastIndex(x => !isPrivate(x));
@@ -811,6 +893,13 @@ function unfold(id, lv) { const T = TH[id], m = msgs(id), n = m.length, r = S(id
   const tl = n >= 5, mo = ui.msg[id] || {};
   const list = m.map((x, i) => (i === r && r > 0 && r < n && newCount(id) ? `<li class="mark">You stopped here</li>` : '') + message(id, x, i, c === 1 ? true : mo[i] ?? (i >= r || i >= li), c === 1)).join('');
   return `<div class="un">${box}${c === 1 && !m[0][3].rich ? sum : ''}<div class="convo ${tl ? 'tl' : ''}">${tl ? timeline(id) : ''}<div><ol>${list}</ol>${rep}</div></div>${cardbar(id)}</div>`; }
+/* A thread's labels, near its top, with why each one is there and the way to add another. */
+const chip = l => `<span class="lab"><span>${esc(labName(l))}</span></span>`;
+function labRow(id) { const l = labs(id), o = ui.lab?.id === id && l.includes(ui.lab.l) ? ui.lab.l : null, by = o && S(id).lb[o], f = ui.offer?.id === id && ui.offer.l in core.labels ? ui.offer : null, n = o && withLabel(o).length, b = (act, t, x = '') => `<button class="link" data-a="${act}" data-id="${id}" ${x} data-f="${act}:${id}">${t}</button>`;
+  return `<div class="labs">${l.map(x => `<button data-a="lab" data-id="${id}" data-l="${x}" data-f="lab:${id}:${x}" aria-expanded="${x === o}" aria-label="Label: ${esc(labName(x))}">${chip(x)}</button>`).join('')}<button class="tagb" data-a="label" data-id="${id}" data-f="label:${id}">${ic('tag')}Label</button></div>`
+    + (o ? `<div class="labwhy"><p><b>${esc(labName(o))}</b>: ${by === 1 ? 'you added this.' : `added because it’s ${esc(by)}.`}</p><div>${b('unlab', 'Take it off', `data-l="${o}"`)}${n > 1 ? b('seelab', `See all ${n}`, `data-l="${o}"`) : ''}</div></div>` : '')
+    + (f ? `<div class="labwhy" role="status"><p>Is there more mail like this for “${esc(labName(f.l))}”?</p><div>${b('like', 'Label others like this')}${b('nooffer', 'No thanks')}</div></div>` : ''); }
+const cardLabs = i => { const l = labs(i); return l.length ? `<span class="sr">. Labels: </span>${l.slice(0, 2).map(chip).join('<span class="sr">, </span>')}${l.length > 2 ? `<span class="more" aria-hidden="true">+${l.length - 2}</span><span class="sr">, ${l.slice(2).map(x => esc(labName(x))).join(', ')}</span>` : ''}` : ''; };
 const openHere = id => ui.open && ui.open.id === id && ui.open.v === ui.view;
 /* The open card, but only while it's on this page. */
 const inView = id => core.t[id] && (ui.view === 'sweep' ? core.batch.includes(id) : ui.view === 'read' ? S(id).p === 'read' : ui.view === 'waiting' ? core.run ? core.run.left.includes(id) : inPart(ui.part).includes(id) && (ui.part !== 'think' || ui.all || core.trio.includes(id) || id === oldAsk()) : found().includes(id));
@@ -868,13 +957,24 @@ const V = {
   },
   everything() { const list = found(), o = openId();
     let h = '', prev;
-    for (const i of list) { const t = last(i), g = ago(t) < 1 ? 'Today' : ago(t) === 1 ? 'Yesterday' : new Date(t).getUTCMonth() === 11 ? (ago(t) < 7 ? 'Earlier this week' : 'Earlier in December') : MO[new Date(t).getUTCMonth()]; if (g !== prev) { h += (prev ? '</ul>' : '') + `<h2 class="day">${g}</h2><ul class="rows">`; prev = g; } h += thread(i, { right: `<span class="where">${esc(movedNow(i) ? 'Was ' + asWas(i, () => whereIs(i)).replace(/^./, c => c.toLowerCase()) : whereIs(i))}</span>` }); }
-    return [hid('Everything') + `<aside><div class="places" role="group" aria-label="Show">${[['all', 'All'], ['new', 'Sweep'], ['read', 'Now'], ['waiting', 'Waiting'], ['arch', 'Archived', ids(i => S(i).p === 'arch').length], ...Object.keys(TYPES).filter(hidden).map(k => ['type:' + k, ofType(k).name + 's', ids(i => kinds(i).includes(k)).length])].map(([k, l, x]) => `<button data-a="filt" data-k="${k}" data-f="filt:${k}" aria-pressed="${ui.filt === k}">${l}${x === undefined ? '' : `<span>${x}</span>`}</button>`).join('')}</div></aside>
-<main><div class="find">${ic('search')}<label class="sr" for="q">Search all mail</label><input id="q" type="search" data-f="q" placeholder="Search all mail" value="${esc(ui.q)}" autocomplete="off"></div><p class="mut" id="found" role="status">${ui.q ? `${pl(list.length, 'thread')} found${ui.filt === 'all' ? ', in any place' : ''}` : ''}</p>${h ? h + '</ul>' : `<p style="padding:20px 0">Nothing matches${ui.filt === 'all' ? '' : ' here. Try All'}.</p>`}</main>`, ''];
+    for (const i of list) { const t = last(i), g = ago(t) < 1 ? 'Today' : ago(t) === 1 ? 'Yesterday' : new Date(t).getUTCMonth() === 11 ? (ago(t) < 7 ? 'Earlier this week' : 'Earlier in December') : MO[new Date(t).getUTCMonth()]; if (g !== prev) { h += (prev ? '</ul>' : '') + `<h2 class="day">${g}</h2><ul class="rows">`; prev = g; } h += thread(i, { right: `<span class="where"><span>${esc(movedNow(i) ? 'Was ' + asWas(i, () => whereIs(i)).replace(/^./, c => c.toLowerCase()) : whereIs(i))}</span>${cardLabs(i)}</span>` }); }
+    return [hid('Everything') + `<aside><div class="places" role="group" aria-label="Show">${[['all', 'All'], ['new', 'Sweep'], ['read', 'Now'], ['waiting', 'Waiting'], ['arch', 'Archived', ids(i => S(i).p === 'arch').length], ...Object.keys(TYPES).filter(hidden).map(k => ['type:' + k, ofType(k).name + 's', ids(i => kinds(i).includes(k)).length])].map(([k, l, x]) => `<button data-a="filt" data-k="${k}" data-f="filt:${k}" aria-pressed="${ui.filt === k}">${l}${x === undefined ? '' : `<span>${x}</span>`}</button>`).join('')}</div>${labFilter()}</aside>
+<main><div class="find">${ic('search')}<label class="sr" for="q">Search all mail</label><input id="q" type="search" data-f="q" placeholder="Search all mail" value="${esc(ui.q)}" autocomplete="off"></div><div class="res"><p class="mut" id="found" role="status">${ui.q.trim() || ui.labs.length ? `${pl(list.length, 'thread')} found${list.length ? saying() : ''}` : ''}</p>${list.length && (ui.q.trim() || ui.labs.length || ui.filt !== 'all') ? `<button class="tagb" data-a="labelall" data-f="labelall">${ic('tag')}Label ${list.length === 1 ? 'this one' : `these ${list.length}`}</button>${ui.q.trim() || ui.labs.length ? '<button class="tagb" data-a="alwaysq" data-f="alwaysq">Always label these</button>' : ''}` : ''}</div>${h ? h + '</ul>' : nothing()}</main>`, ''];
   }
 };
 const whereIs = i => { const s = S(i); return { new: 'In Sweep', read: 'In Now', arch: 'Archived' }[s.p] || (s.w === 'day' ? `Coming back ${onDay(s.d)}` : { listen: 'In Listen', desk: 'In Desk', think: 'In Think' }[s.w]); };
-const found = () => { const w = ui.q.toLowerCase().split(/\s+/).filter(Boolean); return ids(i => (ui.filt === 'all' || (ui.filt.startsWith('type:') ? kinds(i).includes(ui.filt.slice(5)) : S(i).p === ui.filt || (movedNow(i) && ui.moved[i].was.p === ui.filt))) && (!w.length || (h => w.every(x => h.includes(x)))([...TH[i].who, TH[i].subj, sumOf(i), S(i).s, TH[i].sort === 'n' ? state(i).text : '', ...msgs(i).map(m => m[0] + ' ' + m[2] + (m[3]?.rich ? WALKS.flat().join(' ') + ' berry slice' : ''))].join(' ').toLowerCase()))).sort((a, b) => last(b) - last(a)); };
+const placeWord = k => ({ new: 'Sweep', read: 'Now', waiting: 'Waiting', arch: 'Archived' })[k] || (k.startsWith('type:') ? ofType(k.slice(5)).name + 's' : '');
+const both = l => l.length > 1 ? l.slice(0, -1).join(', ') + ' and ' + l.at(-1) : l[0];
+const saying = () => `${ui.labs.length ? ` labelled ${esc(both(ui.labs.map(labName)))}` : ''}${ui.filt === 'all' ? ', in any place' : `, in ${esc(placeWord(ui.filt))}`}`;
+/* The search, the place and the labels all narrow the same list. */
+const found = ({ q = ui.q, filt = ui.filt, l = ui.labs } = {}) => { const w = q.toLowerCase().split(/\s+/).filter(Boolean); return ids(i => l.every(x => S(i).lb[x]) && (filt === 'all' || (filt.startsWith('type:') ? kinds(i).includes(filt.slice(5)) : S(i).p === filt || (movedNow(i) && ui.moved[i].was.p === filt))) && (!w.length || (h => w.every(x => h.includes(x)))([...TH[i].who, TH[i].subj, sumOf(i), S(i).s, TH[i].sort === 'n' ? state(i).text : '', ...msgs(i).map(m => m[0] + ' ' + m[2] + (m[3]?.rich ? WALKS.flat().join(' ') + ' berry slice' : ''))].join(' ').toLowerCase()))).sort((a, b) => last(b) - last(a)); };
+/* One control, however many labels there are. The count beside each is what choosing it would leave. */
+const tick = on => `<span class="tick" aria-hidden="true">${on === true ? ic('check') : on ? '<i></i>' : ''}</span>`;
+function labFilter() { const l = allLabels(), base = found();
+  return `<div class="labf"><div class="lrow"><button class="labo" data-a="labo" data-f="labo" aria-expanded="${ui.labo}">${ic('tag')}Labels${ic('down', 'chev')}</button>${ui.labs.map(x => `<button class="on" data-a="flab" data-l="${x}" data-f="fchip:${x}" aria-label="Stop filtering by ${esc(labName(x))}"><span class="lab"><span>${esc(labName(x))}</span>${ic('x')}</span></button>`).join('')}</div>${ui.labo ? `<div class="lpanel">${l.length > 8 ? `<label class="sr" for="lq">Find a label</label><input id="lq" data-f="lq" placeholder="Find a label" value="${esc(ui.lq)}" autocomplete="off">` : ''}<div class="lopts" role="group" aria-label="Only show threads labelled">${l.filter(x => l.length < 9 || labName(x).toLowerCase().includes(ui.lq.trim().toLowerCase())).map(x => { const n = base.filter(i => S(i).lb[x]).length; return `<button role="checkbox" aria-checked="${ui.labs.includes(x)}" data-a="flab" data-l="${x}" data-f="flab:${x}">${tick(ui.labs.includes(x))}<span>${esc(labName(x))}</span><b>${n}</b></button>`; }).join('') || `<p class="mut">${l.length ? 'No label called that.' : 'You have no labels yet. Open a thread and choose Label.'}</p>`}</div>${l.length ? '<button class="link" data-a="manage" data-f="manage">Manage labels</button>' : ''}</div>` : ''}</div>`; }
+/* Nothing fits every filter: name them, and offer to drop the ones that would help. */
+function nothing() { const q = ui.q.trim(), c = [q && ['drop', 'q', `the search “${q}”`, { q: '' }], ...ui.labs.map(x => ['drop', x, labName(x), { l: ui.labs.filter(y => y !== x) }]), ui.filt !== 'all' && ['drop', 'filt', placeWord(ui.filt), { filt: 'all' }]].filter(Boolean), help = c.length > 1 ? c.map(x => [...x, found(x[3]).length]).filter(x => x[4]) : [];
+  return `<div class="none"><p><b>Nothing matches${c.length > 1 ? ' all of these' : ''}:</b> ${esc(both(c.map(x => x[2])) || '')}</p><div>${help.map(x => `<button class="btn two" data-a="drop" data-k="${x[1]}" data-f="drop:${x[1]}">Drop ${esc(x[2])}: ${pl(x[4], 'thread')}</button>`).join('')}${c.length ? `<button class="btn two" data-a="drop" data-k="all" data-f="drop:all">${c.length > 1 ? 'Drop them all' : 'Show everything'}</button>` : ''}</div></div>`; }
 /* Two weeks, Monday first when picking would confuse nobody: it starts from today instead, so the first cell is always now. */
 function calendar() { let h = ''; const t0 = d0(now()) * DAY;
   for (let n = 0; n < 14; n++) { const t = t0 + n * DAY, inner = `<small>${wd(t).slice(0, 3)}</small>${new Date(t).getUTCDate()}`;
@@ -891,7 +991,7 @@ const spot = () => ui.view === 'waiting' ? 'waiting:' + ui.part : ui.view;
 const setHash = () => { const h = ui.view === 'waiting' ? HASH[ui.part] : ui.view === 'read' ? 'now' : ui.view; if (location.hash !== '#' + h) try { location.hash = h; } catch {} };
 const readHash = () => { const h = location.hash.slice(1), k = Object.keys(HASH).find(k => HASH[k] === h); return k ? { v: 'waiting', part: k } : h === 'now' ? { v: 'read' } : ['sweep', 'read', 'waiting', 'everything'].includes(h) ? { v: h } : null; };
 function render(o = {}) {
-  const a = document.activeElement, keepF = o.focus ?? a?.dataset?.f, sel = a?.selectionStart, had = {};
+  ui.labs = ui.labs.filter(l => l in core.labels); const a = document.activeElement, keepF = o.focus ?? a?.dataset?.f, sel = a?.selectionStart, had = {};
   const anchor = o.anchor && $(`[data-row="${CSS.escape(o.anchor)}"]`), y0 = o.y ?? anchor?.getBoundingClientRect().top;
   const move = !calm.matches && !o.still && drawn === spot();
   if (move) $$('[data-row]').forEach(e => { const r = e.getBoundingClientRect(); if (r.bottom > -200 && r.top < innerHeight + 200) had[e.dataset.row] = [r, e]; });
@@ -970,7 +1070,7 @@ function setTray(key) { const was = ui.tray; ui.tray = key;
 const idsIn = k => k.startsWith('m:') ? k.slice(2).split(',') : k.startsWith('g:') ? core.batch.filter(i => folds(i) && TH[i].who[0] === k.slice(2)) : [k];
 const A = {
   go: d => go(d.v, { part: d.part }), more({ k }) { tog(ui.mo, k); render({ still: true }); }, seeback() { ui.open = null; ui.scroll.read = 0; if (ui.view === 'read') { $('#toast').hidden = true; render({ top: true, focus: 'h1' }); } else go('read'); },
-  undo: () => travel(hist, redo, 'b'), redo: () => travel(redo, hist, 'a'),
+  undo() { travel(hist, redo, 'b'); if (sheet === 'manage' && dlg.open) { mg = {}; showManage('#toast button'); } }, redo() { travel(redo, hist, 'a'); if (sheet === 'manage' && dlg.open) { mg = {}; showManage('#toast button'); } },
   search() { ui.view === 'everything' ? shown('q').focus() : go('everything', { focus: 'q' }); },
   box({ k, w }) { if (dlg.open) shut(); w === 'day' ? askDay({ move: k }) : move(k, w); },
   grp({ w }) { tog(ui.grp, w); if (!ui.grp.includes(w) && ui.open?.v === 'sweep' && TH[ui.open.id].who[0] === w) ui.open = null; render({ anchor: 'g:' + w }); },
@@ -999,7 +1099,7 @@ const A = {
     act(told(k), () => { const s = S(id), n = msgs(id).length; if (!hidden(k)) s.r = n; const all = s.r === n; s.x.push(['You', `${iso(now())} 10:05`, v, { type: k }]); if (all) s.r++; if (to) s.to = to; });
     delete ui.draft[id]; delete ui.mode[id]; if (ask) delete ui.to[id]; ui.sent = sends(k) ? id : null; const f = ui.sent ? `week:${id}` : choices(id).length > 1 ? `ty:${id}:${usual(id)}` : `say:${id}`; render({ still: true, focus: f }); if (ui.sent) shown(f)?.scrollIntoView({ block: 'center' }); },
   create() { ui.make = { type: makes()[0], to: '', subj: '', text: '', lent: '' }; showMake(); },
-  toss() { ui.make = null; shut(); save(); }, keepon: () => showMake(),
+  toss() { if (sheet === 'askr') { R.start = shape(); sheet = 'rule'; return leaveSheet(); } ui.make = null; shut(); save(); }, keepon: () => sheet === 'askr' ? showRule() : showMake(),
   sendnew() { if (!sends(ui.make?.type)) return showMake(); const M = ui.make, to = folk(M.to), box = $('#make'); if (!to.length) return oops(box, 'Say who it’s to first', $('#mk-to')); if (!M.text.trim()) return oops(box, 'Write something first', $('#mk-text'));
     const id = begin(M.type, M.subj.trim() || '(No subject)', M.text.trim(), told(M.type), { to }); modal(top3('Sent') + `<div class="after"><p>To ${esc(to.join(', '))}. What next?</p>${whatNext(id)}<p class="mut">If you close this, it stays in Now.</p></div>`); dlg.querySelector('.btn').focus(); },
   keep({ w, d }) { const M = ui.make, v = M.text.trim(); if (!v) return oops($('#make'), 'Write something first', $('#mk-text')); if (w === 'day' && !d) return askDay({ make: true });
@@ -1014,31 +1114,54 @@ const A = {
   step({ id }) { ui.edit = id; render({ still: true, focus: 'step:' + id }); shown('step:' + id)?.select?.(); }, noedit({ id }) { ui.edit = null; delete ui.draft['s' + id]; render({ still: true, focus: 'ed:' + id }); },
   still({ id }) { act(`Kept: ${short(id)}`, () => { S(id).k = iso(now()); core[S(id).w === 'think' ? 'asked' : 'askM'] = core.day; }); ui.open = openHere(id) ? null : ui.open; render({ focus: 'h1' }); },
   filt({ k }) { ui.filt = k; ui.moved = {}; render({ still: true }); },
+  /* Labels */
+  lab({ id, l }) { ui.lab = ui.lab?.id === id && ui.lab.l === l ? null : { id, l }; render({ still: true }); },
+  unlab({ id, l }) { const n = labName(l); act(`Taken off: ${n}`, () => { S(id).lb[l] = 0; }); ui.lab = ui.offer = null; render({ still: true, focus: `label:${id}` }); },
+  seelab({ l }) { ui.lab = null; Object.assign(ui, { labs: [l], filt: 'all', q: '', open: null }); ui.moved = {}; ui.scroll.everything = 0; if (ui.view === 'everything') render({ still: true, top: true, focus: 'h1' }); else go('everything'); },
+  label({ id }) { pickLabels([id]); }, labelall() { pickLabels(found()); },
+  labo() { ui.labo = !ui.labo; ui.lq = ''; render({ still: true }); },
+  flab({ l }) { tog(ui.labs, l); ui.moved = {}; const f = document.activeElement?.dataset?.f; render({ still: true, focus: f?.startsWith('fchip:') ? 'labo' : f }); },
+  drop({ k }) { if (k === 'q' || k === 'all') ui.q = ''; if (k === 'filt' || k === 'all') ui.filt = 'all'; ui.labs = k === 'all' ? [] : ui.labs.filter(x => x !== k); ui.moved = {}; render({ still: true, focus: 'h1' }); },
+  pick({ l }) { pk.on[l] = pk.on[l] !== true; pickList(); $(`#pkl [data-l="${l}"]`)?.focus(); },
+  picknew() { const n = tidy(pk.q); if (!n || pickNames().some(([, x]) => same(x, n))) return; const l = nextId('l', [...Object.keys(core.labels), ...Object.keys(pk.add)]); pk.add[l] = n; pk.on[l] = true; pk.q = $('#pkq').value = ''; pickList(); $('#pkq').focus(); },
+  like({ id }) { const l = ui.offer?.l; openRule({ id, lab: l }); }, alwaysq() { openRule({ q: ui.q.trim() }); },
+  newrule({ l }) { openRule({ lab: l, back: l }); }, editrule({ k }) { const r = core.rules.find(r => r.id === k); openRule({ rule: r, back: r.lab }); },
+  nooffer({ id }) { ui.offer = null; render({ still: true, focus: `label:${id}` }); },
+  manage() { if (pk) { const p = pk; pk = null; applyPick(p); } mg = {}; showManage(); },
+  mlab({ l }) { mg = mg.l === l ? {} : { l }; showManage(`[data-a=mlab][data-l="${l}"]`); },
+  stoprule({ k }) { const r = core.rules.find(r => r.id === k); act(`Rule stopped. Labels already added stay`, () => { core.rules = core.rules.filter(x => x !== r); }); render({ still: true }); showManage(`[data-a=mlab][data-l="${r.lab}"]`); },
+  /* The rule builder */
+  rrow({ k }) { const n = R.all.findIndex(c => c.key === k); if (n < 0) R.all.push(newPart(k, true)); else R.all.splice(n, 1); R.all.sort((x, y) => details(R.type).findIndex(d => d.key === x.key) - details(R.type).findIndex(d => d.key === y.key)); drawRule(); },
+  rword({ p, i }) { const c = partAt(p); tog(c.pick, +i); words(c); drawRule(); }, rdrop({ p, i }) { const c = partAt(p); if (c.how === 'contains') { c.extra.splice(+i, 1); words(c); } else c.v.splice(+i, 1); drawRule('radd:' + p); },
+  rnot({ p }) { R.not.splice(+p.split(':')[1], 1); drawRule('rnot'); }, rall() { R.wide = !R.wide; seeRule(); }, rsee() { $('#rp').scrollIntoView({ block: 'start', behavior: calm.matches ? 'auto' : 'smooth' }); $('#rph').focus({ preventScroll: true }); },
+  rsave: () => saveRule(),
+  dellab({ l }) { mg.ask = true; showManage('[data-a=keeplab]'); }, keeplab() { mg.ask = false; showManage('[data-a=dellab]'); },
+  delyes({ l }) { act(`Deleted the label “${labName(l)}”. No mail was deleted`, () => { delete core.labels[l]; core.rules = core.rules.filter(r => r.lab !== l); for (const i in core.t) delete core.t[i].lb[l]; }); ui.lab = ui.offer = null; mg = {}; render({ still: true }); showManage('.x'); },
   tomorrow() { const d = iso(now() + DAY), ans = ids(i => S(i).p === 'waiting' && TH[i].later && (TH[i].later[0] || unanswered(i).length) && !S(i).x.some(m => m[2] === TH[i].later[2])), due = coming().filter(i => S(i).d <= d && !ans.includes(i)), n = due.length + ans.length;
     const yes = l => l.filter(i => unanswered(i).length).length, c = { none: yes(due), reply: yes(ans) };
     const why = [due.length - c.none && `${due.length - c.none} for today`, c.reply && pl(c.reply, 'reply', 'replies'), c.none && `${c.none} with no reply`, ans.length - c.reply && pl(ans.length - c.reply, 'new message')].filter(Boolean).join(', ');
     act(`${long(now() + DAY)}. ${n ? `${n} came back: ${why}` : 'Nothing was due back'}`, () => { core.day++;
       due.forEach(i => { const s = S(i), since = s.since; toRead(i); s.ret = d; s.bk = { why: 'day', since }; });
-      ans.forEach(i => { const l = TH[i].later, s = S(i), by = l[0] || people(i)[0], b = { why: 'new', by, from: s.w, d: s.d, since: s.since }; s.r = msgs(i).length; s.x.push([by, `${d} ${l[1]}`, l[2], { type: mail(i).at(-1)[3].type }]); s.sum = l[3]; toRead(i); s.ret = d; s.bk = b; }); }, { see: n > 0 });
+      ans.forEach(i => { const l = TH[i].later, s = S(i), by = l[0] || people(i)[0], b = { why: 'new', by, from: s.w, d: s.d, since: s.since }; s.r = msgs(i).length; s.x.push([by, `${d} ${l[1]}`, l[2], { type: mail(i).at(-1)[3].type }]); heed(i, s.x.at(-1)); s.sum = l[3]; toRead(i); s.ret = d; s.bk = b; }); }, { see: n > 0 });
     core.run = null; ui.open = null; render({ still: true, focus: 'tomorrow' }); },
   reset() { modal(`${top3('Start again?')}<p>This puts all ${ORDER.length} threads back where they began and clears what you’ve typed.</p><div class="four" style="margin-top:16px"><button class="btn" data-a="resetyes">Start again</button><button class="btn two" data-a="shut">Cancel</button></div>`); },
   resetyes() { shut(); fresh(); try { location.hash = 'sweep'; } catch {} drawn = null; render({ top: true, focus: 'h1' }); toast('Back to the beginning'); },
   full({ id }) { modal(`${top3(esc(TH[id].subj))}${RICH[TH[id].m[0][3].rich]()}`, 'full'); }, shut: () => leaveSheet(),
-  help() { modal(top3('Keyboard shortcuts') + `<dl class="keys">${[['J K', 'Next, previous'], ['Enter', 'Open the card, or fold it up'], ['1 2 3 4 5', 'Move it to one of the first five boxes, left to right: Now, Listen, Desk, Think, A day'], ['A', 'Archive it'], ['R', 'Write to the people in the thread'], ['C', `Create ${makes().map(k => (/^[aeiou]/i.test(ofType(k).name) ? 'an ' : 'a ') + esc(lower(k))).join(' or ')}`], ['Z', 'Undo'], ['Shift Z', 'Redo'], ['Esc', 'Fold it up'], ['E', 'In Sweep, archive the rest of the batch. If that button is out of sight, the first press goes to it'], ['G', 'then S, N, W or E: Sweep, Now, Waiting, Everything. Or T, M or B: Think, Moments, Coming back'], ['/', 'Search all mail'], ['?', 'This list']].map(([k, l]) => `<dt>${k.split(' ').map(x => `<kbd>${x}</kbd>`).join('')}</dt><dd>${l}</dd>`).join('')}</dl>`); },
+  help() { modal(top3('Keyboard shortcuts') + `<dl class="keys">${[['J K', 'Next, previous'], ['Enter', 'Open the card, or fold it up'], ['1 2 3 4 5', 'Move it to one of the first five boxes, left to right: Now, Listen, Desk, Think, A day'], ['A', 'Archive it'], ['R', 'Write to the people in the thread'], ['C', `Create ${makes().map(k => (/^[aeiou]/i.test(ofType(k).name) ? 'an ' : 'a ') + esc(lower(k))).join(' or ')}`], ['L', 'Label the thread'], ['Z', 'Undo'], ['Shift Z', 'Redo'], ['Esc', 'Fold it up'], ['E', 'In Sweep, archive the rest of the batch. If that button is out of sight, the first press goes to it'], ['G', 'then S, N, W or E: Sweep, Now, Waiting, Everything. Or T, M or B: Think, Moments, Coming back'], ['/', 'Search all mail'], ['?', 'This list']].map(([k, l]) => `<dt>${k.split(' ').map(x => `<kbd>${x}</kbd>`).join('')}</dt><dd>${l}</dd>`).join('')}</dl>`); },
 };
 const tog = (l, x) => { const i = l.indexOf(x); i < 0 ? l.push(x) : l.splice(i, 1); };
 
 const told = k => sends(k) ? `${ofType(k).name} sent, in the mock-up only` : `${ofType(k).name} saved. Nothing was sent`;
 /* A new thread from the Create panel. The page behind it stays where it was. */
 function begin(type, subj, text, label, { to, w = 'read', d } = {}) { const id = 'u' + (1 + Math.max(0, ...Object.keys(core.t).map(i => +i.match(/^u(\d+)$/)?.[1] || 0))), e = ui.open && $(`[data-row="${ui.open.id}"]`) ? ui.open.id : $$('main [data-row]').find(x => x.getBoundingClientRect().bottom > $('header').offsetHeight)?.dataset.row;
-  act(label, () => { core.t[id] = { p: 'read', w: null, d: null, s: '', since: null, r: 1, x: [], ret: null, k: null, made: { subj, m: ['You', `${iso(now())} 10:05`, text, { type }] }, ...(to ? { to } : {}) }; adopt(); if (w === 'arch') archive(id); else if (w !== 'read') wait(id, w, d || null); });
+  act(label, () => { core.t[id] = { p: 'read', w: null, d: null, s: '', since: null, r: 1, x: [], ret: null, k: null, lb: {}, made: { subj, m: ['You', `${iso(now())} 10:05`, text, { type }] }, ...(to ? { to } : {}) }; adopt(); if (w === 'arch') archive(id); else if (w !== 'read') wait(id, w, d || null); });
   ui.make = null; render({ anchor: scrollY > 40 ? e : undefined }); return id; }
 
 /* ---------- Dialogs ---------- */
 const dlg = $('#dlg'); let from;
 const top3 = t => `<div class="dh"><h2 id="dt">${t}</h2><button class="x" data-a="shut" aria-label="Close">${ic('x')}</button></div>`;
 let sheet = '';
-function modal(h, c = '', what = '') { sheet = what; if (!dlg.open) from = document.activeElement?.dataset?.f; dlg.className = c; dlg.innerHTML = h; if (!dlg.open) dlg.showModal(); dlg.scrollTop = 0; }
+function modal(h, c = '', what = '') { sheet = what; document.body.append($('#toast'), $('#live')); const was = dlg.open; if (!dlg.open) from = document.activeElement?.dataset?.f; dlg.className = c; dlg.innerHTML = h; if (!dlg.open) dlg.showModal(); if (!was || what !== 'manage') dlg.scrollTop = 0; if (what === 'manage') dlg.append($('#toast'), $('#live')); }
 function shut() { dlg.close(); }
 /* The Create panel. It starts empty and on the first type every time, but won't close on something you've written without asking. */
 const FIELDS = { to: ['To', 'to'], subject: ['Subject', 'subj'] }, filled = () => !!ui.make && [ui.make.to, ui.make.subj, ui.make.text].some(x => x?.trim());
@@ -1046,13 +1169,107 @@ function showMake() { const M = ui.make, k = M.type, C = ofType(k).create, s = s
   modal(top3('Create') + `<div id="make" class="say in ${tone(k)}">${pickType('make', k, makes())}${l.map(f => `<label class="fl">${FIELDS[f][0]}<input id="mk-${FIELDS[f][1]}" data-m="${FIELDS[f][1]}" value="${esc(M[FIELDS[f][1]])}" autocomplete="off"></label>`).join('')}<textarea id="mk-text" data-m="text" rows="3" aria-label="${esc(ofType(k).name)}" placeholder="${s ? 'Message' : 'The first line is the title'}">${esc(M.text)}</textarea><div class="end">${forWhom(k, folk(M.to))}${s ? `<button class="btn" data-a="say" data-id="make" data-k="${esc(k)}">${esc(buttonOf(k))}</button>` : ''}</div>${s ? '' : `<h3 id="mkto">${esc(buttonOf(k))} to</h3><div class="boxes bar6 pick" role="group" aria-labelledby="mkto">${SIX.map(w => `<button data-a="keep" data-w="${w}">${ic(DEST[w][1])}<span>${DEST[w][0]}</span></button>`).join('')}</div>`}</div>`, '', 'make');
   const t = $('#mk-to'), x = t && !t.value ? t : $('#mk-text'); x.focus(); x.setSelectionRange(x.value.length, x.value.length); save(); }
 /* Close, Escape and a tap outside all come here. */
-function leaveSheet() { if (sheet === 'ask' || sheet === 'day' && dayFor?.make) return showMake(); if (sheet !== 'make' || !filled()) { ui.make = null; return shut(); }
+function leaveSheet() { if (sheet === 'askr') return showRule(); if (sheet === 'rule' && dirty()) { modal('<div class="dh"><h2 id="dt">Throw this rule away?</h2></div><p>It hasn’t been saved.</p><div class="four" style="margin-top:16px"><button class="btn" data-a="keepon">Keep going</button><button class="btn two" data-a="toss">Throw it away</button></div>', '', 'askr'); return dlg.querySelector('.btn').focus(); }
+  if (sheet === 'rule') { const b = R?.back; R = null; if (b) { mg = { l: b }; return showManage(`[data-a=mlab][data-l="${b}"]`); } return shut(); }
+  if (sheet === 'ask' || sheet === 'day' && dayFor?.make) return showMake(); if (sheet !== 'make' || !filled()) { ui.make = null; return shut(); }
   const k = ui.make.type; modal(`<div class="dh"><h2 id="dt">Throw this ${esc(lower(k))} away?</h2></div><p>It hasn’t been ${sends(k) ? 'sent' : 'saved'}.</p><div class="four" style="margin-top:16px"><button class="btn" data-a="keepon">Keep writing</button><button class="btn two" data-a="toss">Throw it away</button></div>`, '', 'ask'); dlg.querySelector('.btn').focus(); }
 dlg.addEventListener('cancel', e => { e.preventDefault(); leaveSheet(); });
-dlg.addEventListener('close', () => { if (filled()) return setTimeout(showMake); if (from) shown(from)?.focus({ preventScroll: true }); });
+dlg.addEventListener('close', () => { document.body.append($('#toast'), $('#live')); sheet = ''; if (pk) { const p = pk; pk = null; applyPick(p); } if (dirty()) return setTimeout(showRule); R = null; if (filled()) return setTimeout(showMake); if (from) shown(from)?.focus({ preventScroll: true }); });
 /* Pressing a button in the box leaves the cursor, and a phone's keyboard, where they are. Otherwise the box shrinks under the finger and the tap misses. */
 document.addEventListener('mousedown', e => { if (e.target.closest?.('.say button')) e.preventDefault(); });
 dlg.addEventListener('click', e => { if (e.target === dlg) { const r = dlg.getBoundingClientRect(); if (e.clientY < r.top || e.clientX < r.left || e.clientX > r.right || e.clientY > r.bottom) leaveSheet(); } });
+/* Choosing labels, for one thread or for everything a search found. Ticks take effect together when it closes, as one step to undo. */
+let pk = null, mg = {};
+const pickNames = () => [...Object.entries(core.labels), ...Object.entries(pk.add)];
+function pickLabels(l) { if (!l.length) return; pk = { ids: [...l], on: {}, was: {}, add: {}, q: '' }; for (const x in core.labels) { const n = l.filter(i => S(i).lb[x]).length; pk.was[x] = pk.on[x] = n === l.length || n > 0 && 'some'; }
+  const one = l.length === 1; modal(top3(one ? 'Labels' : `Label ${l.length} threads`) + `${one ? `<p class="mut one">${esc(TH[l[0]].subj)}</p>` : ''}<label class="sr" for="pkq">Find a label, or type a new one</label><input id="pkq" placeholder="Find a label, or type a new one" maxlength="60" autocomplete="off"><div id="pkl" class="lopts" role="group" aria-label="Labels"></div><div class="pkend"><button class="link" data-a="manage">Manage labels</button><button class="btn" data-a="shut">Done</button></div>`, 'labdlg', 'pick'); pickList(); (matchMedia('(pointer:coarse)').matches ? $('#pkl button') || $('#pkq') : $('#pkq')).focus(); }
+function pickList() { const q = tidy(pk.q), one = pk.ids.length === 1 && S(pk.ids[0]), l = pickNames().sort((a, b) => a[1].localeCompare(b[1], 'en-NZ', { sensitivity: 'base', numeric: true })), hit = l.filter(([, n]) => n.toLocaleLowerCase().includes(q.toLocaleLowerCase()));
+  $('#pkl').innerHTML = hit.map(([x, n]) => { const on = pk.on[x], why = one && on && typeof one.lb[x] === 'string' ? `Added because it’s ${one.lb[x]}` : on === 'some' ? 'On some of these' : ''; return `<button role="checkbox" aria-checked="${on === 'some' ? 'mixed' : !!on}" data-a="pick" data-l="${x}">${tick(on)}<span>${esc(n)}${why ? `<small>${esc(why)}</small>` : ''}</span></button>`; }).join('') + (q && !l.some(([, n]) => same(n, q)) ? `<button data-a="picknew" class="new1">${ic('plus')}<span>Create “${esc(q)}”</span></button>` : '') || '<p class="mut">You have no labels yet. Type a name above to make one.</p>'; }
+function applyPick({ ids: l, on, was, add }) { const c = Object.keys(on).filter(x => on[x] !== (was[x] || false)); if (!c.length) return; const plus = c.filter(x => on[x]), less = c.filter(x => !on[x]), nm = x => add[x] || labName(x), n = l.length > 1 ? `${l.length} threads` : '';
+  const say = !less.length ? `Labelled${n && ' ' + n} ${both(plus.map(nm))}` : !plus.length ? `Taken off${n && ' ' + n}: ${both(less.map(nm))}` : `Labels changed${n && ' on ' + n}`;
+  act(say.length > 90 ? say.slice(0, 88) + '…' : say, () => { for (const x of plus) if (add[x]) core.labels[x] = add[x]; for (const i of l) { const b = S(i).lb; for (const x of plus) b[x] ||= 1; for (const x of less) if (b[x]) b[x] = 0; } });
+  ui.lab = ui.offer = null; const s = l.length === 1 ? senders(l[0]) : [], x = plus[0], k = `${x}|${s.join()}`;
+  if (plus.length === 1 && s.length && model(l[0]) && !ui.offered.includes(k)) { ui.offered.push(k); ui.offer = { id: l[0], l: x }; }
+  render({ still: true }); }
+/* The one place to rename, delete, or stop what adds a label on its own. */
+function showManage(f) { const l = allLabels();
+  modal(top3('Manage labels') + (l.length ? `<ul class="mlist">${l.map(x => { const n = withLabel(x).length, o = mg.l === x, r = core.rules.filter(r => r.lab === x); return `<li><button data-a="mlab" data-l="${x}" aria-expanded="${o}">${chip(x)}<b>${pl(n, 'thread')}</b>${ic('down', 'chev')}</button>${o ? `<div class="mbody"><form id="rename" data-l="${x}"><label for="rn">Name</label><div><input id="rn" value="${esc(mg.name ?? labName(x))}" maxlength="60" autocomplete="off"><button class="btn">Rename</button></div><p class="err" role="alert">${esc(mg.err || '')}</p></form>
+${r.map(r => `<div class="rule"><p><small>Added to mail that’s</small> ${esc(sentence(r))}</p><div><button class="btn two" data-a="editrule" data-k="${r.id}" aria-label="Edit the rule: ${esc(sentence(r))}">Edit</button><button class="btn two" data-a="stoprule" data-k="${r.id}" aria-label="Stop the rule: ${esc(sentence(r))}">Stop</button></div></div>`).join('') || '<p class="mut">No rule adds this. You add it by hand.</p>'}
+<button class="link" data-a="newrule" data-l="${x}">Add a rule</button>
+${mg.ask ? `<div class="ask"><p><b>Delete “${esc(labName(x))}”?</b> ${n ? `${pl(n, 'thread')} will lose this label` : 'No thread has it'}${r.length ? `, and its ${r.length > 1 ? 'rules stop' : 'rule stops'}` : ''}. No mail is deleted.</p><div class="four"><button class="btn" data-a="delyes" data-l="${x}">Delete label</button><button class="btn two" data-a="keeplab">Keep it</button></div></div>` : `<button class="link" data-a="dellab" data-l="${x}">Delete this label</button>`}</div>` : ''}</li>`; }).join('')}</ul>` : '<p class="mut">You have no labels. Open a thread and choose Label to make one.</p>'), 'labdlg', 'manage');
+  (f && dlg.querySelector(f) || dlg.querySelector('.x')).focus(); }
+function rename(l, v) { const n = tidy(v), d = Object.keys(core.labels).find(x => x !== l && same(labName(x), n)); mg = { l, name: v }; if (!n || d) { mg.err = n ? `You already have a label called “${labName(d)}”.` : 'A label needs a name.'; return showManage('#rn'); }
+  mg = { l }; if (n !== labName(l)) { const was = labName(l); act(`Renamed “${was}” to “${n}”`, () => { core.labels[l] = n; }); render({ still: true }); } showManage(`[data-a=mlab][data-l="${l}"]`); }
+/* ---------- The rule builder ----------
+   Drawn from the type's details and one real message, if there is one. It starts with nothing chosen. */
+let R = null; const HOW = { is: 'is', any: 'is any of', contains: 'contains', starts: 'starts with', ends: 'ends with' };
+const model = i => mail(i).findLast(m => m[0] !== 'You' && details(m[3].type).length);
+const partAt = p => { const [g, n] = p.split(':'); return R[g][+n]; }, fact = k => R.src ? facts(R.src.i, R.src.m)[k] : undefined;
+const bits = k => { const x = fact(k); return typeof x === 'string' && x.length < 161 ? x.split(/\s+/).filter(Boolean) : []; }, bare = x => x.replace(/^[^\p{L}\p{N}$]+|[^\p{L}\p{N}]+$/gu, '');
+/* The chosen words, with neighbours kept together as a phrase, then any typed ones. */
+const runs = (pick, l) => { const o = []; [...pick].sort((x, y) => x - y).forEach((n, i, p) => i && p[i - 1] === n - 1 ? o.at(-1).push(l[n]) : o.push([l[n]])); return o.map(x => bare(x.join(' '))).filter(Boolean); };
+const words = c => { c.v = [...new Set([...runs(c.pick, bits(c.key)), ...c.extra])]; };
+function setHow(c, how, first) { const d = detail(R.type, c.key), x = first ? fact(c.key) : undefined, was = c.how, v = c.v; c.how = how; c.pick = []; c.extra = []; if (d.kind === 'yesno') return c.v = [];
+  if (how === 'contains') { c.extra = d.kind === 'text' ? [] : [v[0] ?? x].filter(Boolean); return words(c); }
+  if (how === 'ends') return c.v = [d.kind === 'address' && (v[0] ?? x) ? '@' + (addr(v[0] ?? x).split('@')[1] || '') : ''].filter(x => x.length > 1);
+  if (how === 'starts') return c.v = x ? [bare(x.split(/\s+/).slice(0, 2).join(' '))] : [];
+  c.v = !['is', 'any'].includes(was) || !v.length ? x ? [x] : [] : how === 'is' ? v.slice(0, 1) : v; }
+const newPart = (key, first) => { const c = { key, v: [] }; setHow(c, detail(R.type, key).match[0], first); return c; };
+/* A saved part, opened again: phrases that are in the message's words go back to being tapped ones. */
+const openPart = c => { const o = { ...copy(c), pick: [], extra: [] }; if (c.how !== 'contains') return o; const l = bits(c.key).map(x => low(bare(x)));
+  for (const p of c.v) { const w = low(p).split(' ').map(bare), n = l.findIndex((_, i) => w.every((y, j) => l[i + j] === y)); if (n < 0) o.extra.push(p); else w.forEach((_, j) => { if (!o.pick.includes(n + j)) o.pick.push(n + j); }); } return o; };
+const known = k => [...new Set(ORDER.flatMap(i => msgs(i).filter(m => m[0] !== 'You' && !isPrivate(m) && m[3].type === R.type).map(m => facts(i, m)[k])))].filter(x => typeof x === 'string' && x).sort((x, y) => x.localeCompare(y, 'en-NZ'));
+const slim2 = c => ({ key: c.key, how: c.how, v: c.v.map(x => x.trim()) }), asRule = whole1 => ({ type: R.type, all: R.all.map(slim2).filter(c => !whole1 || whole(R.type, c)), not: R.not.map(slim2).filter(c => !whole1 || whole(R.type, c)) });
+const shape = () => JSON.stringify([asRule(), R.lab, R.fresh.trim(), R.old]), dirty = () => !!R && shape() !== R.start;
+function openRule({ id, lab, q, rule, back }) { const like = id || rule && ids(i => fitting(rule, i)).sort((x, y) => last(y) - last(x))[0], m = like && (rule ? fitting(rule, like) : model(like)), typed = Object.keys(TYPES).filter(t => !hidden(t) && details(t).length);
+  R = { id: rule?.id, back, type: rule?.type || m?.[3].type || typed[0], src: m ? { i: like, m } : null, lab: rule?.lab || lab || '', fresh: '', old: false, all: [], not: [], wide: false, err: '' };
+  if (rule) { R.all = rule.all.map(openPart); R.not = rule.not.map(openPart); } R.start = shape();
+  if (q !== undefined) { const d = details(R.type).find(d => d.search); if (d && q) R.all = [{ key: d.key, how: 'contains', pick: [], extra: q.split(/\s+/), v: q.split(/\s+/) }]; R.note = ui.labs.length || ui.filt !== 'all' ? 'Only the words you searched for came along. A rule looks at the mail itself, not at its place or its labels.' : ''; }
+  showRule(); }
+function showRule() { modal(top3(R.id ? 'Change this rule' : R.src ? 'A rule for mail like this' : 'A new rule') + `${R.src ? `<p class="mut one">${R.id ? 'For example' : 'Like'}: ${esc(TH[R.src.i].subj)}</p>` : ''}${R.note ? `<p class="mut rnote">${R.note}</p>` : ''}<div class="rgrid"><div id="rb"></div><div><section id="rp"></section><div id="rl"></div><div id="rw"></div></div></div><div id="rf"></div>`, 'ruledlg', 'rule'); drawRule(); drawLab(); dlg.querySelector('#rb button, #rb select')?.focus({ preventScroll: true }); }
+function editor(c, g, n) { const d = detail(R.type, c.key), p = `${g}:${n}`, nm = esc(d.name), l = d.kind === 'text' ? [] : known(c.key), opt = (l, on, no) => (no ? `<option value="">${no}</option>` : '') + [...new Set([...(on ? [on] : []), ...l])].map(x => `<option ${x === on ? 'selected' : ''}>${esc(x)}</option>`).join('');
+  const list = l.length && d.kind !== 'choice' ? `<datalist id="kn-${g}-${n}">${opt(l)}</datalist>` : '', at = list ? ` list="kn-${g}-${n}"` : '', box = (v, ph) => `<input data-r="one" data-p="${p}" data-f="one:${p}" aria-label="${nm} ${HOW[c.how]}" value="${esc(v)}" placeholder="${ph}"${at} autocomplete="off" autocapitalize="none">`;
+  const add = (ph, label) => d.kind === 'choice' ? `<select data-r="add" data-p="${p}" data-f="radd:${p}" aria-label="${label}">${opt(l.filter(x => !c.v.includes(x)), '', ph)}</select>` : `<form class="radd" data-p="${p}"><input data-f="radd:${p}" aria-label="${label}" placeholder="${ph}"${at} autocomplete="off" autocapitalize="none"><button class="btn two">Add</button></form>`;
+  const chips = l => l.length ? `<div class="rchips">${l.map((x, i) => `<button data-a="rdrop" data-p="${p}" data-i="${i}" data-f="rd:${p}:${i}" aria-label="Take out ${esc(x)}">${esc(x)}${ic('x')}</button>`).join('')}</div>` : '';
+  const w = g === 'all' && d.kind === 'text' && c.how === 'contains' ? bits(c.key) : [];
+  const val = d.kind === 'yesno' ? '' : c.how === 'any' ? chips(c.v) + add('Add another', `Add another ${nm}`) : c.how === 'contains' ? (w.length ? `<p class="hint">Tap the words that must be there. The rest can be anything.</p><div class="bits" role="group" aria-label="Words of the ${nm.toLowerCase()}">${w.map((x, i) => `<button aria-pressed="${c.pick.includes(i)}" data-a="rword" data-p="${p}" data-i="${i}" data-f="rw:${p}:${i}"${c.pick.includes(i) && c.pick.includes(i - 1) ? ' class="on1"' : ''}>${esc(x)}</button>`).join('')}</div>` : '') + chips(c.extra) + add(w.length ? 'Add other words' : 'Words it must have', `Add words for ${nm}`)
+    : d.kind === 'choice' ? `<select data-r="one" data-p="${p}" data-f="one:${p}" aria-label="${nm} is">${opt(l, c.v[0], c.v[0] ? '' : 'Choose…')}</select>` : box(c.v[0] || '', c.how === 'ends' && d.kind === 'address' ? '@example.example' : '');
+  const how = d.match.length > 1 ? `<select data-r="how" data-p="${p}" data-f="how:${p}" aria-label="How ${nm} must match">${d.match.map(h => `<option value="${h}" ${h === c.how ? 'selected' : ''}>${HOW[h]}</option>`).join('')}</select>` : d.kind === 'yesno' ? '' : `<span class="how1">${HOW[c.how]}</span>`;
+  return how || val ? `<div class="red">${how}<div>${list}${val}</div></div>` : ''; }
+function drawRule(f) { const a = document.activeElement?.dataset?.f, y = dlg.scrollTop, ds = details(R.type), used = k => R.all.some(c => c.key === k), show = ds.filter(d => used(d.key) || (R.src ? !d.search && fact(d.key) !== undefined && fact(d.key) !== '' && fact(d.key) !== false : !d.search)).sort((x, y) => !!y.search - !!x.search);
+  $('#rb').innerHTML = `<h3 id="rbh">${R.src ? 'What must be the same?' : 'What must it have?'}</h3><ul class="rrows" aria-labelledby="rbh">${show.map(d => { const n = R.all.findIndex(c => c.key === d.key), on = n >= 0, x = fact(d.key), v = d.kind === 'yesno' || d.search || x === undefined ? '' : String(x); return `<li class="${on ? 'on' : ''}"><button role="checkbox" aria-checked="${on}" data-a="rrow" data-k="${esc(d.key)}" data-f="rr:${esc(d.key)}">${tick(on)}<span><b>${esc(d.name)}</b>${v ? `<span class="rv">${esc(v)}${d.kind === 'address' && addr(v) !== v ? ` <small>${esc(addr(v))}</small>` : ''}</span>` : ''}</span></button>${on ? editor(R.all[n], 'all', n) : ''}</li>`; }).join('')}</ul>
+<h3>But not</h3>${R.not.length ? `<ul class="rrows">${R.not.map((c, n) => `<li class="on"><div class="rnh"><b>${esc(detail(R.type, c.key).name)}</b><button data-a="rnot" data-p="not:${n}" aria-label="Take out this exception: ${esc(detail(R.type, c.key).name)}">${ic('x')}</button></div>${editor(c, 'not', n)}</li>`).join('')}</ul>` : ''}<select class="radn" data-r="not" data-f="rnot" aria-label="Add an exception"><option value="">Add an exception…</option>${ds.filter(d => !d.search).map(d => `<option value="${esc(d.key)}">${esc(d.name)}</option>`).join('')}</select>`;
+  const e = (f || a) && dlg.querySelector(`[data-f="${CSS.escape(f || a)}"]`); if (e && e !== document.activeElement) e.focus({ preventScroll: true }); dlg.scrollTop = y; R.err = ''; seeRule(); }
+/* The preview: what fits, and what nearly does with the one thing that keeps it out. */
+function lookRule() { const r = asRule(true), hit = [], near = []; if (!r.all.length) return { r, hit, near, none: true };
+  for (const i of ORDER) { const l = msgs(i).map(m => misses(r, i, m)).filter(Boolean); if (!l.length) continue; const b = l.reduce((x, y) => y.length < x.length ? y : x); if (!b.length) hit.push(i); else if (b.length === 1 && (r.all.length > 1 || b[0].not)) near.push([i, b[0]]); }
+  const by = (x, y) => last(y) - last(x); return { r, hit: hit.sort(by), near: near.sort((x, y) => by(x[0], y[0])) }; }
+function because({ c, x, not }) { const d = detail(R.type, c.key), n = d.name; if (not) return `Kept out: ${d.kind === 'choice' ? `${n} is ${x}` : clause(R.type, c)}`; if (d.kind === 'yesno') return `${n}: no`; if (x === undefined || x === '') return `No ${n.toLowerCase()}`;
+  if (c.how === 'contains') return `${quoted(c.v.filter(y => !fits(d, { ...c, v: [y] }, x)))} isn’t in the ${n.toLowerCase()}`.replace('the anywhere in it', 'it'); if (c.how === 'starts' || c.how === 'ends') return `${n} doesn’t ${c.how === 'starts' ? 'start' : 'end'} with ${c.v[0]}`;
+  return `${n} is ${x}, not ${oneOf(c.v)}`; }
+const oldOnes = l => R.lab && R.lab !== 'new' ? l.filter(i => !(R.lab in S(i).lb)) : l;
+function seeRule() { const { r, hit, near, none } = lookRule(), all = ORDER.filter(i => mail(i).some(m => m[0] !== 'You')).length, many = hit.length > all / 2, li = (i, t = '') => `<li><b>${esc(TH[i].subj)}</b><span>${t ? esc(t) : names(TH[i])}</span></li>`, some = R.wide ? hit : hit.slice(0, 5);
+  $('#rp').innerHTML = `<h3 id="rph" tabindex="-1">${none ? 'What it matches' : `Matches ${pl(hit.length, 'thread')}`}</h3>${none ? '<p class="mut">Choose something, and the mail it matches shows here.</p>' : `${!hit.length ? '<p class="warn">Nothing here matches. You can still save it for mail that hasn’t come yet.</p>' : many ? `<p class="warn">That’s ${hit.length > all * .9 ? 'almost everything' : 'more than half of your mail'}. Add something to narrow it.</p>` : ''}<ul class="rlist">${some.map(i => li(i)).join('')}</ul>${hit.length > 5 ? `<button class="link" data-a="rall" data-f="rall">${R.wide ? 'Show fewer' : `Show all ${hit.length}`}</button>` : ''}${near.length ? `<h4>Nearly, but not matched</h4><ul class="rlist">${near.slice(0, 3).map(([i, b]) => li(i, because(b))).join('')}</ul>` : ''}`}`;
+  const o = oldOnes(hit), off = R.lab && R.lab !== 'new' ? hit.filter(i => S(i).lb[R.lab] === 0).length : 0; if (!o.length) R.old = false;
+  $('#rw').innerHTML = none ? '' : `<fieldset><legend>Label</legend><label><input type="radio" name="old" value="" data-r="old" ${R.old ? '' : 'checked'}>New mail, from now on</label>${o.length ? `<label><input type="radio" name="old" value="1" data-r="old" ${R.old ? 'checked' : ''}>New mail, and the ${o.length === 1 ? 'one' : o.length} already here</label>` : ''}</fieldset>${off ? `<p class="mut">${off === 1 ? 'One you took it off stays' : `${off} you took it off stay`} without it.</p>` : ''}`;
+  const t = sentence(r); $('#rf').innerHTML = `<p class="rsay">${R.err ? `<b class="err" role="alert">${esc(R.err)}</b>` : t ? esc(upper(t)) : 'Nothing chosen yet'}</p><div><button class="rcount" data-a="rsee" data-f="rsee"><span role="status">${none ? 'No matches yet' : `Matches ${pl(hit.length, 'thread')}`}</span>${ic('down')}</button><button class="btn" data-a="rsave" data-f="rsave">Save rule</button></div>`; }
+function drawLab() { $('#rl').innerHTML = `<label for="rlab">Then add the label</label><select id="rlab" data-r="lab"><option value="">Choose…</option>${allLabels().map(x => `<option value="${x}" ${x === R.lab ? 'selected' : ''}>${esc(labName(x))}</option>`).join('')}<option value="new" ${R.lab === 'new' ? 'selected' : ''}>A new label…</option></select>${R.lab === 'new' ? `<input id="rfresh" aria-label="Name of the new label" placeholder="Name of the new label" maxlength="60" value="${esc(R.fresh)}" autocomplete="off">` : ''}`; }
+function saveRule() { const no = (t, q) => { R.err = t; const f = document.activeElement?.dataset?.f; seeRule(); const e = q && dlg.querySelector(q); (e || dlg.querySelector(`[data-f="${f}"]`))?.focus(); e?.scrollIntoView({ block: 'center' }); };
+  const left = [...dlg.querySelectorAll('.radd')].filter(f => f.querySelector('input').value.trim()); if (left.length) { left.forEach(addTo); drawRule(); return no('Your last words are in now. Look at what matches, then save.'); }
+  if (!R.all.length) return no('Choose at least one thing that must be the same.', '#rb button, #rb select');
+  for (const g of ['all', 'not']) for (const [n, c] of R[g].entries()) if (!whole(R.type, c)) return no(`${detail(R.type, c.key).name} needs ${c.how === 'contains' ? 'some words' : 'a value'}, or take it out.`, `.red [data-p="${g}:${n}"]:not([data-r=how]), [data-f="radd:${g}:${n}"]`);
+  const fresh = tidy(R.fresh); if (!R.lab || R.lab === 'new' && !fresh) return no('Choose the label it should add.', R.lab ? '#rfresh' : '#rlab');
+  const dup = R.lab === 'new' && Object.keys(core.labels).find(x => same(labName(x), fresh)); if (dup) { R.lab = dup; drawLab(); }
+  const r = asRule(), twin = core.rules.find(x => x.id !== R.id && x.lab === R.lab && JSON.stringify([x.type, x.all, x.not]) === JSON.stringify([r.type, r.all, r.not])); if (twin) return no('You already have this rule.');
+  const { hit } = lookRule(), made = R.lab === 'new', l = made ? nextId('l', Object.keys(core.labels)) : R.lab, old = R.old ? oldOnes(hit) : [], id = R.id || nextId('r', core.rules.map(r => r.id)), back = R.back;
+  act(`Rule ${R.id ? 'changed' : 'saved'}${old.length ? `, and ${pl(old.length, 'thread')} labelled` : ''}`, () => { if (made) core.labels[l] = fresh; const x = { id, lab: l, ...r }; core.rules = R.id ? core.rules.map(y => y.id === id ? x : y) : [...core.rules, x]; for (const i of old) S(i).lb[l] = why(x, i, fitting(x, i)); });
+  R = null; ui.offer = null; if (back) { render({ still: true }); mg = { l }; showManage(`[data-a=mlab][data-l="${l}"]`); } else { shut(); render({ still: true }); } }
+function addTo(f) { const c = partAt(f.dataset.p), x = f.querySelector('input').value.replace(/\s+/g, ' ').trim(); if (!x) return; const l = c.how === 'contains' ? c.extra : c.v; if (!l.some(y => same(y, x))) l.push(x); if (c.how === 'contains') words(c); }
+document.addEventListener('change', e => { const t = e.target, r = t.dataset?.r; if (!R || !r || r === 'one' && t.tagName === 'INPUT') return;
+  if (r === 'how') setHow(partAt(t.dataset.p), t.value, t.dataset.p.startsWith('all')); else if (r === 'one') partAt(t.dataset.p).v = [t.value].filter(Boolean); else if (r === 'add') { if (t.value) partAt(t.dataset.p).v.push(t.value); }
+  else if (r === 'not') { if (!t.value) return; R.not.push(newPart(t.value)); return drawRule(['how', 'one', 'radd'].map(x => `${x}:not:${R.not.length - 1}`).find(x => { drawRule(); return dlg.querySelector(`[data-f="${x}"]`); }) || 'rnot'); }
+  else if (r === 'old') { R.old = !!t.value; return; } else if (r === 'lab') { R.lab = t.value; drawLab(); seeRule(); (t.value === 'new' ? $('#rfresh') : $('#rlab')).focus(); return; } drawRule(); });
+document.addEventListener('input', e => { const t = e.target; if (!R) return; if (t.id === 'rfresh') R.fresh = t.value; else if (t.dataset.r === 'one' && t.tagName === 'INPUT') { partAt(t.dataset.p).v = [t.value].filter(x => x.trim()); R.err = ''; seeRule(); } });
 let dayFor = null;
 function askDay(what) { dayFor = what; const min = iso(now() + DAY);
   modal(top3('Which day?') + `<p class="mut" style="margin-bottom:12px">It comes back to Now that morning, or sooner if new mail arrives.</p>${calendar()}<form class="dates" id="later"><label for="ld">Or a later date</label><input id="ld" type="date" min="${min}" required><button class="btn two">Set</button></form>`, '', 'day'); dlg.querySelector('.cal button').focus(); }
@@ -1076,14 +1293,18 @@ document.addEventListener('click', e => { if (e.isTrusted && Date.now() < swallo
   if (!ui.tray || e.target.closest('.tray, .strip, [data-a=tray], dialog')) return; const card = e.target.closest('#app .row'); setTray(null); if (card) { e.preventDefault(); e.stopPropagation(); } }, true);
 document.addEventListener('click', e => { const b = e.target.closest('[data-a]'); if (!b || b.getAttribute('aria-disabled') === 'true') return; A[b.dataset.a](b.dataset); });
 document.addEventListener('submit', e => { e.preventDefault(); const f = e.target, id = f.dataset.id;
+  if (f.classList.contains('radd')) { addTo(f); return drawRule('radd:' + f.dataset.p); }
+  if (f.id === 'rename') return rename(f.dataset.l, f.querySelector('input').value);
   if (f.id === 'later') return A.setday({ d: f.querySelector('input').value });
   if (f.classList.contains('ed')) { const v = f.querySelector('input').value.trim(); if (v !== S(id).s) act(v ? 'Next step saved' : 'Next step cleared', () => { S(id).s = v; }); ui.edit = null; delete ui.draft['s' + id]; render({ still: true, focus: 'ed:' + id }); } });
 /* The line beside the button always says who will see this. */
 const again = (t, k, l) => { const e = t.closest('.say').querySelector('.for'), h = document.createElement('div'); h.innerHTML = forWhom(k, l); if (e.textContent !== h.textContent) e.innerHTML = h.firstChild.innerHTML; };
+/* Enter in the label picker ticks the only match, or makes the new name. */
+document.addEventListener('keydown', e => { if (e.key !== 'Enter' || e.target.id !== 'pkq') return; e.preventDefault(); const q = tidy(pk.q), l = [...$$('#pkl [data-a=pick]')], b = q && (l.find(x => same(pickNames().find(([k]) => k === x.dataset.l)[1], q)) || $('#pkl .new1') || l.length === 1 && l[0]); if (!b) return; if (b.classList.contains('new1')) return A.picknew(); A.pick({ l: b.dataset.l }); $('#pkq').value = pk.q = ''; pickList(); $('#pkq').focus(); });
 /* Enter in a one-line field goes on to the next one. It never sends. */
 document.addEventListener('keydown', e => { if (e.key !== 'Enter' || !e.target.matches?.('.say input')) return; e.preventDefault(); const l = [...e.target.closest('.say').querySelectorAll('input, textarea')]; l[l.indexOf(e.target) + 1]?.focus(); });
 document.addEventListener('focusin', () => setTimeout(fit));
-document.addEventListener('input', e => { const t = e.target; if (t.id === 'q') { ui.q = t.value; ui.open = null; render({ still: true }); } else if (t.id === 'say') { const i = t.dataset.id; ui.mode[i] = typeNow(i); ui.draft[i] = t.value; t.closest('.say').classList.toggle('has', !!t.value.trim()); again(t, typeNow(i), people(i).length ? people(i) : folk(ui.to[i] || '')); fit(); save(); } else if (t.id === 'sayto') { const i = t.dataset.id; ui.mode[i] = typeNow(i); ui.to[i] = t.value; again(t, typeNow(i), folk(t.value)); save(); } else if (t.dataset.m && ui.make) { ui.make[t.dataset.m] = t.value; again(t, ui.make.type, folk(ui.make.to)); save(); } else if (t.id.startsWith('step-')) { ui.draft['s' + t.id.slice(5)] = t.value; save(); } });
+document.addEventListener('input', e => { const t = e.target; if (t.id === 'pkq') { pk.q = t.value; pickList(); } else if (t.id === 'lq') { ui.lq = t.value; render({ still: true }); } else if (t.id === 'q') { ui.q = t.value; ui.open = null; render({ still: true }); } else if (t.id === 'say') { const i = t.dataset.id; ui.mode[i] = typeNow(i); ui.draft[i] = t.value; t.closest('.say').classList.toggle('has', !!t.value.trim()); again(t, typeNow(i), people(i).length ? people(i) : folk(ui.to[i] || '')); fit(); save(); } else if (t.id === 'sayto') { const i = t.dataset.id; ui.mode[i] = typeNow(i); ui.to[i] = t.value; again(t, typeNow(i), folk(t.value)); save(); } else if (t.dataset.m && ui.make) { ui.make[t.dataset.m] = t.value; again(t, ui.make.type, folk(ui.make.to)); save(); } else if (t.id.startsWith('step-')) { ui.draft['s' + t.id.slice(5)] = t.value; save(); } });
 document.addEventListener('keydown', e => {
   const t = e.target, typing = /INPUT|TEXTAREA|SELECT/.test(t.tagName);
   if (dlg.open || e.ctrlKey || e.metaKey || e.altKey) return;
@@ -1098,6 +1319,8 @@ document.addEventListener('keydown', e => {
   if (Date.now() - gAt < 1500 && 'snrwetmb'.includes(k)) { gAt = 0; const part = { t: 'think', m: 'moments', b: 'back' }[k]; return does(() => part ? go('waiting', { part }) : go({ s: 'sweep', n: 'read', r: 'read', w: 'waiting', e: 'everything' }[k])); }
   if (k === 'g') { gAt = Date.now(); return; }
   if (k === 'Escape' && ui.tray) return does(() => { const w = ui.tray; setTray(null); shown('tr:' + w)?.focus({ preventScroll: true }); });
+  if (k === 'Escape' && ui.labo && t.closest?.('.labf')) return does(() => { ui.labo = false; render({ still: true, focus: 'labo' }); });
+  if (k === 'l' && id) return does(() => out() || A.label({ id }));
   if (k === 'Escape') { if (openId()) return does(closeThread); if (core.run) return does(A.stop); if (cur?.startsWith('g:') && ui.grp.includes(cur.slice(2))) return does(() => A.grp({ w: cur.slice(2) })); $('#toast').hidden = true; return; }
   if (k === 'e' && ui.view === 'sweep' && core.batch.length) return does(() => { const b = shown('rest'), r = b.getBoundingClientRect(); if (r.top >= lid() && r.bottom <= innerHeight) return A.sweep(); b.focus({ preventScroll: true }); b.closest('.rest').scrollIntoView({ block: 'center', behavior: calm.matches ? 'auto' : 'smooth' }); });
   if (cur && '12345a'.includes(k)) return does(() => { if (out()) return; const g = idsIn(cur), w = SIX['12345a'.indexOf(k)]; if (w === 'day' || here(g[0]) !== w) A.box({ k: cur, w }); });
@@ -1113,7 +1336,7 @@ function older(c, day) { if (c.keep) { c.sort = Object.fromEntries(c.keep.map(i 
   for (const s of Object.values(c.t || {})) { if (!s) continue; if (s.w === 'reply') { s.w = 'day'; s.d ||= week(s.since ? at(s.since) : now()); } delete s.wf; delete s.ws; delete s.nud;
     if (s.bk) { const b = s.bk, w = b.why; if (w === 'none') s.bk = { why: 'day', since: b.since }; else if (w === 'reply' || w === 'other') s.bk = { why: 'new', by: b.by, from: 'day', d: b.d, since: b.since }; } }
   /* Messages used to say only when they were a note, and a thread you started was always notes. */
-  for (const i in c.t || {}) { const s = c.t[i]; if (!s) continue; if (s.nt) { s.made = { subj: s.nt.title, m: ['You', s.nt.at, s.nt.text, { type: 'note' }] }; delete s.nt; }
+  for (const i in c.t || {}) { const s = c.t[i]; if (!s) continue; s.lb ||= firstLabels(i); if (s.nt) { s.made = { subj: s.nt.title, m: ['You', s.nt.at, s.nt.text, { type: 'note' }] }; delete s.nt; }
     for (const m of s.x || []) if (!m[3]?.type) { const { note, ...x } = m[3] || {}; m[3] = { type: note || s.made || TH[i]?.mine ? 'note' : 'email', ...x }; } }
   for (const s of Object.values(c.t || {})) if (s?.ret && !s.bk) { const m = (s.x || []).findLast(m => m[0] !== 'You' && !m[3].auto && at(m[1]) >= at(s.ret)); if (m) s.bk = { why: 'new', by: m[0], from: 'day' }; }
   for (const s of Object.values(c.sort || {})) if (s?.w === 'reply') { s.w = 'day'; s.d = week(now() + day * DAY); } }
@@ -1121,7 +1344,7 @@ function older(c, day) { if (c.keep) { c.sort = Object.fromEntries(c.keep.map(i 
 function sound(l, from, to) { const was = {}, keep = [], place = s => s ? [s.p, s.w, s.d].join() : ''; for (const e of [...l].reverse()) { if (!e?.a?.t || !e.b?.t || Object.keys(e[from].t).some(i => place(i in was ? was[i] : core.t[i]) !== place(e[from].t[i]))) break; for (const k of [e.a, e.b]) delete k.sort; Object.assign(was, e[to].t); keep.unshift(e); } return keep; }
 function load(s) { for (const c of [s.core, ...[...(s.hist || []), ...(s.redo || [])].flatMap(e => [e?.a, e?.b])]) if (c) older(c, s.core.day || 0);
   /* A save from before notes existed keeps its mail as it was and gains the starting notes. */
-  const base = core.t, marks = s.core.sort || {}; core = s.core; delete core.sort; ui = { ...ui, ...s.ui }; delete ui.noting; if (ui.filt === 'notes') ui.filt = 'type:note';
+  const base = core.t, first = { labels: core.labels, rules: core.rules }, marks = s.core.sort || {}; core = s.core; core.labels ||= first.labels; core.rules ||= first.rules; delete core.sort; ui = { ...ui, ...s.ui }; delete ui.noting; if (ui.filt === 'notes') ui.filt = 'type:note';
   /* A half-written note keeps its words and stays a note, whatever else was being written. */
   for (const i in core.t) { const n = ui.draft['n' + i]; if (n === undefined || core.t['n' + i]) continue; delete ui.draft['n' + i]; if (n.trim()) { ui.draft[i] = [n, ui.draft[i]].filter(x => x?.trim()).join('\n\n'); ui.mode[i] = 'note'; } }
   if (ui.draft.note?.trim()) ui.make = { type: 'note', to: '', subj: '', text: ui.draft.note, lent: '' }; delete ui.draft.note;
