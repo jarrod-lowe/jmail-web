@@ -1,0 +1,813 @@
+<!DOCTYPE html>
+<html lang="en-NZ">
+<head>
+<meta charset="utf-8">
+<title>Three-stage inbox</title>
+<meta name="claude:search" content="A clickable mock-up of an email inbox that works in three stages instead of folders and a reading pane. In Sweep you keep a few threads and archive the rest of the batch; in Read, threads unfold in place; in Waiting, the leftovers are sorted by situation, by day and by next step. White, plum and blush, with stage tabs across the top. Also called an email client prototype, triage inbox or inbox zero app. All the mail is invented.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Rethink+Sans:wght@400..800&display=swap">
+<style>
+:root{color-scheme:light dark;
+--band:light-dark(#35203b,#120a15);--bandink:#f8eef4;--bandmut:#cdb8d0;
+--bg:light-dark(#fff,#1c1220);--blush:light-dark(#f8dfdb,#38202a);--card:light-dark(#fff,#241729);
+--ink:light-dark(#24152a,#f5ecf3);--mut:light-dark(#69576e,#bca9c0);--line:light-dark(#e7dde7,#402e47);
+--soft:light-dark(#fbeeec,#33212d);--quiet:light-dark(#f6f1f6,#291b2e);
+--acc:light-dark(#bf2f1d,#ff9480);--btn:light-dark(#35203b,#f6d3cc);--btnink:light-dark(#fff,#24152a);
+--edge:light-dark(#9a869f,#87718d);--top:76px}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding:calc(var(--top) + 16px) 0 110px;-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 "Rethink Sans",system-ui,-apple-system,"Segoe UI",sans-serif;overflow-x:clip}
+body[data-view=waiting]{--bg:var(--blush);--quiet:light-dark(#fdf3f1,#452934)}
+h1,h2,h3,h4,h5,p,ul,ol{margin:0;padding:0}ul,ol{list-style:none}
+h1{font-size:clamp(28px,4vw,38px);line-height:1.08;font-weight:700;letter-spacing:-.02em;text-wrap:balance}
+h2{font-size:22px;line-height:1.2;font-weight:700;letter-spacing:-.01em}
+h3{font-size:16px;line-height:1.3;font-weight:700}
+button,input,textarea{font:inherit;color:inherit}
+button{background:none;border:0;padding:0;cursor:pointer;text-align:start;touch-action:manipulation}
+:focus-visible{outline:3px solid var(--acc);outline-offset:2px;border-radius:8px}
+h1:focus,h2:focus{outline:0}
+svg.i{width:20px;height:20px;flex:none;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+.mut{color:var(--mut)}
+
+/* top band */
+header{position:sticky;top:0;z-index:20;background:var(--band);color:var(--bandink)}
+.bar{max-width:1240px;margin:auto;padding:0 24px;height:var(--top);display:flex;align-items:flex-end;gap:20px}
+.brand{font-size:22px;font-weight:800;letter-spacing:-.03em;align-self:center;margin-inline-end:auto}
+nav ul{display:flex;gap:4px}
+nav button{display:flex;align-items:baseline;gap:8px;height:56px;padding:15px 22px 0;border-radius:14px 14px 0 0;font-weight:600;color:var(--bandmut)}
+nav b{font-size:20px;line-height:1;font-weight:700;font-variant-numeric:tabular-nums}
+nav button:hover{color:var(--bandink)}
+nav [aria-current]{background:var(--bg);color:var(--ink)}nav [aria-current]:hover{color:var(--ink)}
+nav li:last-child{margin-inline-start:14px}
+.tools{display:flex;gap:2px;align-self:center;margin-inline-start:auto}
+.tools button{width:44px;height:44px;display:grid;place-items:center;border-radius:12px}
+.tools button:hover{background:#ffffff1f}.tools [aria-disabled=true]{opacity:.38;cursor:default}
+header :focus-visible{outline-color:#ffb9ab}nav [aria-current]:focus-visible{outline-color:var(--acc);outline-offset:-5px}
+
+/* page */
+#app{max-width:1240px;margin:auto;padding:36px 24px 60px;display:grid;grid-template-columns:minmax(0,1fr) 300px;column-gap:52px;align-items:start}
+.head{grid-column:1/-1;margin-bottom:22px;display:grid;gap:6px}
+.head p{max-width:66ch}
+.quietline{display:inline-flex;align-items:center;gap:8px;min-height:44px;color:var(--mut);font-size:15px;justify-self:start}
+.quietline span{text-decoration:underline;text-decoration-color:var(--edge);text-underline-offset:4px}
+.quietline:hover{color:var(--ink)}
+main{grid-column:1;grid-row:2}aside{grid-column:2;grid-row:2;position:sticky;top:calc(var(--top) + 24px);display:grid;gap:26px}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:9px;min-height:46px;padding:9px 18px;border-radius:12px;background:var(--btn);color:var(--btnink);font-weight:650;line-height:1.2;text-align:center}
+.btn:hover{filter:brightness(1.12)}
+.btn.two{background:none;color:var(--ink);box-shadow:inset 0 0 0 1.5px var(--edge)}.btn.two:hover{background:var(--quiet);filter:none}
+.link{display:inline-flex;align-items:center;gap:7px;min-height:44px;font-weight:600;text-decoration:underline;text-decoration-color:var(--edge);text-underline-offset:4px}
+kbd{font:600 13px/1 inherit;font-family:inherit;border:1px solid currentColor;border-radius:5px;padding:3px 6px;opacity:.7;margin-inline-start:auto}
+
+/* a thread */
+.rows{border-top:1px solid var(--line)}
+.row{border-bottom:1px solid var(--line);position:relative;background:var(--bg)}
+.line{display:grid;grid-template-columns:minmax(0,1fr) 48px;align-items:stretch}
+.main{padding:13px 0 13px 14px;display:grid;grid-template-columns:minmax(0,1fr) auto;column-gap:18px;row-gap:1px;border-radius:10px}
+.main.solo{grid-column:1/-1;padding-inline-end:14px}
+.main:hover{background:var(--quiet)}.main:focus-visible{outline-offset:-3px}
+.who{display:flex;gap:8px;align-items:baseline;font-size:15px;color:var(--mut)}
+.who>span:first-child{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.who i{font-style:normal;font-size:13px;font-weight:650;border:1px solid var(--edge);border-radius:99px;padding:0 7px;line-height:18px;flex:none}
+.who em{font-style:normal;font-size:14px;font-weight:700;color:var(--acc);flex:none}
+.when{font-size:14px;color:var(--mut);white-space:nowrap;text-align:end;font-variant-numeric:tabular-nums}
+.subj{font-size:17px;font-weight:650;line-height:1.3;grid-column:1}
+.sum{grid-column:1;color:var(--mut);font-size:15px;line-height:1.42;text-wrap:pretty}
+.ai{width:15px!important;height:15px!important;vertical-align:-2px;margin-inline-end:6px;opacity:.75}
+.st{grid-column:1;display:flex;gap:8px;align-items:flex-start;font-size:15px;line-height:1.42;font-weight:600}
+.st svg{width:17px;height:17px;margin-top:2px}.st.live{color:var(--acc)}.st.done{color:var(--mut);font-weight:500}
+.keep{grid-row:2/4;grid-column:2;align-self:center;justify-self:end;display:inline-flex;align-items:center;gap:6px;height:34px;padding:0 13px;border-radius:99px;box-shadow:inset 0 0 0 1.5px var(--edge);font-size:14px;font-weight:650}
+.keep svg{width:16px;height:16px;stroke-width:2.6}
+.kept>.line{background:var(--soft)}.kept>.line .keep{background:var(--acc);color:var(--card);box-shadow:none}
+.kept>.line .main:hover{background:none}
+.peek{display:grid;place-items:center;color:var(--mut)}.peek:hover{color:var(--ink)}.peek svg,.chev{transition:transform .2s}.peek[aria-expanded=true] svg{transform:rotate(180deg)}
+.nest{margin:0 0 8px 14px;border-inline-start:2px solid var(--line)}.nest .row:last-child{border:0}
+.where{grid-row:2/4;grid-column:2;align-self:center;justify-self:end;font-size:14px;color:var(--mut);max-width:150px;text-align:end;line-height:1.3}
+.un{padding:4px 14px 22px}
+.sumbox{display:flex;gap:10px;background:var(--quiet);border-radius:12px;padding:13px 15px;margin-bottom:16px;line-height:1.45}
+.sumbox svg{margin-top:2px;width:18px;height:18px}.sumbox small{font-size:13px;color:var(--mut);display:block}
+.pin{display:flex;gap:11px;align-items:flex-start;background:var(--soft);border-radius:12px;padding:14px 16px;margin-bottom:14px;font-size:19px;font-weight:650;line-height:1.3}
+.pin small{display:block;font-size:13px;font-weight:500;color:var(--mut)}.pin svg{color:var(--acc);margin-top:3px}
+.isopen{background:var(--card)}.isopen>.line .main{background:none}.isopen>.line .sum{display:none}
+.isopen>.line .subj{font-size:22px;letter-spacing:-.01em}
+
+/* conversation */
+.convo.tl{display:grid;grid-template-columns:168px minmax(0,1fr);gap:26px;align-items:start}
+.time{position:sticky;top:calc(var(--top) + 14px);font-size:14px;line-height:1.2}
+.time li{position:relative}
+.time li::before{content:"";position:absolute;inset:0 auto 0 14px;width:2px;background:var(--line)}
+.time li:first-child::before{top:16px}.time li:last-child::before{bottom:auto;height:16px}
+.time button{position:relative;display:grid;grid-template-columns:30px 1fr;gap:10px;align-items:center;width:100%;min-height:34px;border-radius:8px}
+.av{width:30px;height:30px;border-radius:50%;display:grid;place-items:center;font-size:13px;font-weight:700;background:var(--card);box-shadow:inset 0 0 0 1.5px var(--edge);flex:none}
+.unread .av{background:var(--btn);color:var(--btnink);box-shadow:none}
+.time [aria-current] .av{outline:3px solid var(--acc);outline-offset:1px}.time [aria-current] b{text-decoration:underline;text-underline-offset:3px}
+.time b{display:block;font-weight:650}.time button span span{color:var(--mut);font-size:13px}
+.time .gap{padding-inline-start:40px;color:var(--mut);font-size:13px;display:flex;align-items:center}
+.time .gap::before{background:none;border-inline-start:2px dotted var(--edge);width:0}
+.time .stop{padding:7px 0 7px 40px;color:var(--acc);font-size:13px;font-weight:700}
+.time .stop::after{content:"";position:absolute;left:3px;top:50%;width:24px;height:3px;margin-top:-1px;border-radius:2px;background:var(--acc)}
+.sl{display:none}
+.msg{border-top:1px solid var(--line);padding:3px 0;scroll-margin-top:calc(var(--top) + 12px)}.msg:first-child{border-top:0}
+.mh{display:flex;gap:10px;align-items:baseline;width:100%;min-height:44px;padding:9px 0;font-size:15px}
+.mh b{flex:none}.mh span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--mut);flex:1}.mh time{font-size:14px;color:var(--mut);flex:none}
+.mb{max-width:66ch;padding-bottom:14px;overflow-wrap:break-word}.mb p+p{margin-top:9px}
+.you .mb{background:var(--quiet);border-radius:12px;padding:12px 15px;margin-bottom:12px}
+.mark{display:flex;align-items:center;gap:12px;color:var(--acc);font-size:14px;font-weight:700;padding:6px 0}.mark::after{content:"";flex:1;height:2px;background:var(--acc)}
+details.q{margin-top:10px;color:var(--mut);font-size:15px}details.q summary{min-height:32px;cursor:pointer;display:inline-flex;align-items:center;text-decoration:underline;text-underline-offset:4px;text-decoration-color:var(--edge)}details.q p{border-inline-start:2px solid var(--edge);padding-inline-start:12px}
+.more{margin-top:8px}
+.cap{position:relative;max-height:430px;overflow:hidden;border-radius:12px}
+.cap::after{content:"";position:absolute;inset:auto 0 0;height:120px;background:linear-gradient(#fff0,#fff)}
+.capbar{display:flex;flex-wrap:wrap;gap:4px 14px;align-items:center;padding-top:12px;font-size:15px;color:var(--mut)}
+.nl{color-scheme:light;background:#fff;color:#20352e;font-size:16px;border-radius:12px;overflow:hidden}.nl svg{display:block;width:100%}
+.nl-in{padding:22px clamp(18px,4vw,34px) 30px;display:grid;gap:12px}.nl h4{font-size:34px;line-height:1.05;letter-spacing:-.02em}.nl h5{font-size:20px;line-height:1.2;margin-top:12px}
+.nl li{display:grid;grid-template-columns:1fr auto;gap:0 12px;border-top:1px solid #cfdcd6;padding:10px 0}.nl i{font-style:normal;color:#2f6655;font-weight:650}.nl span{grid-column:1/-1}
+.reply{margin-top:14px;border-radius:14px;box-shadow:inset 0 0 0 1.5px var(--edge);padding:4px;display:flex;align-items:flex-end;gap:4px;background:var(--card)}
+.reply textarea{flex:1;border:0;background:none;resize:none;padding:11px 12px;min-height:46px;field-sizing:content;max-height:220px;border-radius:10px}
+.reply:has(textarea:focus){box-shadow:inset 0 0 0 2.5px var(--acc)}.reply textarea:focus{outline:0}
+.sent{margin-top:14px;background:var(--soft);border-radius:14px;padding:14px 16px;display:flex;flex-wrap:wrap;gap:10px;align-items:center}.sent p{flex:1 1 200px}
+
+/* notifications: a small card, never a conversation */
+.note{background:var(--quiet);border-radius:14px;padding:16px;display:grid;gap:12px;justify-items:start}
+.row:has(>.un>.note)>.line .st{display:none}
+.note .steps{display:flex;flex-wrap:wrap;gap:4px 10px;align-items:center;font-size:15px}
+.note .steps li{display:flex;gap:10px;align-items:center;color:var(--mut)}.note .steps li:last-child{color:var(--ink);font-weight:650}
+.note .big{font-size:20px;font-weight:650;line-height:1.25;color:var(--ink)}.note .big.live{color:var(--acc)}
+.would{font-size:15px;color:var(--mut)}
+.orig{width:100%}.orig .msg{border-color:var(--line)}
+
+/* margins */
+.panel{display:grid;gap:10px}.panel h2{font-size:18px}
+.acts{display:grid;gap:8px}.acts .btn{justify-content:flex-start;width:100%}
+.keeping{display:grid;gap:2px;font-size:15px}.keeping li{padding:7px 0;border-top:1px solid var(--line);line-height:1.3}.keeping li b{display:block;font-weight:600}
+.batches{display:flex;gap:4px}.batches i{height:6px;flex:1;border-radius:3px;background:var(--line)}.batches .now{background:var(--acc)}.batches .past{background:var(--ink)}
+.dock{display:none}
+.finish{background:var(--soft);border-radius:20px;padding:clamp(28px,6vw,60px);display:grid;gap:14px;justify-items:start}
+.finish p{max-width:52ch;font-size:17px}.finish .go{display:flex;flex-wrap:wrap;gap:10px;margin-top:8px}
+
+/* waiting */
+.sit{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:1px;background:var(--line);border-radius:18px;overflow:hidden;margin-bottom:40px}
+body[data-view=waiting]{--line:light-dark(#edcdc8,#573642);--edge:light-dark(#a07c80,#a07f8b);--mut:light-dark(#6d4f58,#d2b6bf);--soft:light-dark(#fbe9e6,#4a2b36)}
+.sit li{background:var(--card);padding:18px;display:grid;gap:4px;align-content:start}
+.sit h3{display:flex;gap:9px;align-items:center}.sit p{font-size:15px;color:var(--mut);line-height:1.4}.sit .btn{margin-top:auto;justify-self:start}
+.sit b.n{margin-inline-start:auto;font-size:22px;line-height:1}
+.sechead{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:0 20px;margin-bottom:10px}
+.trio{display:grid;gap:14px}
+.todo{background:var(--card);border-radius:18px;padding:22px 24px 20px;display:grid;gap:12px}
+.step{font-size:clamp(21px,2.4vw,26px);font-weight:700;line-height:1.18;letter-spacing:-.015em;text-wrap:balance}
+.todo .from{font-size:15px;color:var(--mut);line-height:1.4}.todo .from b{color:var(--ink);font-weight:650}
+.todo .txt{max-width:64ch}
+.four{display:flex;flex-wrap:wrap;gap:8px;margin-top:4px}.four .btn{padding-inline:15px}
+.ed{display:grid;gap:7px}.ed label{font-weight:650}.ed div{display:flex;gap:8px;flex-wrap:wrap}
+.ed input,.find input,.dates input{flex:1 1 220px;min-height:46px;border:0;border-radius:12px;box-shadow:inset 0 0 0 1.5px var(--edge);background:var(--card);padding:8px 14px}
+.ed .btn{min-height:46px}.ed small{font-size:14px;color:var(--mut)}
+.compact{background:var(--card);border-radius:18px;overflow:hidden}
+.compact>li+li{border-top:1px solid var(--line)}.compact .cl{width:100%;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:0 14px;padding:13px 20px;min-height:56px}.compact .cl:hover{background:var(--quiet)}
+.compact .cl b{font-weight:650;font-size:17px;line-height:1.3}.compact .cl span{font-size:14px;color:var(--mut)}.compact .cl .wt{grid-row:1/3;grid-column:2;align-self:center}
+.compact .todo{border-radius:0}
+.askbox{border-top:2px solid var(--ink);padding-top:14px;display:grid;gap:8px}.askbox .four{margin-top:2px}
+.cal{display:grid;grid-template-columns:repeat(7,1fr);gap:4px}
+.cal>*{min-height:48px;border-radius:9px;display:grid;place-content:center;text-align:center;font-size:15px;line-height:1.1;font-variant-numeric:tabular-nums}
+.cal small{font-size:13px;color:var(--mut)}.cal .has{background:var(--btn);color:var(--btnink);font-weight:700}.cal .has small{color:inherit}.cal .today{box-shadow:inset 0 0 0 1.5px var(--edge)}
+.coming{font-size:15px;display:grid;gap:8px;line-height:1.35}.coming button{min-height:44px;display:block;width:100%}.coming b{display:block}.coming span{color:var(--mut)}
+.runrows{background:var(--card);border-radius:18px;overflow:hidden}.runrows .row{background:var(--card)}.runrows .row:last-child{border:0}
+
+/* everything */
+.find{display:flex;gap:10px;margin-bottom:14px;position:relative}.find svg{position:absolute;left:14px;top:15px;color:var(--mut)}.find input{min-height:50px;padding-inline-start:44px;font-size:17px}
+.places{display:grid;gap:2px}.places button{display:grid;grid-template-columns:1fr auto;width:100%;min-height:44px;align-items:center;padding:4px 12px;border-radius:10px;font-weight:600}
+.places button:hover{background:var(--quiet)}.places [aria-pressed=true]{background:var(--btn);color:var(--btnink)}
+.day{font-size:15px;padding:24px 14px 8px;color:var(--mut);font-weight:650}
+.day:first-child{padding-top:4px}
+
+footer{max-width:1240px;margin:auto;padding:18px 24px 40px;display:flex;flex-wrap:wrap;align-items:center;gap:4px 22px;font-size:14px;color:var(--mut);border-top:1px solid var(--line)}
+footer p{margin-inline-end:auto}
+
+#toast{position:fixed;z-index:30;left:50%;bottom:22px;translate:-50% 0;width:max-content;max-width:min(560px,calc(100vw - 24px));background:var(--band);color:var(--bandink);border-radius:14px;display:flex;align-items:center;gap:6px;padding:5px 6px 5px 18px;font-size:15px;line-height:1.35;box-shadow:0 8px 30px #0005,0 0 0 1px #ffffff26}
+#toast[hidden]{display:none}#toast span{padding:7px 0}#toast button{min-height:44px;padding:0 14px;font-weight:700;color:#ffb9ab;border-radius:10px;flex:none}#toast :focus-visible{outline-color:#ffb9ab}
+dialog{border:0;border-radius:20px;background:var(--card);color:var(--ink);width:min(440px,calc(100vw - 24px));padding:24px;max-height:calc(100dvh - 24px);overflow:auto}
+dialog::backdrop{background:#1a0d1f99}
+dialog h2{margin-bottom:4px}.dh{display:flex;justify-content:space-between;align-items:flex-start;gap:12px;margin-bottom:12px}
+.x{width:44px;height:44px;display:grid;place-items:center;margin:-10px -10px 0 0;flex:none;border-radius:10px}
+.ans{display:grid;gap:4px;margin:0 -10px}.ans button{display:grid;grid-template-columns:24px 1fr;gap:1px 14px;align-items:center;width:100%;min-height:58px;padding:8px 12px;border-radius:12px;font-weight:650;font-size:17px;line-height:1.25}
+.ans button:hover{background:var(--quiet)}.ans svg{grid-row:1/3;width:24px;height:24px}.ans small{font-size:14px;font-weight:400;color:var(--mut)}.ans span:last-child{grid-row:1/3}.ans .first{background:var(--soft)}
+.dates{display:flex;gap:8px;margin-top:14px;flex-wrap:wrap;align-items:end}.dates label{flex:1 1 100%;font-size:15px}
+.cal button:hover{background:var(--quiet)}.cal button{box-shadow:inset 0 0 0 1px var(--line);place-content:center}
+.keys{display:grid;grid-template-columns:auto 1fr;gap:9px 16px;font-size:15px;margin:0}.keys dt{display:flex;gap:4px}.keys dd{margin:0}.keys kbd{margin:0;opacity:1;border-color:var(--edge)}
+dialog.full{width:min(760px,100vw);height:100dvh;max-height:100dvh;border-radius:0;padding:0;background:#fff}
+dialog.full .dh{position:sticky;top:0;z-index:2;margin:0;padding:10px 16px 10px 20px;background:var(--band);color:var(--bandink);align-items:center}dialog.full .x{margin:0}dialog.full h2{font-size:17px;margin:0}
+
+@media(max-width:999px){
+#app{display:block;max-width:760px;padding-bottom:130px}
+aside{position:static}aside .solo-wide{display:none}
+body[data-view=waiting] aside{margin-top:36px}
+.dock:not(:empty){display:flex;gap:8px;align-items:center;position:fixed;z-index:15;inset:auto 0 0;background:var(--card);border-top:1px solid var(--line);padding:9px max(16px,calc(50vw - 364px)) calc(9px + env(safe-area-inset-bottom,0px))}
+.dock .btn{flex:1;padding-inline:10px}.dock .btn.lead{flex:2}
+body:has(.dock:not(:empty)) #toast{bottom:82px}body:has(.dock:not(:empty)) footer{padding-bottom:110px}
+.places{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:8px}.places button{width:auto;display:flex;gap:8px;box-shadow:inset 0 0 0 1px var(--edge)}
+body[data-view=everything] #app{display:flex;flex-direction:column}body[data-view=everything] aside{order:1}body[data-view=everything] main{order:2;width:100%}
+.convo.tl{grid-template-columns:158px minmax(0,1fr);gap:18px}
+.bar{padding:0 16px;gap:10px}nav button{padding-inline:14px}
+kbd{display:none}
+}
+@media(max-width:640px){
+:root{--top:104px}
+.bar{display:grid;grid-template-columns:1fr auto;height:auto;padding:0;gap:0}.brand{padding-inline-start:16px;margin:0}.tools{padding-inline-end:6px;grid-row:1;grid-column:2}.wide{display:none!important}
+nav{grid-column:1/-1;grid-row:2;padding:0 6px}nav ul{gap:0}nav li{flex:1}nav li:last-child{margin:0}
+nav button{width:100%;height:58px;padding:9px 2px 0;flex-direction:column;align-items:center;gap:3px;font-size:14px;border-radius:12px 12px 0 0;line-height:1.2}
+#app{padding:22px 16px 110px}.head{margin-bottom:14px}
+.rows{margin-inline:-16px}.main{padding-inline-start:16px;column-gap:10px}.main.solo{padding-inline-end:16px}.un{padding-inline:16px}.nest{margin-inline-start:10px}
+.keep{grid-row:2/3;height:32px;padding:0 11px}.main .sum,.main .st{grid-column:1/-1}
+.where{grid-row:4;grid-column:1/-1;justify-self:start;text-align:start;max-width:none}
+.line{display:block;position:relative}.main{width:100%;grid-template-columns:minmax(0,1fr) auto 38px;padding-block:11px;padding-inline-end:12px}
+.peek{position:absolute;top:6px;right:4px;width:46px;height:52px}
+.runrows{margin-inline:-16px;border-radius:0}
+.convo.tl{grid-template-columns:34px minmax(0,1fr);gap:12px;margin-inline-start:-6px}
+.time button{grid-template-columns:34px;min-height:44px;justify-items:center}.time button>span+span{display:none}
+.time li::before{left:16px}.time .gap,.time .stop{padding:0;font-size:13px;justify-content:center}.time .gap::before{content:none}.time .stop{height:12px}.time .stop::after{left:3px;width:28px}
+.time .lg{display:none}.time .sl{display:block;background:var(--card);z-index:1}
+.mh{flex-wrap:nowrap}
+.sit{grid-template-columns:1fr;margin-bottom:32px;margin-inline:-4px}.sit li{padding:14px 16px;grid-template-columns:minmax(0,1fr) auto;gap:2px 12px;align-items:center}.sit p{display:none}.sit .btn{grid-column:2;grid-row:1/3;margin:0;padding-inline:13px}.sit b.n{margin-inline-start:0}
+.todo{padding:18px}.trio{margin-inline:-4px}.trio .four .btn,.compact .four .btn{flex:1 1 calc(50% - 8px)}
+dialog:not(.full){margin:auto 0 0;width:100vw;max-width:100vw;border-radius:20px 20px 0 0;padding-bottom:calc(20px + env(safe-area-inset-bottom,0px))}
+dialog.full{width:100vw;max-width:100vw;margin:0}
+footer{padding-inline:16px}footer p{flex:1 1 100%}
+}
+@media(max-width:374px){.brand{font-size:19px}.todo .btn{padding-inline:8px}nav button{font-size:13px}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+</style>
+</head>
+<body data-view="sweep">
+<header><div class="bar">
+<div class="brand">jmail</div>
+<nav aria-label="Stages"><ul id="tabs"></ul></nav>
+<div class="tools" id="tools"></div>
+</div></header>
+<div id="app"></div>
+<footer id="foot"></footer>
+<div class="dock" id="dock"></div>
+<div id="toast" hidden></div>
+<div class="sr" id="live" aria-live="polite"></div>
+<dialog id="dlg" aria-labelledby="dt"></dialog>
+<script>
+{
+/* ---------- Invented mail ----------
+   id, where it starts, sort of sender (p person, o office, b bulk, n notification), people, subject, summary, messages, extras.
+   A message is [who, 'MM-DD HH:MM', text, extras]. Dates are 2026, New Zealand time.
+   Notifications carry go: [main action, what the link would do] and either item (something to go to)
+   or a state on each message: st (words) and ok (true when nothing is left to do). The app only knows what the emails said. */
+const MAIL = [
+/* new, for the sweep */
+['hb1','new','b',['Harbour Books'],'Twenty per cent off summer reading','Sale on 140 summer paperbacks until Thursday 31 December. No code needed; online and in the shop.',[
+ ['Harbour Books','12-27 09:41','Summer reading, 20% off.\nWe have put 140 paperbacks on the front table: long novels, short crime and a few good cookbooks. The price comes off at the till or in your basket, no code needed.\nThe offer ends at 5 pm on Thursday 31 December.']]],
+['tally','new','b',['Tallboy Streaming'],'An update about your membership','Your card was declined. Update it by Wednesday 30 December, or the account closes and saved lists are deleted.',[
+ ['Tallboy Streaming','12-27 09:20','Kia ora,\nWe tried to take your monthly payment of $17.99 on Saturday 26 December and the card ending 40 was declined. This is often because the card has expired.\nPlease add a new card in Account, Payments by Wednesday 30 December. If we can’t take payment by then, the membership ends and your saved lists are deleted.\nTallboy accounts team']]],
+['release','new','n',['Buildyard'],'tidewatch: release build','',[
+ ['Buildyard','12-27 09:12','tidewatch, release build number 212: failed.\nOne test out of 340 failed: “late tide after daylight saving”.\nStarted by you, on the branch release-0-4.',{st:'Failed'}]],{go:['See the build','open the build']}],
+['moana','new','p',['Moana'],'Still on for Tuesday?','Moana asks if Tuesday’s swim is still on, at 10 am by the surf club. She’ll bring lunch if you bring the shade tent.',[
+ ['Moana','12-26 21:10','Hi hi. Are we still on for the beach on Tuesday? Kids are asking.'],
+ ['Moana','12-27 08:30','Me again. Tide’s good at 10, so shall we say 10 am by the surf club? I’ll do lunch if you can bring the shade tent. Ours lost a fight with the wind.']],{r:1}],
+['kettle','new','n',['The Slow Kettle'],'Rebuilding a 1950s kettle','',[
+ ['The Slow Kettle','12-27 07:45','Kia ora supporters,\nThis one took three months. The kettle came out of a shed with a seized lid and a hole in the base, and I nearly gave up twice. You get it a week before everyone else.\nThe re-enamelling starts at 22 minutes if that’s what you’re here for. The whole thing is 41 minutes.']],{go:['Watch','open the video'],item:'New video, 41 min'}],
+['hb2','new','b',['Harbour Books'],'Your points are about to expire','You have 220 points, worth $11. They expire on Sunday 31 January 2027 if you don’t use them.',[
+ ['Harbour Books','12-27 07:10','You have 220 points on your Harbour card. That’s $11 off anything in the shop.\nPoints last two years. These ones expire on Sunday 31 January 2027.']]],
+['tide','new','b',['The Morning Tide'],'Sunday edition: the quiet week','Sunday news digest: ferry timetable changes, a warm dry week ahead, a profile of a lighthouse keeper’s daughter, and a plum cake.',[
+ ['The Morning Tide','12-27 06:30','Good morning. It’s the quiet week, so this is a short one.\nFerries: the summer timetable starts tomorrow, with two extra late sailings on Fridays.\nWeather: warm and dry through to New Year’s Eve, with a sea breeze most afternoons.\nLong read: she grew up in the last staffed lighthouse on the coast, and still can’t sleep without a light on.\nTo cook: a plum cake that takes one bowl.\nBack on Wednesday.']]],
+['nightly','new','n',['Buildyard'],'tidewatch: nightly build','',[
+ ['Buildyard','12-26 23:10','tidewatch, nightly build number 211: failed.\nCould not download one package. This is often temporary. We’ll try again by ourselves.',{st:'Failed'}],
+ ['Buildyard','12-26 23:30','tidewatch, nightly build number 211, second try: passed.\nAll 340 tests passed.',{st:'Passed',ok:1}]],{go:['See the build','open the build']}],
+['parcel','new','n',['ParcelPath'],'Shade tent from Bunkhouse Outdoors','',[
+ ['ParcelPath','12-24 07:02','Your parcel from Bunkhouse Outdoors is on its way. We expect to deliver it on Saturday 26 December.',{st:'On its way'}],
+ ['ParcelPath','12-26 17:40','Your parcel is out for delivery, but the driver is running late today. New time: between 7:30 and 8:30 pm.',{st:'Out for delivery'}],
+ ['ParcelPath','12-26 20:15','Delivered at 8:15 pm. Left on the back deck, out of sight of the road.',{st:'Delivered',ok:1}]],{go:['See the photo','open the delivery photo'],r:1}],
+['power','new','o',['Coastline Power'],'Your December bill is ready','December’s power bill is $184.20, by direct debit on Monday 11 January. That’s $22 less than November.',[
+ ['Coastline Power','12-26 18:02','Your bill for 24 November to 23 December is $184.20.\nWe’ll take it by direct debit on Monday 11 January, so there’s nothing you need to do.\nYou used less than last month: November was $206.20.']]],
+['hb3','new','b',['Harbour Books'],'We’ve posted your order','Your order of two books was posted on Saturday. Expect it by Wednesday 30 December.',[
+ ['Harbour Books','12-26 16:40','Two books are on their way: The Salt Road and Small Boats for Beginners.\nThey should reach you by Wednesday 30 December. There’s no tracking on book post.']]],
+['cricket','new','o',['Westhill Cricket Club'],'Juniors: back on Saturday 9 January','Junior cricket restarts Saturday 9 January at 9 am. They need one parent to score; reply if you can.',[
+ ['Westhill Cricket Club','12-23 19:00','That’s a wrap for the year. Thanks to everyone who helped with gear and lifts. We’ll send the January details soon.'],
+ ['Westhill Cricket Club','12-26 15:05','Juniors are back on Saturday 9 January, 9 am at the bottom ground. Hats and drink bottles please.\nMilo’s team needs one parent to score. It’s easy and there’s a chair. Reply to this if you can.']],{r:1}],
+['review','new','n',['Lou, on Codeshelf'],'tidewatch: sort harbours by distance','',[
+ ['Lou, on Codeshelf','12-26 13:48','Lou asked you to review a pull request in tidewatch.\nSort harbours by distance. Two files changed, 48 lines added, 12 removed.\nLou wrote: “No rush, but it’s blocking the map.”',{st:'Your review was asked for'}]],{go:['See the changes','open the pull request']}],
+['bunk1','new','b',['Bunkhouse Outdoors'],'Boxing Day sale: up to half price','Boxing Day sale on tents, packs and boots, up to half price. Ends at midnight on Sunday 27 December.',[
+ ['Bunkhouse Outdoors','12-26 12:30','Up to half price on tents, packs and boots. In store and online until midnight on Sunday 27 December.\nReturns are free until the end of January.']]],
+['hb4','new','b',['Harbour Books'],'How was your last book?','Asks for a star rating of The Orchard Keeper’s Map, bought in November. Optional.',[
+ ['Harbour Books','12-26 11:11','You bought The Orchard Keeper’s Map in November. Would you give it a star rating? It takes a moment and helps other readers choose.']]],
+['travel','new','b',['Travel Documents Office'],'Automatic notice: document status','Ivy’s passport expires on 14 March 2027. Many countries want six months left. Renewals take about ten working days.',[
+ ['Travel Documents Office','12-26 09:15','This is an automatic notice. Please don’t reply.\nA passport you applied for, in the name of Ivy, expires on Sunday 14 March 2027.\nMany countries won’t let a traveller in with less than six months left on a passport. A child’s renewal takes about ten working days and needs a new photo and a witness.\nYou can renew online with your usual login.']]],
+['bunk2','new','b',['Bunkhouse Outdoors'],'Early access starts now','Card holders could shop the Boxing Day sale four hours early. That’s now passed; the main sale is open.',[
+ ['Bunkhouse Outdoors','12-26 08:30','As a card holder you can shop the Boxing Day sale from now, four hours before everyone else. Doors open to all at 12:30 pm.']]],
+['jo','new','p',['Aunty Jo'],'Thank you, and a photo','Aunty Jo says thanks for the jigsaw, which is half done. She asks which day in January suits a visit.',[
+ ['Aunty Jo','12-25 15:48','Thank you all for the jigsaw. A thousand pieces, and most of them sky. You are cruel people.'],
+ ['Aunty Jo','12-25 17:20','Half done already, photo to follow when I work out the phone. Would you all like to come out for a day in January? Any weekend but the 16th. Tell me which and I’ll do a pavlova.']]],
+['dep1','new','n',['Freshen, on Codeshelf'],'tidewatch: update chart-lines to 3.1.4','',[
+ ['Freshen, on Codeshelf','12-25 04:00','Update chart-lines from 3.1.3 to 3.1.4. A small fix, no changes needed in your code.',{st:'Opened'}],
+ ['Freshen, on Codeshelf','12-25 04:20','All checks passed, so this update was merged by itself, as you’ve set up for small fixes.',{st:'Merged',ok:1}]],{go:['See the update','open the pull request']}],
+['cal','new','n',['Calendar'],'Lunch at Mum’s','',[
+ ['Calendar','12-24 18:00','Reminder: Lunch at Mum’s, Monday 28 December, 12 pm to 3 pm.\nNote: bring the big chilly bin.',{st:'Monday 28 December, 12 pm'}]],{go:['Open in calendar','open the event'],plain:1}],
+['school','new','o',['Kauri Street School'],'Term 1 dates and uniform','Term 1 starts Wednesday 3 February. The uniform shop opens once, on Thursday 28 January, 9 am to noon.',[
+ ['Kauri Street School','12-24 16:45','Kia ora whānau,\nTerm 1 starts on Wednesday 3 February 2027.\nThe uniform shop opens once before then: Thursday 28 January, 9 am to noon, in the hall. Second-hand items are cash only.\nStationery lists are on the school website. Have a good summer.']]],
+['dental','new','o',['Linden Dental'],'Your appointment on 7 January','Check-up for you on Thursday 7 January at 2:30 pm. They ask you to confirm by Monday 4 January.',[
+ ['Linden Dental','12-24 14:10','A reminder of your check-up with us on Thursday 7 January at 2:30 pm.\nPlease reply to confirm by Monday 4 January, or we may offer the time to someone else.']]],
+['quiet','new','n',['Quiet Machines'],'Episode 88: the last typewriter repairer','',[
+ ['Quiet Machines','12-24 11:30','Episode 88 is out, 52 minutes. We spend an afternoon with a typewriter repairer who has worked at the same bench since 1974, and hear what a good carriage return should sound like.']],{go:['Listen','open the podcast'],item:'New podcast, 52 min'}],
+['savvy','new','b',['Savvy Basket'],'Your receipt','Grocery receipt for $212.65 on Thursday 24 December. One swap: no fresh mint, so they sent basil.',[
+ ['Savvy Basket','12-24 09:00','Thanks for your order. 43 items, $212.65, paid by card.\nOne swap: fresh mint was out of stock, so we sent basil. If you’d rather not have it, tell us within 14 days for a refund.']]],
+['dep2','new','n',['Freshen, on Codeshelf'],'tidewatch: update map-tiles to 5.0','',[
+ ['Freshen, on Codeshelf','12-24 04:00','Update map-tiles from 4.8 to 5.0. This is a major version: the way you load a map has changed, so your code needs an edit.\nWe won’t merge this one by ourselves.',{st:'Opened'}]],{go:['See the update','open the pull request']}],
+['council','new','o',['Ferncliff District Council'],'Kerbside collection over the holidays','Your rubbish day moves from Monday 28 to Tuesday 29 December. Recycling as well as rubbish. Back to Mondays in January.',[
+ ['Ferncliff District Council','12-23 17:30','Collections move by one day because of the public holiday.\nIf your day is usually Monday, put rubbish and recycling out by 7 am on Tuesday 29 December. Collections go back to Mondays from 4 January.']]],
+
+/* already kept, in Read */
+['lake','read','p',['Hana','Dev','Mum','You'],'Lake house at Easter','Hana has held the lake house for Easter, Friday 26 to Monday 29 March. Everyone’s share is $180 by 5 January. Rooms still undecided.',[
+ ['Hana','12-06 19:12','Right, before it all books out again. Shall we do the lake house at Easter? It sleeps nine. Friday 26 March to Monday 29 March.'],
+ ['Dev','12-06 19:40','Yes. Yes yes yes. Can we have the one with the jetty?',{q:'Hana wrote: Shall we do the lake house at Easter? It sleeps nine.'}],
+ ['Mum','12-07 08:05','Lovely idea darling. I will need a downstairs bed because of the knee. Is there an oven? Last time there was not an oven.'],
+ ['You','12-07 12:31','We’re in. Four of us, and Milo will want the top bunk. I can do the Friday dinner.'],
+ ['Hana','12-07 20:18','There is an oven, I checked. The jetty one is $720 for three nights. Four households, so $180 each.'],
+ ['Dev','12-13 21:02','Sorry, busy week. $180 is fine. I might need to come on the Saturday, waiting on my roster.'],
+ ['Hana','12-14 07:50','OK. I’m ringing them this week to see if they’ll hold it.'],
+ ['Hana','12-22 18:25','They’ll hold it until Tuesday 5 January, then they need the full amount. Could you each send me $180 by then? I’ll send my account details separately.'],
+ ['Mum','12-22 19:01','Sent. I think. The bank asked me a great many questions.',{q:'Hana wrote: Could you each send me $180 by then?'}],
+ ['Dev','12-23 08:44','Will do on payday, the 31st. Roster’s out: I can come from Friday after all.'],
+ ['Mum','12-23 09:15','Wonderful. Now, rooms. I have the downstairs one. The rest of you can fight.'],
+ ['Hana','12-23 20:36','Two doubles upstairs, one bunk room with four, and the downstairs double for Mum. I say kids in the bunk room. Any objections? Also who has the big chilly bin?']],{r:7}],
+['letter','read','b',['The Long Weekend Letter'],'Ten small walks for the first week of January','A walking newsletter: ten easy summer walks, a packing list, a reader’s hut story and a berry slice recipe. Nothing to do.',[
+ ['The Long Weekend Letter','12-22 07:00','',{rich:'letter'}]]],
+['theo','read','p',['Theo'],'Could you be a referee for the flat?','Theo asks you to be his referee for a flat. The agent may ring from Tuesday 29 December. He needs a yes.',[
+ ['Theo','12-21 20:47','Hey. Long shot: I’ve applied for the flat on Rata Terrace and they want someone who’s known me for more than five years and will say I’m not a monster.\nCould that be you? The agent would ring some time from Tuesday 29 December. Five minutes at most. I need to give them a name before then.\nNo worries if not.']]],
+['plumb','read','o',['Brightwater Plumbing','You'],'Hot water cylinder quote','Quote to replace the cylinder is $2,840 if you patch the wall yourself. Work can start Monday 18 January if you accept.',[
+ ['Brightwater Plumbing','12-16 10:20','Thanks for showing us round. To replace the 180 litre cylinder, fix the valve and patch the wall: $3,150 including GST.'],
+ ['You','12-17 08:15','Thanks. I can patch the wall myself. What would it be without that?'],
+ ['Brightwater Plumbing','12-21 15:32','Without the wall it’s $2,840 including GST. If you’d like to go ahead, reply and we’ll book you for Monday 18 January. The quote is good for 30 days.',{q:'You wrote: What would it be without that?'}]],{r:2}],
+['fence','read','p',['Pita next door','You'],'The fence','Pita has two fencing quotes and prefers the $2,600 one, so $1,300 each. He wants to know if you agree.',[
+ ['Pita next door','12-02 18:30','Hi neighbour. The back fence has reached the leaning stage. Go halves on a new one?'],
+ ['You','12-02 20:05','Happy to. It’s been holding on by hope. Shall we get two quotes?'],
+ ['Pita next door','12-04 07:55','I’ll ask around.'],
+ ['Pita next door','12-17 17:20','Two quotes in. $3,400 for the fancy one, $2,600 for the plain one. Both take two days.'],
+ ['Pita next door','12-20 09:40','I’d go for the plain one, so $1,300 each. They could start in the week of 11 January. What do you think?']],{r:4}],
+['ana','read','n',['Field Notes with Etta'],'A month on one riverbank','',[
+ ['Field Notes with Etta','12-19 08:00','I put a camera on the same bend of river every morning in November. 18 minutes, no music, very little talking. It’s best with headphones.']],{go:['Watch','open the video'],item:'New video, 18 min'}],
+['book','read','p',['Ana','Lou','You'],'Book club: next book','January’s book is The Salt Road. The meeting is Thursday 21 January, 7:30 pm at Lou’s. Bring something cold.',[
+ ['Ana','12-14 19:00','January’s book. Options: The Salt Road (long, boats) or Winter Bees (short, sad).'],
+ ['Lou','12-14 19:22','Salt Road. I can’t do sad bees in summer.'],
+ ['You','12-15 08:10','Either is good by me.'],
+ ['Ana','12-19 10:05','The Salt Road it is. Thursday 21 January, 7:30 pm at Lou’s. Bring something cold.']],{r:3}],
+['ferry','read','b',['Island & Sound Ferries'],'Booking confirmed: Friday 8 January','Ferry booked for four on Friday 8 January, 8:20 am, back at 5:15 pm. Check in 20 minutes early.',[
+ ['Island & Sound Ferries','12-18 21:14','Your booking is confirmed for two adults and two children.\nOut: Friday 8 January, 8:20 am. Back: the same day, 5:15 pm.\nPlease check in 20 minutes before you sail. You can change the booking free of charge until noon the day before. Paid: $96.']]],
+['camp','read','o',['Kauri Street School'],'Year 6 camp: health form for Milo','Milo’s camp health form is due Friday 5 February. It asks about medicines, food and an emergency contact.',[
+ ['Kauri Street School','12-18 15:10','Year 6 camp is from Monday 22 to Wednesday 24 February.\nWe need a health form for each child by Friday 5 February. It asks about medicines, food and one emergency contact, and takes about five minutes.\nMilo’s form is linked from the school app under Camp.']]],
+['garden','read','p',['Westhill Community Garden'],'January watering roster','You’re down to water on Wednesday 13 and Wednesday 27 January. Swap with someone if that doesn’t suit.',[
+ ['Westhill Community Garden','12-17 19:30','Here’s the January roster. You’re down for Wednesday 13 and Wednesday 27 January. Evenings are best, and the hose is by the green shed.\nIf a day doesn’t suit, please swap with someone and tell me.\nThe zucchini are for anyone. Please. Anyone.']]],
+['glasses','read','o',['Clearview Optometrists'],'Your glasses are ready','New glasses are ready to collect. The shop is closed until Monday 4 January, then open 9 am to 5 pm.',[
+ ['Clearview Optometrists','12-16 16:05','Your new glasses are here. Drop in for a five minute fitting, no appointment needed.\nWe’re closed from Thursday 24 December and open again on Monday 4 January, 9 am to 5 pm.']]],
+['carins','read','o',['Southbank Insurance'],'Car insurance renews on 19 January','Car insurance renews by itself on Tuesday 19 January for $812, up from $744. Reply to change the excess or stop it.',[
+ ['Southbank Insurance','12-15 09:00','Your car policy renews on Tuesday 19 January 2027 for $812 a year. Last year you paid $744.\nIt renews by itself, so if you’re happy there’s nothing to do. Raising your excess from $500 to $1,000 would bring it down to $731. Reply if you’d like that, or if you don’t want to renew.']]],
+
+/* waiting on a situation or a day */
+['tidal','listen','n',['Low Tide Sessions'],'The boatshed night','',[
+ ['Low Tide Sessions','12-18 18:00','The boatshed night is up. 36 minutes: four songs, one power cut, and a dog. It stays up for as long as you’re a supporter.']],{since:'12-19',go:['Watch','open the video'],item:'New video, 36 min'}],
+['kth','listen','n',['Kitchen Table History'],'The great ferry strike, part two','',[
+ ['Kitchen Table History','12-14 06:00','Part two is here, 47 minutes. The ferries have stopped, the bread is running out, and somebody has stolen the harbourmaster’s hat.']],{since:'12-15',go:['Listen','open the podcast'],item:'New podcast, 47 min'}],
+['grand','listen','p',['Grandad'],'A voice message for the kids','Grandad recorded a six minute story for Milo and Ivy about a boat. He’d like to know what they think.',[
+ ['Grandad','12-22 14:20','Your cousin showed me how to do this. It is the story of the boat, and it takes six minutes. Play it to Milo and Ivy, and I would like to know what they think.',{media:['Play the recording, 6 min','play the recording']}]],{since:'12-23'}],
+['proof','desk','o',['Paperbark Print'],'Your photo book proof is ready to check','The 48-page photo book needs checking on a big screen before printing. The proof stays open until Sunday 10 January.',[
+ ['Paperbark Print','12-17 11:45','The proof of your 48-page book is ready. Please look at every page on a computer rather than a phone, as we print exactly what you see. Check the names on page 12: our system has flagged a possible spelling mistake.\nThe proof stays open until Sunday 10 January.']],{since:'12-18'}],
+['tax','desk','o',['Ledger & Lane Accounting'],'Two forms to sign for the rental','Your accountant needs two forms filled in and signed by Friday 29 January. They’re easier on a computer.',[
+ ['Ledger & Lane Accounting','12-16 13:20','I have two forms for you to fill in and sign for the rental property. They don’t work well on a phone, sorry.\nThere’s no rush until Friday 29 January.\nMerrin']],{since:'12-17'}],
+['gate','reply','o',['Ridgeline Gates','You'],'Side gate repair','You asked if they can fix the latch without replacing the gate, and sent photos. No answer yet.',[
+ ['Ridgeline Gates','12-18 09:30','We could look at the side gate in January. Is it the latch or the whole gate?'],
+ ['You','12-19 10:12','Just the latch, I think. Photos attached. Can you fix it without replacing the gate?']],{since:'12-19',later:['Ridgeline Gates','07:55','Thanks for the photos. Yes, it’s only the latch. $140 all up, and we could come on Tuesday 12 January. Does the morning suit?','They can fix the latch for $140 and suggest Tuesday 12 January. They ask if the morning suits.']}],
+['vet','day','o',['Paddock Lane Vets'],'Biscuit is due for a booster','Biscuit the dog’s yearly booster is due by Friday 15 January. Ring to book; they reopen on Monday 28 December.',[
+ ['Paddock Lane Vets','12-18 12:00','Biscuit is due for a yearly booster by Friday 15 January. Please ring us to book.\nWe’re closed over Christmas and answer the phone again from 8 am on Monday 28 December.']],{since:'12-20',d:'2026-12-28',s:'Ring the vet when they open at 8'}],
+['cloud','day','b',['Skydrawer Storage'],'Your free trial ends soon','The free storage trial ends on Friday 1 January, then costs $12 a month. Cancel in settings before then.',[
+ ['Skydrawer Storage','12-20 10:00','Your free trial ends on Friday 1 January. After that it’s $12 a month.\nTo stop, choose Cancel trial in settings before the end of Thursday 31 December. Your files stay for 30 days afterwards.']],{since:'12-20',d:'2026-12-31',s:'Cancel the trial'}],
+['swim','day','o',['Westhill Pools'],'Term 1 swimming lessons','Swimming enrolments open Monday 4 January at 9 am. Ivy’s level is Dolphin; classes fill in about a day.',[
+ ['Westhill Pools','12-19 14:00','Enrolments for Term 1 lessons open on Monday 4 January at 9 am. Ivy has moved up to Dolphin.\nClasses usually fill within a day, and we can’t hold places.']],{since:'12-21',d:'2027-01-04'}],
+
+/* things you mean to do */
+['claim','mean','o',['Southbank Insurance','You'],'Your claim for the water damage','The insurer needs a phone call to finish the laundry floor claim. They’ve accepted it and want to agree the amount.',[
+ ['You','11-26 19:20','Hello, the washing machine leaked and the laundry floor has lifted. Photos attached.'],
+ ['Southbank Insurance','12-01 10:05','Sorry to hear that. We’ve accepted your claim. The next part is a short phone call to agree the amount.\nPolicy number: HOME-SAMPLE-27. Please have it ready when you ring. Lines are open 8 am to 6 pm, Monday to Friday.']],{since:'12-03',s:'Ring the insurer, policy number is in the email'}],
+['ngaire','mean','p',['Ngaire'],'It’s been far too long','Ngaire has moved to the coast, started pottery and asks how you are. She’d like you all to stay in autumn.',[
+ ['Ngaire','12-05 22:14','Hello you. I found a photo of us in those terrible jackets and it made me laugh out loud on a train.\nNews: we’ve moved to the coast. There’s a spare room, a kiln, and a view of some sheep. I’ve made eleven bowls and one of them is round.\nHow are you? Properly, not the short version. Would you all come and stay in autumn?']],{since:'12-06',s:'Write two lines back, the long version can wait'}],
+['wills','mean','o',['Harrow & Finch Law'],'Updating your wills','The lawyer suggests updating your wills, last signed before Ivy was born. A first chat is free and takes 20 minutes.',[
+ ['Harrow & Finch Law','11-30 11:15','Your wills were signed before Ivy was born, so it would be worth looking at them again.\nA first chat is free and takes about 20 minutes, by phone if that’s easier. Reply with a day that suits.']],{since:'12-02'}],
+['recall','mean','o',['Emberline Heating'],'Safety recall: Emberline E2 heater','E2 heaters made in 2024 may overheat. Stop using yours and check the number under the base for a free replacement.',[
+ ['Emberline Heating','12-08 09:00','Some E2 heaters made in 2024 can overheat. Please stop using yours for now.\nLook under the base. If the number starts with 24, we’ll replace it free. Fill in the form on our website and we’ll collect the old one.']],{since:'12-09',s:'Look at the number under the heater'}],
+['toy','mean','p',['Westhill Toy Library'],'Could you do one Saturday a month?','The toy library needs helpers on Saturday mornings, once a month from February. They’d like a yes or no.',[
+ ['Westhill Toy Library','12-10 20:00','We’re short of helpers on Saturday mornings. It would be once a month from February, 9:30 to 11:30, and mostly counting puzzle pieces.\nCould you do it? A no is completely fine. We’d just like to know either way.']],{since:'12-12',s:'Say yes or no to one Saturday a month'}],
+['refund','mean','o',['Northlight Tickets'],'Refund for the cancelled concert','The November concert was cancelled. Fill in a form with your ticket number by Sunday 28 February to get $118 back.',[
+ ['Northlight Tickets','11-20 16:30','The concert on Saturday 28 November is cancelled, and we’re sorry.\nYou’re owed $118. Use the refund form and your ticket number, which is on your original booking email. Please send it by Sunday 28 February 2027.']],{since:'11-28',s:'Find the ticket number'}],
+['bike','mean','o',['Spoke & Chain'],'Your free service is still waiting','Your bike came with a free first service, good until Sunday 31 January. Book online; it takes a day.',[
+ ['Spoke & Chain','12-11 08:30','Your bike came with a free first service and you haven’t used it. It’s good until Sunday 31 January.\nBook a day online. Drop it off by 9 am and it’s ready by 5 pm.']],{since:'12-13',s:'Book a day online'}],
+['fibre','mean','o',['Longline Broadband'],'You’re out of contract','Your broadband contract ended in November. The same speed is now $79 a month instead of $95 if you ask.',[
+ ['Longline Broadband','12-04 10:00','Your 24 month contract ended on Monday 30 November. You can stay as you are at $95 a month.\nOur current price for the same speed is $79. We don’t change it automatically. Reply “switch” and we’ll move you over with no new contract.']],{since:'12-08',s:'Reply “switch”'}],
+['skin','mean','o',['Rata Road Medical'],'Time for a skin check','The clinic suggests a skin check, as your last was over two years ago. Book online or by phone.',[
+ ['Rata Road Medical','12-07 09:20','Our records show your last skin check was more than two years ago. We suggest one every two years.\nIt takes 30 minutes. You can book online or ring us.']],{since:'12-10'}],
+['fund','mean','o',['Harakeke Retirement Fund'],'Is your fund still the right one?','Your retirement savings are in the cautious fund. They suggest a ten minute online check of whether it still suits.',[
+ ['Harakeke Retirement Fund','11-24 08:00','You’ve been in our cautious fund since 2019. That may still be right, or it may not.\nThere’s a ten minute set of questions on our website that suggests which fund fits. Nothing changes unless you say so.']],{since:'11-26'}],
+['album','mean','p',['Hana'],'Photos from Mum’s 70th','Hana shared 212 photos from Mum’s 70th and wants your ten favourites for an album. No date given.',[
+ ['Hana','10-18 20:40','All 212 photos from Mum’s 70th are in the shared folder. I’m making her an album. Can you pick your ten favourites and send me the numbers? Ignore the ones of Dev’s thumb.']],{since:'10-20',s:'Pick ten photos'}],
+['aid','mean','o',['Harbourside First Aid'],'Your certificate has run out','Your first aid certificate ran out in October. A half-day refresher is $95; courses run every second Saturday.',[
+ ['Harbourside First Aid','10-27 09:00','Your first aid certificate ran out on Sunday 25 October.\nA half-day refresher is $95. We run one every second Saturday, and you can book until the day before.']],{since:'11-01'}],
+['cousin','mean','p',['Cousin Rewi'],'Family tree: a few gaps','Rewi is filling gaps in the family tree and asks for your grandmother’s birthplace and any old letters.',[
+ ['Cousin Rewi','10-11 21:30','I’ve got back as far as 1871, which is further than anyone asked for.\nTwo gaps on your side: where was your grandmother born, and does anyone have her letters? No hurry. They’ve waited this long.']],{since:'10-14'}],
+['paint','mean','b',['Slow Studio'],'Finish signing up for watercolours','You started signing up for an eight-week online watercolour course in November but didn’t pay. The next one starts in March.',[
+ ['Slow Studio','11-08 19:45','You started signing up for Watercolour for Beginners and stopped at the payment page. We’ve kept your details.\nThe next course is eight weeks from Tuesday 2 March. It’s $160, online, in the evenings.']],{since:'11-09',s:'Decide if Tuesday evenings work'}],
+
+/* archived before today */
+['tent','arch','b',['Bunkhouse Outdoors'],'Order confirmed: shade tent','Order for a shade tent, $89, placed on 21 December and paid by card.',[
+ ['Bunkhouse Outdoors','12-21 19:04','Thanks for your order. One shade tent, $89, paid by card. We’ll email you when it’s on its way.']]],
+['movie','arch','p',['Lou','You'],'Outdoor movie on Friday','You agreed to meet Lou at 8 pm for the outdoor movie on Friday 11 December, and to bring the rug.',[
+ ['Lou','12-09 17:10','Outdoor movie on Friday 11 December? Starts at 8:30, meet at 8 by the gate.'],
+ ['You','12-09 17:42','Yes. I’ll bring the rug.']]],
+['rates','arch','o',['Ferncliff District Council'],'Rates payment received','The council received your rates payment of $912.40 on 30 November. The next one is due in February.',[
+ ['Ferncliff District Council','11-30 09:00','We’ve received $912.40. Thank you. Your next instalment is due on Friday 26 February 2027.']]],
+['photo','arch','b',['Corner Camera'],'Receipt: passport photos','Receipt for one set of passport photos, $24, on 14 November. They keep the digital copy for six months.',[
+ ['Corner Camera','11-14 11:22','One set of passport photos, $24. We keep the digital copy for six months if you need more.']]],
+['linen','arch','o',['Dune Linen'],'Your return has been refunded','Refund of $64 for your return, paid back to your card on 10 November.',[
+ ['Dune Linen','11-06 10:12','We’ve got your return. Give us a few days to check it.'],
+ ['Dune Linen','11-10 14:40','All good. We’ve refunded $64 to your card.']]],
+['wood','arch','o',['Hillside Firewood'],'Two loads delivered','Two loads of split pine delivered on 12 June and stacked by the garage. $360, paid.',[
+ ['Hillside Firewood','06-12 16:20','Two loads of split pine, stacked by the garage. $360, paid. Keep it covered and it’ll see you through to spring.']]],
+['ptt','arch','o',['Kauri Street School'],'Parent and teacher evening','Your slot was Wednesday 23 September at 5:40 pm in Room 8. Milo was welcome to come.',[
+ ['Kauri Street School','09-15 15:00','You’re booked for Wednesday 23 September at 5:40 pm, Room 8. Milo is welcome to come too.']]],
+['oven','arch','o',['Trueform Appliances'],'Warranty for your oven','Your oven’s warranty is registered and runs until 3 August 2031. Has the serial number.',[
+ ['Trueform Appliances','08-03 12:10','Your oven is registered. The warranty runs until 3 August 2031. Serial number: TF-SAMPLE-0803.']]],
+];
+
+/* The long email, drawn the way its sender would: its own colours in both themes. */
+const WALKS = [['The river loop','40 min','Flat, shaded and good for prams. Go early and you may see a heron.'],['Lighthouse track','1 hr 10','One steep bit at the start, then wind and views all the way.'],['The old tramline','55 min','Two short tunnels. Take a torch, even if you think you won’t need it.'],['Pine ridge','1 hr 30','Soft underfoot and cool on hot days. Closed when it’s very windy.'],['Harbour edge','30 min','Pushchairs, scooters and at least one coffee cart.'],['Quarry lake','45 min','A full circle, with a swimming spot at the halfway bench.'],['Three bridges','1 hr','The third bridge bounces. Children will want to go back and do it again.'],['Dune boardwalk','35 min','Stay on the boards: birds nest here until February.'],['Hilltop farm','1 hr 20','Shut the gates. There is one bull and he is not interested in you.'],['The night walk','25 min','Glow-worms after 9:30 pm. Red torches only.']];
+const RICH = { letter: () => `<div class="nl"><svg viewBox="0 0 640 230" role="img" aria-label="Drawing of a track winding over hills to the sea"><rect width="640" height="230" fill="#ffd9a0"/><circle cx="488" cy="82" r="38" fill="#fff3d6"/><path d="M0 138h640v50H0z" fill="#4f9fb3"/><path d="M330 150h170v4H330zM400 162h180v4H400z" fill="#8cc6d1"/><path d="M0 120c90-40 170-30 250 14s120 40 190 54H0z" fill="#3f7f68"/><path d="M640 128c-90-6-160 40-230 60h230z" fill="#2f6655"/><path d="M0 178c120-34 260-20 380 10s200 24 260 14v28H0z" fill="#23503f"/><path d="M150 230c34-22 118-20 106-34s-62-10-58-26 34-20 24-36l7 1c12 18-10 22-10 34s84 8 90 28-44 20-56 33z" fill="#f4e3bd"/></svg><div class="nl-in"><h4>Ten small walks</h4><p>For the first week of January, when nobody knows what day it is.</p>
+<p>None of these is hard and none takes longer than ninety minutes. I’ve done each one with a child, a dog or a sore knee, and sometimes all three. Do one a day, or do the river loop ten times. Nobody is checking.</p>
+<ul>${WALKS.map(w=>`<li><b>${w[0]}</b><i>${w[1]}</i><span>${w[2]}</span></li>`).join('')}</ul>
+<h5>What’s in my bag</h5><p>Water, a hat, a spare hat for whoever forgot theirs, sunscreen, a torch, and more food than you think. A light jacket too: it’s summer, but it’s still here.</p>
+<h5>A letter from a reader</h5><p>“We got to the hut at six and found the last people had left us a note, a dry box of matches and half a fruit cake. We left the matches, a new note, and I’m sorry to say no cake.”</p>
+<h5>To take with you: berry slice</h5><p>Melt 125 g of butter with half a cup of sugar. Stir in a cup of oats, a cup of flour and a pinch of salt. Press two thirds into a tin, cover with two cups of berries, and crumble the rest on top. Bake at 180 degrees for 35 minutes. It travels badly and nobody minds.</p>
+<p>See you after the holidays.<br>The Long Weekend Letter</p></div></div>` };
+
+/* ---------- Small helpers ---------- */
+const $ = q => document.querySelector(q), $$ = q => [...document.querySelectorAll(q)];
+const esc = s => String(s).replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
+const copy = o => JSON.parse(JSON.stringify(o));
+const pl = (n, one, many) => `${n} ${n === 1 ? one : many || one + 's'}`;
+const P = { down:'M5 9l7 7 7-7', check:'M4 12.5l5.5 5.5L20 6.5', undo:'M8 5L3.5 9.5 8 14M4 9.5h10a6 6 0 010 12h-3', redo:'M16 5l4.5 4.5L16 14M20 9.5H10a6 6 0 000 12h3', search:'M10.5 4a6.5 6.5 0 110 13 6.5 6.5 0 010-13zM15.5 15.5L21 21', x:'M5 5l14 14M19 5L5 19',
+  listen:'M4 15v-3a8 8 0 0116 0v3M4 14h3v6H5.5A1.500 1.500 0 014 18.500zM20 14h-3v6h1.500a1.500 1.500 0 001.500-1.500z', desk:'M3 5h18v11H3zM9 20h6M12 16v4', reply:'M9 6L3.500 11.500 9 17M4 11.500h9a7 7 0 017 7', think:'M9 18h6M10 21h4M8.500 15a6.500 6.500 0 117 0v1h-7z', day:'M4 6h16v14H4zM4 10.500h16M8 3.500V7M16 3.500V7',
+  ai:'M4 6h16M4 12h16M4 18h9', live:'M12 3.500l9 16.500H3zM12 10v4.500M12 17.400v.1', go:'M8 5.500v13l10.500-6.500z', arch:'M3.500 5h17v4h-17zM5 9v11h14V9M10 13h4', flag:'M6 21V4h11l-2.500 4L17 12H6', skip:'M5 5l8 7-8 7zM18 5v14', back:'M10 6l-6 6 6 6M4 12h16', full:'M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5', pen:'M4 20l1-4.500L16 4.500l3.500 3.500L8.500 19zM14 6.500l3.500 3.500' };
+const ic = (n, c = '') => `<svg class="i ${c}" viewBox="0 0 24 24" aria-hidden="true"><path d="${P[n]}"/></svg>`;
+
+/* ---------- Dates: the mock-up's own clock, held as UTC so no device time zone can shift it ---------- */
+const WD = ['Sunday','Monday','Tuesday','Wednesday','Thursday','Friday','Saturday'], MO = ['January','February','March','April','May','June','July','August','September','October','November','December'];
+const DAY = 864e5, at = s => { const [d, h = '00:00'] = (s.length < 12 && s.indexOf('-') === 2 ? '2026-' + s : s).split(' '); return Date.parse(d + 'T' + h + ':00Z'); };
+const now = () => at('2026-12-27 10:05') + core.day * DAY, d0 = t => Math.floor(t / DAY), iso = t => new Date(t).toISOString().slice(0, 10);
+const ago = t => d0(now()) - d0(t);
+const clock = t => { const d = new Date(t), h = d.getUTCHours(); return `${h % 12 || 12}:${String(d.getUTCMinutes()).padStart(2, '0')} ${h < 12 ? 'am' : 'pm'}`; };
+const dm = t => { const d = new Date(t); return `${d.getUTCDate()} ${MO[d.getUTCMonth()].slice(0, 3)}`; };
+const long = t => { const d = new Date(t); return `${WD[d.getUTCDay()]} ${d.getUTCDate()} ${MO[d.getUTCMonth()]}`; };
+const wd = t => WD[new Date(t).getUTCDay()];
+const when = t => ago(t) < 1 ? clock(t) : ago(t) === 1 ? 'Yesterday' : ago(t) < 7 ? wd(t).slice(0, 3) : dm(t);
+const stamp = t => (ago(t) < 1 ? '' : wd(t).slice(0, 3) + ' ' + dm(t) + ', ') + clock(t);
+const dayName = t => ago(t) === 0 ? 'today' : ago(t) === -1 ? 'tomorrow' : long(t);
+const waited = s => { const n = ago(at(s)); return n < 1 ? 'Here since today' : n === 1 ? 'Here since yesterday' : n < 14 ? `Here for ${n} days` : `Here for ${Math.floor(n / 7)} weeks`; };
+
+/* ---------- State ----------
+   core holds everything an undo must put back. ui holds what is open, typed or chosen. */
+const TH = {}, ORDER = [];
+MAIL.forEach(([id, place, sort, who, subj, sum, m, x = {}]) => { TH[id] = { id, place, sort, who, subj, sum, m, ...x }; ORDER.push(id); });
+const WAITS = { listen:'Somewhere I can listen', desk:'At my desk', reply:'A reply from someone', think:'A proper think', day:'A day' };
+let core, ui, hist = [], redo = [];
+function fresh() {
+  const t = {};
+  for (const id of ORDER) { const T = TH[id], w = { listen:1, desk:1, reply:1, day:1, mean:1 }[T.place];
+    t[id] = { p: w ? 'waiting' : T.place, w: w ? (T.place === 'mean' ? 'think' : T.place) : null, d: T.d || null, s: T.s || '', since: T.since || null, r: T.r ?? (T.place === 'new' ? 0 : T.m.length), x: [], ret: null, k: null }; 
+    if (T.place === 'read' && T.r === undefined) t[id].r = 0; }
+  core = { t, day: 0, batch: [], bn: 0, keep: [], sw: { n: 0, kept: 0, arch: 0 }, trio: [], asked: -1, run: null };
+  ui = { view: 'sweep', open: null, peek: [], grp: [], all: false, mean: null, edit: null, q: '', filt: 'all', msg: {}, draft: {}, sent: null, would: null, orig: [], scroll: {}, back: null };
+  hist = []; redo = []; norm();
+}
+const S = id => core.t[id];
+const msgs = id => [...TH[id].m, ...S(id).x];
+const last = id => at(msgs(id).at(-1)[1]);
+const rank = id => S(id).ret ? at(S(id).ret) + DAY : at(TH[id].m.at(-1)[1]);
+const ids = f => ORDER.filter(f);
+const news = () => ids(i => S(i).p === 'new').sort((a, b) => rank(b) - rank(a));
+const reads = () => ids(i => S(i).p === 'read').sort((a, b) => rank(b) - rank(a));
+const waits = k => ids(i => S(i).p === 'waiting' && (!k || S(i).w === k)).sort((a, b) => k === 'day' ? at(S(a).d) - at(S(b).d) : 0);
+const meant = () => waits('think');
+const newCount = id => msgs(id).slice(S(id).r).filter(m => m[0] !== 'You').length;
+const sumOf = id => S(id).sum || TH[id].sum;
+
+/* A batch is about a dozen threads, and takes in every thread from a sender it folds together. */
+const folds = id => TH[id].sort !== 'n';
+function cut(list) { const out = []; let rest = [...list];
+  while (rest.length) { const b = [], size = Math.ceil(rest.length / Math.ceil(rest.length / 13)); while (rest.length && (b.length < size)) { const a = rest[0], g = folds(a) ? rest.filter(i => folds(i) && TH[i].who[0] === TH[a].who[0]) : [a]; b.push(...g); rest = rest.filter(i => !g.includes(i)); } out.push(b); }
+  return out; }
+const oldAsk = () => core.asked === core.day ? null : meant().filter(i => ago(Math.max(at(S(i).since), S(i).k ? at(S(i).k) : 0)) >= 35).sort((a, b) => at(S(a).since) - at(S(b).since))[0] || null;
+/* Keeps the derived lists honest after any change. */
+function norm() {
+  core.batch = core.batch.filter(i => S(i).p === 'new');
+  if (!core.batch.length && news().length) { core.batch = cut(news())[0]; core.bn++; }
+  core.keep = core.keep.filter(i => core.batch.includes(i));
+  const ask = oldAsk(), m = meant().filter(i => i !== ask);
+  core.trio = core.trio.filter(i => m.includes(i));
+  for (const i of m) if (core.trio.length < 3 && !core.trio.includes(i)) core.trio.push(i);
+  if (core.run) core.run.left = core.run.left.filter(i => S(i).p === 'waiting' && (core.run.k === 'now' || S(i).w === core.run.k));
+}
+/* Every change goes through here, so every change can be undone. */
+function act(label, fn, o = {}) {
+  const b = copy(core), open = copy(ui.open), view = ui.view; fn(); norm();
+  const e = { label, view, open, b: { t: {} }, a: { t: {} } };
+  for (const k in core) if (k !== 't' && JSON.stringify(core[k]) !== JSON.stringify(b[k])) { e.b[k] = b[k]; e.a[k] = copy(core[k]); }
+  for (const i in core.t) if (JSON.stringify(core.t[i]) !== JSON.stringify(b.t[i])) { e.b.t[i] = b.t[i]; e.a.t[i] = copy(core.t[i]); }
+  hist.push(e); if (hist.length > 60) hist.shift(); redo = [];
+  toast(label, true);
+}
+const put = part => { for (const k in part) if (k !== 't') core[k] = copy(part[k]); Object.assign(core.t, copy(part.t)); };
+function travel(from, to, side) {
+  const e = from.pop(); if (!e) return toast(side === 'b' ? 'Nothing to undo' : 'Nothing to redo');
+  put(e[side]); to.push(e); ui.view = e.view; ui.open = side === 'b' ? copy(e.open) : null; ui.sent = null; ui.edit = null;
+  toast((side === 'b' ? 'Undone: ' : 'Done again: ') + e.label, false, side === 'b');
+  const id = Object.keys(e.b.t)[0]; render({ focus: id && 'm:' + id, reveal: true });
+}
+const clear = i => Object.assign(S(i), { w: null, d: null, ret: null });
+const archive = i => { clear(i); S(i).p = 'arch'; S(i).r = msgs(i).length; };
+const toRead = i => { clear(i); S(i).p = 'read'; };
+function wait(i, w, d = null) { const s = S(i), was = s.p === 'waiting'; Object.assign(s, { p: 'waiting', w, d, ret: null, r: msgs(i).length, since: was ? s.since : iso(now()) }); }
+
+/* ---------- Telling people what happened ---------- */
+let tt;
+function toast(text, undo, again) {
+  $('#toast').innerHTML = `<span>${esc(text)}</span>${undo ? '<button data-a="undo">Undo</button>' : again && redo.length ? '<button data-a="redo">Redo</button>' : '<span></span>'}`;
+  $('#toast').hidden = false; $('#live').textContent = ''; setTimeout(() => $('#live').textContent = text, 30);
+  clearTimeout(tt); tt = setTimeout(() => $('#toast').hidden = true, 9000);
+}
+
+/* ---------- Pieces ---------- */
+const names = T => { const w = T.who.filter(n => n !== 'You').map(esc), me = T.who.includes('You'); if (me) w.push('you'); return w.length > 1 ? w.slice(0, -1).join(', ') + ' and ' + w.at(-1) : w[0]; };
+/* What a notification says now, worked out only from the emails in its thread. */
+function state(id) {
+  const T = TH[id], m = msgs(id), l = m.at(-1), e = l[3] || {};
+  if (T.item) return { tone: 'go', icon: T.go[0] === 'Listen' ? 'listen' : 'go', text: T.item };
+  if (T.plain) return { tone: '', icon: 'day', text: e.st };
+  const p = m.slice(0, -1).reverse().find(x => x[3].st !== e.st), mins = p && (at(l[1]) - at(p[1])) / 6e4;
+  if (e.ok && p) return { tone: 'done', icon: 'check', text: `${p[3].st}, then ${e.st.toLowerCase()} ${mins < 60 ? pl(mins, 'minute') : 'about ' + pl(Math.round(mins / 60), 'hour')} later` };
+  const t = at(l[1]); return { tone: 'live', icon: 'live', text: `${e.st} ${ago(t) < 1 ? 'at ' : ago(t) === 1 ? 'yesterday at ' : 'on ' + long(t) + ' at '}${clock(t)}, nothing since` };
+}
+const stLine = id => { const s = state(id); return `<span class="st ${s.tone}">${ic(s.icon)}<span>${esc(s.text)}</span></span>`; };
+const sumLine = id => TH[id].sort === 'n' ? stLine(id) : `<span class="sum">${ic('ai', 'ai')}<span class="sr">Summary: </span>${esc(sumOf(id))}</span>`;
+function lineIn(id, right = '') { const T = TH[id], n = msgs(id).length, nw = newCount(id), notif = T.sort === 'n';
+  return `<span class="who"><span>${names(T)}</span>${n > 1 && !notif ? `<i>${n}<span class="sr"> messages</span></i>${nw ? `<em>${nw} new</em>` : ''}` : ''}</span><time class="when">${when(last(id))}</time><span class="subj">${esc(T.subj)}</span>${sumLine(id)}${right}`; }
+const paras = t => t.split('\n').map(p => `<p>${esc(p)}</p>`).join('');
+const wouldLine = id => ui.would === id ? `<p class="would" role="status">Mock-up: this would ${esc(TH[id].go ? TH[id].go[1] : TH[id].m[0][3].media[1])}.</p>` : '';
+function body(id, m) { const x = m[3] || {};
+  if (x.rich) return `<div class="cap" inert>${RICH[x.rich]()}</div><div class="capbar"><button class="btn two" data-a="full" data-id="${id}" data-f="full:${id}">${ic('full')}Open full screen</button><span>This is a long one, so it’s cut short here.</span></div>`;
+  return `<div class="mb">${paras(m[2])}${x.media ? `<p><button class="btn two" data-a="would" data-id="${id}" data-f="w:${id}">${ic('go')}${esc(x.media[0])}</button></p>${wouldLine(id)}` : ''}${x.q ? `<details class="q"><summary>Show quoted text</summary><p>${esc(x.q)}</p></details>` : ''}</div>`; }
+function message(id, m, i, open, solo) { const t = `<time>${stamp(at(m[1]))}</time>`;
+  return `<li class="msg ${m[0] === 'You' ? 'you' : ''}" id="msg-${id}-${i}">${solo ? `<div class="mh"><b>${esc(m[0])}</b><span></span>${t}</div>` : `<button class="mh" data-a="msg" data-id="${id}" data-i="${i}" data-f="msg:${id}:${i}" aria-expanded="${open}"><b>${esc(m[0])}</b><span>${open ? '' : esc(m[2].split('\n')[0])}</span>${t}</button>`}${open ? body(id, m) : ''}</li>`; }
+function timeline(id) { const m = msgs(id), r = S(id).r; let h = '';
+  m.forEach((x, i) => { const t = at(x[1]), g = i ? d0(t) - d0(at(m[i - 1][1])) - 1 : 0;
+    if (g > 0) h += `<li class="gap" style="height:${Math.min(20 + g * 2, 38)}px"><span class="lg">${pl(g, 'quiet day')}</span><span class="sl" aria-hidden="true">${g}d</span></li>`;
+    if (i === r && r > 0) h += '<li class="stop"><span class="lg">You stopped here</span><span class="sr">You stopped here</span></li>';
+    h += `<li class="${i >= r ? 'unread' : ''}"><button data-a="jump" data-id="${id}" data-i="${i}" data-f="tl:${id}:${i}" aria-label="${esc(x[0])}, ${stamp(t)}${i >= r ? ', new' : ''}"><span class="av">${esc(x[0] === 'You' ? 'You'[0] : x[0][0])}</span><span><b>${esc(x[0].split(' ')[0])}</b><span>${ago(t) < 1 ? '' : dm(t) + ', '}${clock(t)}</span></span></button></li>`; });
+  return `<ol class="time" aria-label="Time line">${h}</ol>`; }
+function noteCard(id) { const T = TH[id], s = state(id), m = msgs(id), o = ui.orig.includes(id);
+  return `<div class="note"><p class="big ${s.tone}">${esc(s.text)}</p>${m.length > 1 ? `<ol class="steps">${m.map((x, i) => `<li>${i ? '<span aria-hidden="true">→</span>' : ''}${esc(x[3].st)}, ${stamp(at(x[1]))}</li>`).join('')}</ol>` : ''}
+<button class="btn" data-a="would" data-id="${id}" data-f="w:${id}">${ic(T.item ? (T.go[0] === 'Listen' ? 'listen' : 'go') : 'full')}${esc(T.go[0])}</button>${wouldLine(id)}
+<button class="link" data-a="orig" data-id="${id}" data-f="orig:${id}" aria-expanded="${o}">${o ? 'Hide' : 'Show'} the ${m.length > 1 ? m.length + ' original emails' : 'original email'}</button>
+${o ? `<ol class="orig">${m.map((x, i) => message(id, x, i, true, true)).join('')}</ol>` : ''}</div>`; }
+const maxLv = id => TH[id].sort !== 'n' && msgs(id).length > 1 ? 2 : 1;
+const canReply = id => 'po'.includes(TH[id].sort);
+function unfold(id, lv, peek) { const T = TH[id], m = msgs(id), n = m.length, r = S(id).r, step = S(id).s && S(id).p !== 'new' ? `<div class="pin">${ic('flag')}<div><small>Your next step</small>${esc(S(id).s)}</div></div>` : '';
+  if (T.sort === 'n') return `<div class="un">${step}${noteCard(id)}</div>`;
+  const sum = `<div class="sumbox">${ic('ai')}<div><small>Summary, written by AI</small>${esc(sumOf(id))}</div></div>`;
+  if (lv < maxLv(id)) return `<div class="un">${step}${peek ? '' : sum}<ol>${message(id, m[n - 1], n - 1, true, true)}</ol>${peek ? `<p class="mut">The latest of ${n} messages.</p>` : `<button class="btn two more" data-a="deeper" data-id="${id}" data-f="deep:${id}">Show all ${n} messages</button>`}</div>`;
+  const tl = n >= 5, mo = ui.msg[id] || {};
+  const list = m.map((x, i) => (i === r && r > 0 && r < n ? `<li class="mark">You stopped here</li>` : '') + message(id, x, i, n === 1 ? true : mo[i] ?? (i >= r || i === n - 1), n === 1)).join('');
+  const rep = peek || !canReply(id) ? '' : ui.sent === id ? `<div class="sent"><p><b>Sent</b>, in this mock-up only. What now?</p><button class="btn" data-a="done" data-id="${id}" data-f="sdone">Done</button><button class="btn two" data-a="waitreply" data-id="${id}">Wait for a reply</button></div>`
+    : `<form class="reply" data-id="${id}"><label class="sr" for="rep">Reply</label><textarea id="rep" rows="1" data-f="rep" data-id="${id}" placeholder="Reply to ${esc(T.who.filter(x => x !== 'You').length > 1 ? 'everyone' : T.who[0] === 'You' ? T.who[1] : T.who[0])}">${esc(ui.draft[id] || '')}</textarea><button class="btn">Send</button></form>`;
+  return `<div class="un">${step}${n === 1 && !peek && !m[0][3]?.rich ? sum : ''}<div class="convo ${tl ? 'tl' : ''}">${tl ? timeline(id) : ''}<div><ol>${list}</ol>${rep}</div></div></div>`; }
+const openHere = id => ui.open && ui.open.id === id && ui.open.v === ui.view;
+function thread(id, right = '') { const o = openHere(id);
+  return `<li class="row ${o ? 'isopen' : ''}" data-row="${id}"><div class="line"><button class="main" data-nav data-a="open" data-id="${id}" data-f="m:${id}" aria-expanded="${!!o}">${lineIn(id, right)}</button><button class="peek" data-a="open" data-id="${id}" tabindex="-1" aria-hidden="true">${ic('down', 'chev')}</button></div>${o ? unfold(id, ui.open.lv) : ''}</li>`; }
+
+/* ---------- Views ---------- */
+const H = (h, p = '', extra = '') => `<div class="head"><h1 tabindex="-1" data-f="h1">${h}</h1>${p ? `<p class="mut">${p}</p>` : ''}${extra}</div>`;
+function quietLine() { const c = k => waits(k).length, a = [];
+  if (c('listen')) a.push(`${c('listen')} for headphones`); if (c('desk')) a.push(`${c('desk')} for your desk`); if (c('reply')) a.push(pl(c('reply'), 'reply', 'replies') + ' to come'); if (c('day')) a.push(`${c('day')} for a day`); if (c('think')) a.push(`${c('think')} you mean to do`);
+  return `<button class="quietline" data-a="go" data-v="waiting"><span>${a.length ? 'Waiting: ' + a.join(', ') : 'Nothing is waiting'}</span></button>`; }
+const batchRows = () => { const out = []; for (const i of core.batch) { if (!folds(i)) { out.push([i]); continue; } const g = out.find(x => folds(x[0]) && TH[x[0]].who[0] === TH[i].who[0]); g ? g.push(i) : out.push([i]); } return out; };
+function sweepRow(id) { const k = core.keep.includes(id), o = ui.peek.includes(id);
+  return `<li class="row ${k ? 'kept' : ''}" data-row="${id}"><div class="line"><button class="main" data-nav data-a="keep" data-id="${id}" data-f="m:${id}" aria-pressed="${k}">${lineIn(id, pill(k))}</button><button class="peek" data-a="peek" data-id="${id}" data-f="p:${id}" aria-expanded="${o}" aria-label="Look inside: ${esc(TH[id].subj)}">${ic('down')}</button></div>${o ? unfold(id, 1, true) : ''}</li>`; }
+const pill = k => `<span class="keep">${k ? ic('check') + 'Keeping' : 'Keep'}</span>`;
+function sweepGroup(g) { const w = TH[g[0]].who[0], n = g.filter(i => core.keep.includes(i)).length, o = ui.grp.includes(w), all = n === g.length;
+  return `<li class="row ${all ? 'kept' : ''}" data-row="g:${esc(w)}"><div class="line"><button class="main" data-nav data-a="keepg" data-w="${esc(w)}" data-f="g:${esc(w)}" aria-pressed="${all ? true : n ? 'mixed' : false}"><span class="who"><span>${esc(w)}</span></span><time class="when">${when(last(g[0]))}</time><span class="subj">${esc(w)}, ${g.length} threads</span><span class="sum">${g.map(i => esc(TH[i].subj)).join('; ')}</span>${n && !all ? `<span class="keep">${n} of ${g.length} kept</span>` : pill(all)}</button><button class="peek" data-a="grp" data-w="${esc(w)}" data-f="gp:${esc(w)}" aria-expanded="${o}" aria-label="Show the ${g.length} threads from ${esc(w)}">${ic('down')}</button></div>${o ? `<ul class="nest">${g.map(sweepRow).join('')}</ul>` : ''}</li>`; }
+const sweepLabel = () => { const n = core.batch.length, k = core.keep.length; return !k ? `Archive all ${n}` : k === n ? `Keep all ${n}` : `Archive the other ${n - k}`; };
+const V = {
+  sweep() {
+    if (!core.batch.length) { const s = core.sw, r = reads().length;
+      return [H('Sweep', '', quietLine()) + `<main><div class="finish"><h2 tabindex="-1" data-f="fin">That’s all the new mail</h2><p>${s.n ? `${pl(s.n, 'thread')} looked at: ${s.kept} kept, ${s.arch} archived. Archived mail is in Everything, and search finds it.` : 'There’s nothing new to sweep.'}</p><div class="go"><button class="btn" data-a="go" data-v="read" data-f="fgo">${r ? `Read the ${r}` : 'Go to Read'}</button><button class="btn two" data-a="go" data-v="waiting">Look at Waiting</button></div></div></main>`, '']; }
+    const total = core.bn + cut(news().filter(i => !core.batch.includes(i))).length, n = news().length, k = core.keep;
+    return [H('Which of these do you want?', `Tap the ones to keep. The rest of the batch gets archived together.`, quietLine()) +
+      `<main><ul class="rows" aria-label="New threads, newest first">${batchRows().map(g => g.length > 1 ? sweepGroup(g) : sweepRow(g[0])).join('')}</ul></main>
+<aside class="solo"><div class="panel solo-wide"><h2>Batch ${core.bn} of ${total}</h2><div class="batches" aria-hidden="true">${Array.from({ length: total }, (_, i) => `<i class="${i + 1 < core.bn ? 'past' : i + 1 === core.bn ? 'now' : ''}"></i>`).join('')}</div><p class="mut">${core.batch.length} threads here, ${n - core.batch.length ? `${n - core.batch.length} after this` : 'and no more after this'}.</p>
+<button class="btn" data-a="sweep">${sweepLabel()}<kbd>E</kbd></button><p class="mut">${k.length ? `Going to Read: ${k.length}` : 'Nothing kept yet, and that’s fine.'}</p>${k.length ? `<ul class="keeping">${k.map(i => `<li><b>${esc(TH[i].subj)}</b><span class="mut">${names(TH[i])}</span></li>`).join('')}</ul>` : ''}</div></aside>`,
+      `<span class="mut" style="font-size:14px;line-height:1.25">Batch ${core.bn}<br>of ${total}</span><button class="btn lead" data-a="sweep" data-f="dock">${sweepLabel()}</button>`];
+  },
+  read() { const l = reads();
+    if (!l.length) return [H('Read', '', quietLine()) + `<main><div class="finish"><h2 tabindex="-1" data-f="fin">You’ve been through everything you kept</h2><p>${news().length ? `${news().length} new threads are there to sweep when you want them.` : 'There’s nothing else new. What’s left is waiting for a time or a place that suits it.'}</p><div class="go"><button class="btn" data-f="fgo" data-a="go" data-v="${news().length ? 'sweep' : 'waiting'}">${news().length ? 'Go to Sweep' : 'Look at Waiting'}</button></div></div></main>`, ''];
+    const back = l.filter(i => S(i).ret), rest = l.filter(i => !S(i).ret), o = ui.open && ui.open.v === 'read' && ui.open.id;
+    return [H(`${l.length} to read`, 'Newest first. Each one opens where it is.', quietLine()) + `<main>${back.length ? `<h2 class="day">Back, as you asked</h2><ul class="rows">${back.map(i => thread(i)).join('')}</ul><h2 class="day">The rest</h2>` : ''}<ul class="rows">${rest.map(i => thread(i)).join('')}</ul></main><aside>${o ? panel(o) : `<div class="panel solo-wide"><button class="btn" data-a="open" data-id="${l[0]}">Start at the top</button><p class="mut">Done archives a thread and opens the next one. Not now moves it to Waiting.</p></div>`}</aside>`, o ? dock(o) : ''];
+  },
+  waiting() { if (core.run) return V.run();
+    const sit = ['listen', 'desk', 'reply'].filter(k => waits(k).length), m = meant(), ask = oldAsk(), days = waits('day');
+    const btn = { listen: 'I’m there now', desk: 'I’m at it now', reply: 'Look at them' };
+    const about = { reply: 'They come back to Read by themselves when someone answers.' };
+    return [H('Waiting for the right moment', 'Take whatever suits you now. The rest will keep.') +
+      `<main>${sit.length ? `<ul class="sit" aria-label="By situation">${sit.map(k => `<li><h3>${ic(k)}${WAITS[k]}:&nbsp;${waits(k).length}</h3><p>${about[k] || waits(k).map(i => esc(TH[i].sort === 'n' ? `${TH[i].subj} (${state(i).text.replace('New ', '')})` : TH[i].subj)).slice(0, 2).join('; ') + (waits(k).length > 2 ? `; and ${waits(k).length - 2} more` : '')}</p><button class="btn two" data-a="run" data-k="${k}" data-f="run:${k}">${btn[k]}</button></li>`).join('')}</ul>` : ''}
+<section aria-labelledby="mean"><div class="sechead"><h2 id="mean" tabindex="-1" data-f="mean">Things you mean to do</h2>${m.length > 3 ? `<button class="link" data-a="all" data-f="all" aria-expanded="${ui.all}">${ui.all ? 'Show three at a time' : `See all ${m.length}`}</button>` : ''}</div>
+${!m.length ? '<div class="todo"><p class="step">Nothing here</p><p class="mut">When something needs a proper think, choose that under Not now and it will come here.</p></div>' : ui.all ? `<ul class="compact">${m.map(i => ui.mean === i ? todo(i) : `<li data-row="${i}"><button class="cl" data-nav data-a="mean" data-id="${i}" data-f="m:${i}" aria-expanded="false"><b>${esc(S(i).s || TH[i].subj)}</b><span>${S(i).s ? esc(TH[i].subj) : 'No next step yet'}</span><span class="wt">${waited(S(i).since).replace('Here for ', '')}</span></button></li>`).join('')}</ul>`
+        : `<ul class="trio">${core.trio.map(todo).join('')}</ul>${m.filter(i => i !== ask).length > 3 ? `<button class="link" data-a="others" data-f="others">Show me three others</button>` : ''}`}</section></main>
+<aside>${ask ? `<section class="askbox" data-row="ask"><h2>Still want this?</h2><p><b>${esc(TH[ask].subj)}</b><br><span class="mut">${names(TH[ask])}. ${waited(S(ask).since)}.</span></p><p>${esc(sumOf(ask))}</p><div class="four"><button class="btn two" data-a="still" data-id="${ask}" data-f="still">Keep</button><button class="btn two" data-a="letgo" data-id="${ask}">Let it go</button></div></section>` : core.asked === core.day ? '<section class="askbox"><p class="mut">Older things come up here one at a time. That’s it for today.</p></section>' : ''}
+<section class="panel"><h2>Coming back to Read</h2>${calendar(false)}<ul class="coming">${days.map(i => `<li><button data-a="look" data-id="${i}"><b>${esc(dayName(at(S(i).d))).replace(/^t/, 'T')}</b><span>${esc(S(i).s || TH[i].subj)}</span></button></li>`).join('') || '<li class="mut">No days picked.</li>'}</ul></section></aside>`, ''];
+  },
+  run() { const r = core.run, one = r.k === 'now', o = ui.open && ui.open.v === 'waiting' && ui.open.id;
+    const back = `<button class="link" data-a="stop" data-f="stop">${ic('back')}Back to Waiting</button>`;
+    if (!r.left.length) return [H(WAITS[r.k] || 'Do it now') + `<main><div class="finish"><h2 tabindex="-1" data-f="fin">That’s the last of them</h2><p>${waits(r.k).length ? `${pl(waits(r.k).length, 'thread')} left where ${waits(r.k).length === 1 ? 'it was' : 'they were'}, for another time.` : 'Nothing is waiting here now.'}</p><button class="btn" data-a="stop" data-f="fgo">Back to Waiting</button></div></main>`, ''];
+    return [H(one ? 'One thing' : WAITS[r.k], one ? '' : `${r.n - r.left.length + 1} of ${r.n}. The next one opens when you finish with this.`, back) + `<main><ul class="rows runrows">${r.left.map(i => thread(i)).join('')}</ul></main><aside>${o ? panel(o, !one) : ''}</aside>`, o ? dock(o, !one) : ''];
+  },
+  everything() { const list = found(), n = ORDER.length, c = p => ids(i => S(i).p === p).length, o = ui.open && ui.open.v === 'everything' && ui.open.id;
+    let h = '', prev;
+    for (const i of list) { const t = last(i), g = ago(t) < 1 ? 'Today' : ago(t) === 1 ? 'Yesterday' : new Date(t).getUTCMonth() === 11 ? (ago(t) < 7 ? 'Earlier this week' : 'Earlier in December') : MO[new Date(t).getUTCMonth()]; if (g !== prev) { h += (prev ? '</ul>' : '') + `<h2 class="day">${g}</h2><ul class="rows">`; prev = g; } h += thread(i, `<span class="where">${esc(whereIs(i))}</span>`); }
+    return [H('Everything', `All ${n} threads, by date, with where each one is now.`) + `<aside><div class="places" role="group" aria-label="Show">${[['all', 'All', n], ['new', 'Sweep', c('new')], ['read', 'Read', c('read')], ['waiting', 'Waiting', c('waiting')], ['arch', 'Archived', c('arch')]].map(([k, l, x]) => `<button data-a="filt" data-k="${k}" data-f="filt:${k}" aria-pressed="${ui.filt === k}">${l}<span>${x}</span></button>`).join('')}</div>${o ? panel(o) : ''}</aside>
+<main><div class="find">${ic('search')}<label class="sr" for="q">Search all mail</label><input id="q" type="search" data-f="q" placeholder="Search all mail" value="${esc(ui.q)}" autocomplete="off"></div><p class="mut" id="found" role="status">${ui.q ? `${pl(list.length, 'thread')} found${ui.filt === 'all' ? ', in any place' : ''}` : ''}</p>${h ? h + '</ul>' : `<p style="padding:20px 0">Nothing matches${ui.filt === 'all' ? '' : ' here. Try All'}.</p>`}</main>`, o ? dock(o) : ''];
+  }
+};
+const whereIs = i => { const s = S(i); return { new: 'In Sweep', read: 'In Read', arch: 'Archived' }[s.p] || (s.w === 'day' ? `Waiting for ${dayName(at(s.d))}` : { listen: 'Waiting: somewhere to listen', desk: 'Waiting: at your desk', reply: 'Waiting for a reply', think: 'You mean to do this' }[s.w]); };
+const found = () => { const w = ui.q.toLowerCase().split(/\s+/).filter(Boolean); return ids(i => (ui.filt === 'all' || S(i).p === ui.filt) && (!w.length || (h => w.every(x => h.includes(x)))([...TH[i].who, TH[i].subj, sumOf(i), S(i).s, TH[i].sort === 'n' ? state(i).text : '', ...msgs(i).map(m => m[0] + ' ' + m[2] + (m[3]?.rich ? WALKS.flat().join(' ') + ' berry slice' : ''))].join(' ').toLowerCase()))).sort((a, b) => last(b) - last(a)); };
+function panel(id, skip) { return `<div class="panel solo-wide"><div class="acts">${actions(id, skip, true)}</div></div>`; }
+const dock = (id, skip) => actions(id, skip, false);
+function actions(id, skip, wide) { const p = S(id).p, k = x => wide ? `<kbd>${x}</kbd>` : '', b = (a, l, i, key, c = 'two') => `<button class="btn ${c}" data-a="${a}" data-id="${id}" data-f="${a}">${wide ? ic(i) : ''}${l}${k(key)}</button>`;
+  return (p === 'arch' ? b('toread', 'Move to Read', 'back', 'E', '') : p === 'new' ? b('toread', 'Keep for Read', 'back', 'X', '') + b('done', 'Archive', 'arch', 'E') : b('done', 'Done', 'check', 'E', '')) + b('notnow', 'Not now', 'day', 'N') + (skip ? b('skip', wide ? 'Leave it, next one' : 'Skip', 'skip', 'S') : canReply(id) ? b('reply', 'Reply', 'reply', 'R') : ''); }
+function todo(i) { const s = S(i), T = TH[i], ed = ui.edit === i, form = (label, hint) => `<form class="ed" data-id="${i}"><label for="step-${i}">${label}</label><div><input id="step-${i}" data-f="step:${i}" value="${esc(ui.draft['s' + i] ?? s.s)}" autocomplete="off" maxlength="90"><button class="btn">Save</button>${s.s ? `<button type="button" class="btn two" data-a="noedit" data-id="${i}">Cancel</button>` : ''}</div><small>${hint}</small></form>`;
+  return `<li class="todo" data-row="${i}">${ed || !s.s ? form(s.s ? 'What’s a smaller step?' : 'What would the first step be?', s.s ? 'Something you could finish in five minutes.' : 'In your own words. It can be tiny, and you can leave it blank.') : `<h3 class="step">${esc(s.s)}</h3>`}
+<p class="from"><b>${esc(T.subj)}</b><br>${names(T)}. ${waited(s.since)}.</p>${T.sort === 'n' ? stLine(i) : `<p class="txt">${ic('ai', 'ai')}<span class="sr">Summary: </span>${esc(sumOf(i))}</p>`}
+<div class="four"><button class="btn" data-nav data-a="now" data-id="${i}" data-f="m:${i}">Do it now</button><button class="btn two" data-a="smaller" data-id="${i}" data-f="sm:${i}">${s.s ? 'Make it smaller' : 'Write a step'}</button><button class="btn two" data-a="pick" data-id="${i}" data-f="pk:${i}">Pick a day</button><button class="btn two" data-a="letgo" data-id="${i}" data-f="lg:${i}">Let it go</button></div></li>`; }
+/* Two weeks, Monday first when picking would confuse nobody: it starts from today instead, so the first cell is always now. */
+function calendar(pick) { let h = ''; const t0 = d0(now()) * DAY;
+  for (let n = 0; n < 14; n++) { const t = t0 + n * DAY, d = new Date(t).getUTCDate(), c = waits('day').filter(i => d0(at(S(i).d)) === d0(t)).length, inner = `<small>${wd(t).slice(0, 3)}</small>${d}`;
+    h += pick ? (n ? `<button data-a="setday" data-d="${iso(t)}" aria-label="${long(t)}">${inner}</button>` : `<span class="today" aria-label="Today">${inner}</span>`) : `<span class="${c ? 'has' : n ? '' : 'today'}"${c ? ` title="${pl(c, 'thread')}"` : ''}>${inner}</span>`; }
+  return `<div class="cal"${pick ? '' : ' aria-hidden="true"'}>${h}</div>`; }
+
+/* ---------- Drawing the page, and moving things to where they went ---------- */
+const calm = matchMedia('(prefers-reduced-motion:reduce)');
+const shown = f => $$(`[data-f="${CSS.escape(f)}"]`).find(e => e.offsetParent !== null || e.getClientRects().length);
+let drawn;
+function render(o = {}) {
+  const a = document.activeElement, keepF = o.focus ?? a?.dataset?.f, sel = a?.selectionStart, had = {};
+  const anchor = o.anchor && $(`[data-row="${CSS.escape(o.anchor)}"]`), y0 = o.y ?? anchor?.getBoundingClientRect().top;
+  const move = !calm.matches && !o.still && drawn === ui.view;
+  if (move) $$('[data-row]').forEach(e => { const r = e.getBoundingClientRect(); if (r.bottom > -200 && r.top < innerHeight + 200) had[e.dataset.row] = [r, e]; });
+  const [h, dk] = V[ui.view](); document.body.dataset.view = ui.view;
+  $('#app').innerHTML = h; $('#dock').innerHTML = dk;
+  const c = { sweep: news().length, read: reads().length, waiting: waits().length, everything: ORDER.length };
+  $('#tabs').innerHTML = Object.keys(c).map(v => `<li><button data-a="go" data-v="${v}" data-f="tab:${v}"${ui.view === v ? ' aria-current="page"' : ''}><b>${c[v]}</b> ${v[0].toUpperCase() + v.slice(1)}</button></li>`).join('');
+  $('#tools').innerHTML = [['undo', 'Undo', !hist.length, hist.at(-1)?.label], ['redo', 'Redo', !redo.length, redo.at(-1)?.label], ['search', 'Search all mail', false], ['help', 'Keyboard shortcuts', false]].map(([k, l, off, what]) => `<button data-a="${k}" data-f="t:${k}" class="${k === 'help' ? 'wide' : ''}" aria-disabled="${off}" aria-label="${esc(l + (what ? ': ' + what : ''))}" title="${esc(l + (what ? ': ' + what : ''))}">${k === 'help' ? '<b style="font-size:20px">?</b>' : ic(k)}</button>`).join('');
+  $('#foot').innerHTML = `<p>All mail here is invented. In this mock-up it’s ${long(now())} 2026.</p><button class="link" data-a="tomorrow" data-f="tomorrow">Pretend it’s tomorrow</button><button class="link" data-a="reset" data-f="reset">Start again</button>`.replace('2026.', new Date(now()).getUTCFullYear() + '.');
+  if (drawn !== ui.view) scrollTo(0, ui.scroll[ui.view] || 0);
+  if (o.top) scrollTo(0, 0);
+  if (o.anchor) { const e = $(`[data-row="${CSS.escape(o.anchor)}"]`); if (e && y0 !== undefined) scrollBy(0, e.getBoundingClientRect().top - y0); }
+  if (keepF) { const e = shown(keepF) || (o.focus && (shown('fgo') || shown('h1'))); if (e && e !== document.activeElement) { e.focus({ preventScroll: !o.reveal }); if (o.reveal) { const r = e.getBoundingClientRect(), top = $('header').offsetHeight; if (r.top < top + 8 || r.bottom > innerHeight - 100) e.scrollIntoView({ block: 'center' }); } if (sel != null && e.setSelectionRange && a?.dataset?.f === keepF) try { e.setSelectionRange(sel, sel); } catch {} } }
+  if (move) { const ease = { duration: 230, easing: 'cubic-bezier(.2,.7,.3,1)' };
+    $$('[data-row]').forEach(e => { const w = had[e.dataset.row]; if (w) { delete had[e.dataset.row]; const d = w[0].top - e.getBoundingClientRect().top; if (Math.abs(d) > 1 && Math.abs(d) < 1500 && !o.top) e.animate([{ transform: `translateY(${d}px)` }, { transform: 'none' }], ease); } else if (Object.keys(had).length || o.reveal) e.animate([{ opacity: 0, transform: 'translateX(-28px)' }, { opacity: 1, transform: 'none' }], ease); });
+    if (!o.reveal) Object.values(had).filter(([, e]) => !e.isConnected && !e.parentElement?.closest('[data-row]')).forEach(([r, e]) => { const g = e.cloneNode(true); g.removeAttribute('data-row'); g.querySelectorAll('[id],[data-f],[data-nav]').forEach(x => { x.removeAttribute('id'); x.removeAttribute('data-f'); x.removeAttribute('data-nav'); }); g.inert = true; g.setAttribute('aria-hidden', 'true'); Object.assign(g.style, { position: 'absolute', zIndex: 5, listStyle: 'none', margin: 0, top: r.top + scrollY + 'px', left: r.left + 'px', width: r.width + 'px', height: Math.min(r.height, 260) + 'px', overflow: 'hidden', pointerEvents: 'none' }); document.body.append(g); g.animate([{ opacity: 1 }, { opacity: 0, transform: 'translateX(40px)' }], { ...ease, fill: 'forwards' }).finished.finally(() => g.remove()); }); }
+  drawn = ui.view; spy(); save();
+}
+/* The time line follows the message you're at. */
+function spy() { const t = $('.time'); if (!t) return; const top = $('header').offsetHeight + 90; let c = 0; $$('.convo.tl .msg').forEach((m, i) => { if (m.getBoundingClientRect().top < top) c = i; }); t.querySelectorAll('button').forEach((b, i) => i === c ? b.setAttribute('aria-current', 'true') : b.removeAttribute('aria-current')); }
+let ticking; addEventListener('scroll', () => { if (!ticking) { ticking = true; requestAnimationFrame(() => { ticking = false; spy(); }); } }, { passive: true });
+
+/* ---------- Saving in this browser ---------- */
+const KEY = 'jmail-three-stages-1', all = () => ({ core, ui, hist, redo });
+let st; const save = () => { clearTimeout(st); st = setTimeout(() => { ui.scroll[ui.view] = scrollY; try { localStorage.setItem(KEY, JSON.stringify(all())); } catch {} }, 60); };
+addEventListener('pagehide', () => { try { ui.scroll[ui.view] = scrollY; localStorage.setItem(KEY, JSON.stringify(all())); } catch {} });
+
+/* ---------- What the controls do ---------- */
+function go(v, o = {}) { if (v === ui.view && !core.run) { render({ focus: o.focus }); return; } ui.scroll[ui.view] = scrollY; if (v === ui.view) ui.scroll[v] = 0; core.run = null; ui.view = v; if (location.hash !== '#' + v) try { location.hash = v; } catch {} $('#toast').hidden = true; render({ focus: o.focus ?? 'h1' }); }
+const listOf = () => ui.view === 'read' ? reads() : ui.view === 'waiting' && core.run ? core.run.left : ui.view === 'everything' ? found() : [];
+const markRead = () => { const o = ui.open; if (o && o.lv === maxLv(o.id) && S(o.id).p === 'read') S(o.id).r = msgs(o.id).length; };
+/* Brings what was just unfolded into view, never past its own first line. Closing puts the page back. */
+function reveal(id) { const e = $(`[data-row="${id}"]`); if (!e) return; const r = e.getBoundingClientRect(), n = Math.min(r.bottom - innerHeight + 90, r.top - $('header').offsetHeight - 12); if (n > 0) scrollBy({ top: n, behavior: calm.matches ? 'auto' : 'smooth' }); }
+function openThread(id, lv = 1) { const e = $(`[data-row="${id}"]`); if (ui.open && ui.open.id !== id) markRead(); ui.open = { v: ui.view, id, lv }; ui.back = e ? { id, y: e.getBoundingClientRect().top } : null; ui.sent = null; ui.would = null; render({ anchor: id, focus: 'm:' + id }); reveal(id); }
+function closeThread() { const id = ui.open.id, y = ui.back?.id === id ? ui.back.y : undefined; markRead(); ui.open = null; render({ anchor: id, y, focus: 'm:' + id }); }
+/* Finish with a thread, then unfold the one after it in the same spot. */
+function finish(id, label, fn) {
+  const l = listOf(), n = l.indexOf(id), wasOpen = openHere(id), next = l[n + 1] || l[n - 1], e = $(`[data-row="${id}"]`), y = e && Math.max(e.getBoundingClientRect().top, $('header').offsetHeight + 8);
+  act(label, fn); ui.sent = null; ui.would = null;
+  if (core.run?.k === 'now') core.run = null;
+  const chain = wasOpen && ui.view !== 'everything';
+  ui.open = chain && next && listOf().includes(next) ? { v: ui.view, id: next, lv: 1 } : ui.view === 'everything' && listOf().includes(id) ? ui.open : null; ui.back = ui.open ? { id: next, y } : null;
+  render({ anchor: ui.view === 'everything' ? id : next, y, focus: ui.view === 'everything' && listOf().includes(id) ? 'm:' + id : next && listOf().includes(next) ? 'm:' + next : 'fgo' }); if (chain && ui.open) reveal(next); }
+const short = i => TH[i].subj.length > 38 ? TH[i].subj.slice(0, 36).trimEnd() + '…' : TH[i].subj;
+const A = {
+  go: d => go(d.v), undo: () => travel(hist, redo, 'b'), redo: () => travel(redo, hist, 'a'),
+  search() { ui.view === 'everything' ? shown('q').focus() : go('everything', { focus: 'q' }); },
+  keep({ id }) { const k = core.keep.includes(id); core.keep = k ? core.keep.filter(i => i !== id) : [...core.keep, id]; $('#live').textContent = `${k ? 'Not keeping' : 'Keeping'}. ${sweepLabel()}`; render({ focus: 'm:' + id }); },
+  keepg({ w }) { const g = core.batch.filter(i => folds(i) && TH[i].who[0] === w), all = g.every(i => core.keep.includes(i)); core.keep = core.keep.filter(i => !g.includes(i)); if (!all) core.keep.push(...g); $('#live').textContent = sweepLabel(); render(); },
+  peek({ id }) { tog(ui.peek, id); render({ anchor: id }); reveal(id); }, grp({ w }) { tog(ui.grp, w); render({ anchor: 'g:' + w }); },
+  sweep() { const k = [...core.keep], b = [...core.batch], n = b.length - k.length;
+    act(`${n ? `Archived ${n}` : ''}${n && k.length ? ', ' : ''}${k.length ? `${n ? 'kept' : 'Kept'} ${k.length} for Read` : ''}`, () => { b.forEach(i => k.includes(i) ? toRead(i) : archive(i)); core.sw = { n: core.sw.n + b.length, kept: core.sw.kept + k.length, arch: core.sw.arch + n }; core.keep = []; });
+    ui.peek = []; ui.grp = []; const m = shown('m:' + batchRows()[0]?.[0]); render({ top: true, focus: core.batch.length ? 'h1' : 'fgo' }); },
+  open({ id }) { openHere(id) ? closeThread() : openThread(id); },
+  deeper({ id }) { ui.open.lv = 2; const r = S(id).r, n = msgs(id).length; render({ anchor: id, focus: `msg:${id}:${r > 0 && r < n ? r : 0}` }); if (r > 0 && r < n) $('.mark')?.scrollIntoView({ block: 'start', behavior: calm.matches ? 'auto' : 'smooth' }); },
+  msg({ id, i }) { const m = ui.msg[id] ||= {}; m[i] = $(`[data-f="msg:${id}:${i}"]`).getAttribute('aria-expanded') !== 'true'; render({ still: true }); },
+  jump({ id, i }) { (ui.msg[id] ||= {})[i] = true; render({ still: true }); $(`#msg-${id}-${i}`).scrollIntoView({ block: 'start', behavior: calm.matches ? 'auto' : 'smooth' }); },
+  orig({ id }) { tog(ui.orig, id); render({ still: true }); }, would({ id }) { ui.would = id; render({ still: true }); },
+  done({ id }) { finish(id, `Archived: ${short(id)}`, () => archive(id)); },
+  toread({ id }) { finish(id, `Moved to Read: ${short(id)}`, () => toRead(id)); },
+  notnow({ id }) { askWhy(id); }, waitreply({ id }) { finish(id, `Waiting for a reply: ${short(id)}`, () => wait(id, 'reply')); },
+  why({ id, w }) { if (w === 'day') return askDay(id, true); shut(); finish(id, w === 'think' ? `With the things you mean to do: ${short(id)}` : `${{ listen: 'For when you can listen', desk: 'For your desk', reply: 'Waiting for a reply' }[w]}: ${short(id)}`, () => { wait(id, w); if (core.run) core.run.left = core.run.left.filter(i => i !== id); }); },
+  setday({ d }) { const id = dlg.dataset.id; shut(); const lab = `Back in Read ${dayName(at(d)).replace(/^([A-Z])/, 'on $1')}: ${short(id)}`, fn = () => { wait(id, 'day', d); }; if (ui.view === 'waiting' && !core.run) { act(lab, fn); ui.edit = null; render({ focus: 'mean' }); } else finish(id, lab, fn); },
+  reply({ id }) { if (!openHere(id) || ui.open.lv < maxLv(id)) { ui.open = { v: ui.view, id, lv: maxLv(id) }; render({ anchor: id }); } ui.sent = null; const e = shown('rep'); if (!e) render({ still: true }); const t = shown('rep'); t?.focus(); t?.scrollIntoView({ block: 'center' }); },
+  skip({ id }) { const l = core.run.left, next = l[l.indexOf(id) + 1] || l.find(i => i !== id); core.run.left = l.filter(i => i !== id); ui.open = next ? { v: 'waiting', id: next, lv: 1 } : null; $('#live').textContent = 'Left where it was'; render({ focus: next ? 'm:' + next : 'fgo' }); },
+  run({ k }) { const l = waits(k); core.run = { k, left: l, n: l.length }; ui.open = { v: 'waiting', id: l[0], lv: 1 }; ui.scroll.home = scrollY; render({ top: true, still: true, focus: 'm:' + l[0] }); },
+  now({ id }) { core.run = { k: 'now', left: [id], n: 1 }; ui.open = { v: 'waiting', id, lv: maxLv(id) }; ui.scroll.home = scrollY; render({ top: true, still: true, focus: 'm:' + id }); },
+  stop() { const id = core.run.left[0]; core.run = null; ui.open = null; render({ still: true, focus: 'h1' }); scrollTo(0, ui.scroll.home || 0); if (id) shown('m:' + id)?.focus({ preventScroll: true }); },
+  look({ id }) { ui.filt = 'all'; ui.q = ''; ui.open = { v: 'everything', id, lv: 1 }; go('everything', { focus: 'm:' + id }); $(`[data-row="${id}"]`).scrollIntoView({ block: 'center' }); },
+  all() { ui.all = !ui.all; ui.mean = null; render({ still: true }); }, mean({ id }) { ui.mean = id; render({ anchor: id, focus: 'm:' + id }); },
+  others() { const m = meant().filter(i => i !== oldAsk()), n = m.indexOf(core.trio.at(-1)); core.trio = [1, 2, 3].map(k => m[(n + k) % m.length]); ui.edit = null; $('#live').textContent = 'Three others'; render({ still: true, focus: 'mean' }); },
+  smaller({ id }) { ui.edit = id; render({ still: true, focus: 'step:' + id }); shown('step:' + id)?.select?.(); }, noedit({ id }) { ui.edit = null; delete ui.draft['s' + id]; render({ still: true, focus: 'sm:' + id }); },
+  pick({ id }) { askDay(id); },
+  letgo({ id }) { act(`Let go: ${short(id)}. Search still finds it`, () => { if (id === oldAsk()) core.asked = core.day; archive(id); }); ui.edit = null; render({ focus: 'mean' }); },
+  still({ id }) { act(`Kept: ${short(id)}`, () => { S(id).k = iso(now()); core.asked = core.day; }); render({ focus: 'mean' }); },
+  filt({ k }) { ui.filt = k; render({ still: true }); },
+  tomorrow() { const d = iso(now() + DAY), due = waits('day').filter(i => S(i).d <= d), ans = waits('reply').filter(i => TH[i].later && !S(i).x.some(m => m[2] === TH[i].later[2])), n = due.length + ans.length;
+    act(`It’s now ${long(now() + DAY)}. ${n ? `${n} came back to Read` : 'Nothing was due back'}`, () => { core.day++; due.forEach(i => { toRead(i); S(i).ret = d; }); ans.forEach(i => { const l = TH[i].later; S(i).r = msgs(i).length; S(i).x.push([l[0], `${d} ${l[1]}`, l[2]]); S(i).sum = l[3]; toRead(i); S(i).ret = d; }); });
+    core.run = null; ui.open = null; if (n) { ui.view = 'read'; try { location.hash = 'read'; } catch {} ui.scroll.read = 0; } render({ top: true, focus: 'h1' }); },
+  reset() { modal(`${top3('Start again?')}<p>This puts all ${ORDER.length} threads back where they began and clears what you’ve typed.</p><div class="four" style="margin-top:16px"><button class="btn" data-a="resetyes">Start again</button><button class="btn two" data-a="shut">Cancel</button></div>`); },
+  resetyes() { shut(); fresh(); try { location.hash = 'sweep'; } catch {} drawn = null; render({ top: true, focus: 'h1' }); toast('Back to the beginning'); },
+  full({ id }) { modal(`${top3(esc(TH[id].subj))}${RICH[TH[id].m[0][3].rich]()}`, 'full'); }, shut: () => shut(),
+  help() { modal(top3('Keyboard shortcuts') + `<dl class="keys">${[['J K', 'Next, previous'], ['X', 'Keep, in Sweep'], ['Enter', 'Look inside, or unfold another step'], ['Esc', 'Fold it up'], ['E', 'Done. In Sweep, archive the rest of the batch'], ['N', 'Not now'], ['R', 'Reply'], ['S', 'Leave it and go to the next, when going through Waiting'], ['Z', 'Undo'], ['Shift Z', 'Redo'], ['1 2 3 4', 'Sweep, Read, Waiting, Everything'], ['/', 'Search all mail'], ['?', 'This list']].map(([k, l]) => `<dt>${k.split(' ').map(x => `<kbd>${x}</kbd>`).join('')}</dt><dd>${l}</dd>`).join('')}</dl>`); },
+};
+const tog = (l, x) => { const i = l.indexOf(x); i < 0 ? l.push(x) : l.splice(i, 1); };
+
+/* ---------- Dialogs ---------- */
+const dlg = $('#dlg'); let from;
+const top3 = t => `<div class="dh"><h2 id="dt">${t}</h2><button class="x" data-a="shut" aria-label="Close">${ic('x')}</button></div>`;
+function modal(h, c = '') { if (!dlg.open) from = document.activeElement?.dataset?.f; dlg.className = c; dlg.innerHTML = h; if (!dlg.open) dlg.showModal(); dlg.scrollTop = 0; }
+function shut() { dlg.close(); }
+dlg.addEventListener('close', () => { if (from) shown(from)?.focus({ preventScroll: true }); });
+dlg.addEventListener('click', e => { if (e.target === dlg) { const r = dlg.getBoundingClientRect(); if (e.clientY < r.top || e.clientX < r.left || e.clientX > r.right || e.clientY > r.bottom) shut(); } });
+function askWhy(id) { const T = TH[id], order = T.item || T.m[0][3]?.media ? ['listen', 'desk', 'reply', 'think', 'day'] : ['desk', 'reply', 'think', 'day', 'listen'];
+  const more = { think: 'Goes with the things you mean to do', day: 'Comes back to Read that morning', reply: 'Comes back when they answer' };
+  modal(top3('What are you waiting for?') + `<div class="ans">${order.map(w => `<button data-a="why" data-w="${w}" data-id="${id}" class="${w === 'listen' && order[0] === w ? 'first' : ''}">${ic(w)}<span>${WAITS[w]}</span>${more[w] ? `<small>${more[w]}</small>` : ''}</button>`).join('')}</div>`); dlg.querySelector('.ans button').focus(); }
+function askDay(id) { dlg.dataset.id = id; const min = iso(now() + DAY);
+  modal(top3('Which day?') + `<p class="mut" style="margin-bottom:12px">It leaves here and comes back to Read that morning.</p>${calendar(true)}<form class="dates" id="later"><label for="ld">Or a later date</label><input id="ld" type="date" min="${min}" required><button class="btn two">Set</button></form>`); dlg.querySelector('.cal button').focus(); }
+
+/* ---------- Events ---------- */
+document.addEventListener('click', e => { const b = e.target.closest('[data-a]'); if (!b || b.getAttribute('aria-disabled') === 'true') return; A[b.dataset.a](b.dataset); });
+document.addEventListener('submit', e => { e.preventDefault(); const f = e.target, id = f.dataset.id;
+  if (f.id === 'later') return A.setday({ d: f.querySelector('input').value });
+  if (f.classList.contains('reply')) { const v = (ui.draft[id] || '').trim(); if (!v) return shown('rep').focus(); act('Reply sent, in the mock-up only', () => { S(id).r = msgs(id).length; S(id).x.push(['You', `${iso(now())} 10:05`, v]); S(id).r++; }); delete ui.draft[id]; ui.sent = id; render({ still: true, focus: 'sdone' }); shown('sdone')?.scrollIntoView({ block: 'center' }); }
+  if (f.classList.contains('ed')) { const v = f.querySelector('input').value.trim(); if (v !== S(id).s) act(v ? 'Next step saved' : 'Next step cleared', () => { S(id).s = v; }); ui.edit = null; delete ui.draft['s' + id]; render({ still: true, focus: 'sm:' + id }); } });
+document.addEventListener('input', e => { const t = e.target; if (t.id === 'q') { ui.q = t.value; ui.open = null; render({ still: true }); } else if (t.id === 'rep') { ui.draft[t.dataset.id] = t.value; save(); } else if (t.id.startsWith('step-')) { ui.draft['s' + t.id.slice(5)] = t.value; save(); } });
+document.addEventListener('keydown', e => {
+  const t = e.target, typing = /INPUT|TEXTAREA|SELECT/.test(t.tagName);
+  if (dlg.open || e.ctrlKey || e.metaKey || e.altKey) return;
+  if (typing) { if (e.key === 'Escape') { if (t.id.startsWith('step-') && ui.edit) A.noedit({ id: ui.edit }); else t.blur(); } return; }
+  const row = t.closest?.('[data-row]')?.dataset.row, op = ui.open?.v === ui.view ? ui.open.id : null, cur = row && TH[row] ? row : op, k = e.key.length === 1 ? e.key.toLowerCase() : e.key, does = f => { e.preventDefault(); f(); };
+  const step = n => { const l = $$('#app [data-nav]').filter(x => x.getClientRects().length), here = l.indexOf(document.activeElement), r = here < 0 ? l.findIndex(x => x.closest('[data-row]') === t.closest?.('[data-row]')) : here, x = l[r < 0 ? 0 : Math.min(l.length - 1, Math.max(0, r + n))]; x?.focus({ preventScroll: true }); if (x) { const b = x.getBoundingClientRect(), top = $('header').offsetHeight; if (b.top < top + 10) scrollBy(0, b.top - top - 20); else if (b.bottom > innerHeight - 90) scrollBy(0, b.bottom - innerHeight + 110); } };
+  if (k === 'j' || k === 'k') return does(() => step(k === 'j' ? 1 : -1));
+  if (k === 'z') return does(e.shiftKey ? A.redo : A.undo);
+  if (k === '/') return does(A.search); if (k === '?') return does(A.help);
+  if ('1234'.includes(k)) return does(() => go(['sweep', 'read', 'waiting', 'everything'][k - 1]));
+  if (k === 'Escape') { if (op) return does(closeThread); if (core.run) return does(A.stop); if (row && ui.peek.includes(row)) return does(() => A.peek({ id: row })); $('#toast').hidden = true; return; }
+  if (ui.view === 'sweep') {
+    if (k === 'x' && t.closest?.('[data-row]')) return does(() => t.closest('[data-row]').querySelector('.main').click());
+    if (k === 'e' && core.batch.length) return does(A.sweep);
+    if (k === 'Enter' && t.dataset.nav !== undefined) return does(() => row.startsWith('g:') ? A.grp({ w: row.slice(2) }) : A.peek({ id: row }));
+    return; }
+  if (ui.view === 'waiting' && !core.run) { if (k === 'e' && cur && row) does(() => { act(`Archived: ${short(cur)}`, () => archive(cur)); render({ focus: 'mean' }); }); if (k === 'n' && cur && row) does(() => askDay(cur)); return; }
+  if (!cur) return;
+  if (k === 'Enter' && t.dataset.nav !== undefined && op === cur && ui.open.lv < maxLv(cur)) return does(() => A.deeper({ id: cur }));
+  if (k === 'x' && S(cur).p === 'new') return does(() => A.toread({ id: cur }));
+  if (k === 'e') return does(() => S(cur).p === 'arch' ? A.toread({ id: cur }) : A.done({ id: cur }));
+  if (k === 's' && core.run) return does(() => A.skip({ id: cur }));
+  if (k === 'n') return does(() => askWhy(cur));
+  if (k === 'r' && canReply(cur)) return does(() => A.reply({ id: cur }));
+});
+addEventListener('hashchange', () => { const v = location.hash.slice(1); if (V[v] && v !== 'run' && v !== ui.view) go(v); });
+
+/* ---------- Start: carry on from a newer version of this page, or from this browser, or from the beginning ---------- */
+const hot = window.claude?.hot; hot?.snapshot?.(() => all());
+function start(d) {
+  fresh(); let s = d?.core ? d : null; if (!s) try { s = JSON.parse(localStorage.getItem(KEY)); } catch {}
+  if (s?.core?.t && ORDER.every(i => s.core.t[i])) { ({ core, hist, redo } = s); ui = { ...ui, ...s.ui }; }
+  const v = location.hash.slice(1); if (V[v] && v !== 'run' && v !== ui.view) { ui.view = v; core.run = null; }
+  render({ still: true }); setTimeout(() => scrollTo(0, ui.scroll[ui.view] || 0), 0);
+}
+history.scrollRestoration = 'manual';
+hot?.ready ? hot.ready(start) : start(hot?.data);
+}
+</script>
+</body>
+</html>
