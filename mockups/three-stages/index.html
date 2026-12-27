@@ -316,6 +316,7 @@ footer{padding:18px 16px 120px}.rest{margin-inline:-6px;padding:18px 16px}.rest 
 }
 @media(max-width:374px){.mh{gap:6px!important}.mh span:empty{display:none}.mh time{margin-inline-start:auto;font-size:13px;letter-spacing:-.01em}.brand{font-size:19px}nav button{font-size:13px}}
 @media(prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+.subj .slip{display:inline-flex;vertical-align:2px;margin-inline-start:8px;white-space:nowrap}
 </style>
 </head>
 <body data-view="sweep">
@@ -717,11 +718,11 @@ function stepBar(id, o, think) { const s = S(id), T = own(id); if (!'read waitin
 const stLine = id => { const s = state(id); return `<span class="st ${s.tone}">${esc(s.text)}</span>`; };
 const sumLine = id => own(id) ? (msgs(id).some(m => m[2]) ? `<span class="sum">${esc(msgs(id).filter(m => m[2]).at(-1)[2].split('\n')[0])}</span>` : '') : TH[id].sort === 'n' ? stLine(id) : `<span class="sum">${ic('ai', 'ai')}<span class="sr">Summary: </span>${esc(sumOf(id))}</span>`;
 function lineIn(id, { right = '', ask, think } = {}) { const T = TH[id], n = mail(id).length, nw = unseen(id) ? newCount(id) : 0, pn = msgs(id).some(isNote), old = seen(id) ? 'seen' : '';
-  const pill = nw ? `<span class="new">${n > 1 && T.sort !== 'n' ? nw + ' new' : 'New'}</span>` : '', time = `<span class="when"><time>${when(last(id))}</time>${ic('down', 'chev')}</span>`, slip = pn ? `<span class="slip">${ic('pen')}Noted<span class="sr">: has your private note</span></span>` : '';
+  const pill = nw ? `<span class="new">${n > 1 && T.sort !== 'n' ? nw + ' new' : 'New'}</span>` : '', time = `<span class="when"><time>${when(last(id))}</time>${ic('down', 'chev')}</span>`, slip = pn ? `<span class="slip">${ic('pen')}Has note</span>` : '';
   const top = backLine(id, ask) + mark(id), end = right + hadSaid(id) + (think ? '' : stepLine(id));
-  if (T.sort === 'n') { const s = state(id); return `${top}<span class="subj ${s.tone} ${old}">${pill}${esc(s.text)}</span>${time}<span class="who"><span><b>${names(T)}</b> ${esc(T.subj)}</span>${slip}</span>${end}`; }
+  if (T.sort === 'n') { const s = state(id); return `${top}<span class="subj ${s.tone} ${old}">${pill}${esc(s.text)}${slip}</span>${time}<span class="who"><span><b>${names(T)}</b> ${esc(T.subj)}</span></span>${end}`; }
   const q = think && quote(id);
-  return `${top}<span class="who"><span>${names(T)}</span>${n > 1 ? `<i>${n}<span class="sr"> ${own(id) ? 'entries' : 'messages'}</span></i>` : ''}${slip}</span>${time}<span class="subj ${old}">${pill}${esc(T.subj)}</span>${waitLine(id)}${q ? `<span class="quote">“${esc(q.replace(/[“”]/g, x => x === '“' ? '‘' : '’'))}”</span>` : sumLine(id)}${end}`; }
+  return `${top}<span class="who"><span>${names(T)}</span>${n > 1 ? `<i>${n}<span class="sr"> ${own(id) ? 'entries' : 'messages'}</span></i>` : ''}</span>${time}<span class="subj ${old}">${pill}${esc(T.subj)}${slip}</span>${waitLine(id)}${q ? `<span class="quote">“${esc(q.replace(/[“”]/g, x => x === '“' ? '‘' : '’'))}”</span>` : sumLine(id)}${end}`; }
 const paras = t => t.split('\n').map(p => `<p>${esc(p)}</p>`).join('');
 const wouldLine = id => ui.would === id ? `<p class="would" role="status">Mock-up: this would ${esc(TH[id].go ? TH[id].go[1] : TH[id].m[0][3].media[1])}.</p>` : '';
 function body(id, m) { const x = m[3] || {};
@@ -959,7 +960,7 @@ const A = {
     if (w === 'day' && !d) return askDay({ note: true });
     const [title, ...rest] = v.split('\n'), id = 'u' + (1 + Math.max(0, ...Object.keys(core.t).map(i => +i.match(/^u(\d+)$/)?.[1] || 0))), where = w === 'day' ? `back in Now ${onDay(d)}` : `in ${DEST[w][0]}`;
     if (dlg.open) shut(); const e = ui.open && $(`[data-row="${ui.open.id}"]`) ? ui.open.id : $$('main [data-row]').find(x => x.getBoundingClientRect().bottom > $('header').offsetHeight)?.dataset.row;
-    act(`Noted, ${where}: ${title.length > 38 ? title.slice(0, 36).trimEnd() + '…' : title}`, () => { core.t[id] = { p: 'read', w: null, d: null, s: '', since: null, r: 1, x: [], ret: null, k: null, nt: { title, text: rest.join('\n').trim(), at: `${iso(now())} 10:05` } }; adopt(); if (w !== 'read') wait(id, w, d || null); });
+    act(`Note saved, ${where}: ${title.length > 38 ? title.slice(0, 36).trimEnd() + '…' : title}`, () => { core.t[id] = { p: 'read', w: null, d: null, s: '', since: null, r: 1, x: [], ret: null, k: null, nt: { title, text: rest.join('\n').trim(), at: `${iso(now())} 10:05` } }; adopt(); if (w !== 'read') wait(id, w, d || null); });
     delete ui.draft.note; render({ anchor: scrollY > 40 ? e : undefined, focus: from }); },
   reply({ id }) { ui.noting = null; if (!openHere(id)) { ui.open = { v: ui.view, id, lv: 1 }; render({ anchor: id }); } ui.sent = null; render({ still: true }); const t = shown('rep'); t?.focus(); t?.scrollIntoView({ block: 'center' }); },
   run({ k }) { const l = waits(k); core.run = { k, left: l, n: l.length }; ui.open = { v: 'waiting', id: l[0], lv: 1 }; ui.scroll.home = scrollY; render({ top: true, still: true, focus: 'm:' + l[0] }); },
