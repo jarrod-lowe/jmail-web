@@ -51,9 +51,6 @@ header :focus-visible{outline-color:#ffb9ab}nav [aria-current]:focus-visible{out
 #app{max-width:1240px;margin:auto;padding:36px 24px 60px;display:grid;grid-template-columns:minmax(0,1fr) 300px;column-gap:52px;align-items:start}
 .head{grid-column:1/-1;margin-bottom:22px;display:grid;gap:6px}
 .head p{max-width:66ch}
-.quietline{display:inline-flex;align-items:center;gap:8px;min-height:44px;color:var(--mut);font-size:15px;justify-self:start}
-.quietline{font-weight:600}.quietline span{text-decoration:underline;text-decoration-color:var(--edge);text-underline-offset:4px}
-.quietline:hover{color:var(--ink)}
 main{grid-column:1;grid-row:2}aside{grid-column:2;grid-row:2;position:sticky;top:calc(var(--top) + 24px);display:grid;gap:26px}
 .btn{display:inline-flex;align-items:center;justify-content:center;gap:9px;min-height:46px;padding:9px 18px;border-radius:12px;background:var(--btn);color:var(--btnink);font-weight:650;line-height:1.2;text-align:center}
 .btn:hover{filter:brightness(1.12)}
@@ -64,10 +61,10 @@ kbd{font:600 13px/1 inherit;font-family:inherit;border:1px solid currentColor;bo
 /* your own words sit on yellow paper in both themes, with dark ink */
 .stepl,.slip,.slipbox,.jot,.mynote,#nt,.tools .addn{--ink:#1d1500;--mut:#43360a;--card:#fffbea;--quiet:#fff3c4;--edge:#6d5a1a;--acc:#8c2010;--btn:#2b1f00;--btnink:#fff;color:var(--ink)}
 /* the three parts of Waiting */
-.parts{display:flex;gap:4px;margin-bottom:16px;background:var(--card);box-shadow:var(--lift);border-radius:14px;padding:4px;width:fit-content;grid-row:auto}
+.parts{display:flex;gap:4px;background:var(--card);box-shadow:var(--lift);border-radius:14px;padding:4px;width:fit-content;grid-row:auto}
 .parts button{height:auto;min-height:44px;padding:4px 18px;border-radius:10px;font-size:16px;font-weight:650;display:flex;flex-direction:row;align-items:center;justify-content:center;gap:8px;white-space:nowrap;color:var(--mut)}.parts b{font-size:inherit;font-variant-numeric:tabular-nums;font-weight:700}
-.parts button:hover{background:var(--quiet)}.parts [aria-current]{background:var(--btn)!important;color:var(--btnink)}
-.quiets{display:flex;flex-wrap:wrap;gap:0 16px;color:var(--mut);font-size:15px;align-items:center}
+.parts button:hover{background:var(--quiet)}.parts [aria-current]{background:var(--btn)!important;color:var(--btnink)!important}
+
 /* why a thread has come back: the first line of its card */
 .why2{grid-column:1/-1;display:flex;gap:8px;align-items:flex-start;background:var(--soft);color:var(--ink);border-radius:9px;padding:6px 10px;margin-bottom:9px;font-size:15px;line-height:1.32;font-weight:650;box-shadow:inset 0 0 0 1px var(--edge)}.why2 svg{width:18px;height:18px;margin-top:1px}
 .why2+.mk{grid-row:2/7!important}.said{grid-column:2/-1;font-size:15px;line-height:1.4;margin-top:6px;color:var(--ink)}.said small{font-size:inherit;color:var(--mut)}
@@ -104,10 +101,28 @@ kbd{font:600 13px/1 inherit;font-family:inherit;border:1px solid currentColor;bo
 .st{grid-column:2/-1;margin-top:4px;font-size:15px;line-height:1.4;font-weight:600}
 .st.live{color:var(--acc)}.st.done{color:var(--mut);font-weight:500}
 .where{grid-column:2/-1;margin-top:6px;font-size:14px;font-weight:600;color:var(--mut)}
-.un{padding:4px 16px 20px 67px}
+.un{--pl:67px;--pr:16px;padding:4px var(--pr) 0 var(--pl);background:inherit;border-radius:0 0 14px 14px}
+/* One row of days that stays under the tabs. Only days with something on them can be tapped. */
+.days{position:sticky;top:var(--top);z-index:5;display:flex;gap:8px;background:var(--bg);margin:0 -8px 6px;padding:4px 8px}.days.off{visibility:hidden}
+.dl{flex:1;min-width:0;display:flex;gap:4px;overflow-x:auto;overscroll-behavior-x:contain;scrollbar-width:none;position:relative}.dl::-webkit-scrollbar{display:none}
+.dl>*,.later{flex:1 0 46px;height:48px;display:grid;place-content:center;justify-items:center;font-size:16px;line-height:19px;font-variant-numeric:tabular-nums;color:var(--mut)}.days small{font-size:13px;line-height:15px}.days :focus-visible{outline-offset:-3px}
+.days button{background:var(--card);color:var(--ink);font-weight:700;border-radius:10px;box-shadow:inset 0 0 0 1px var(--edge)}.days button small{font-weight:600}.days button:hover{background:var(--quiet)}
+.days button span{display:flex;align-items:center;gap:3px}.days i{min-width:16px;height:16px;padding:0 4px;border-radius:8px;background:var(--btn);color:var(--btnink);font-size:13px;line-height:16px;font-style:normal;text-align:center}
+.days [aria-current]{background:var(--btn)!important;color:var(--btnink)}.days [aria-current] i{background:var(--card);color:var(--ink)}.days .later{flex:0 0 72px;font-size:15px}
+html:has(.days){scroll-padding-top:calc(var(--top) + 72px)}
+.coming .day{border-radius:10px}.coming .day.here{animation:here 1.6s ease-out}@keyframes here{0%,55%{background:var(--card);box-shadow:0 0 0 2px var(--acc)}}
+/* An open card carries its own boxes: they stay in reach along its foot, and go when the card goes. */
+.cardbar{position:sticky;bottom:env(safe-area-inset-bottom,0px);z-index:2;margin:16px calc(-1*var(--pr)) 0 calc(-1*var(--pl));padding:9px 10px 10px;background:inherit;border-top:1px solid var(--line);border-radius:0 0 14px 14px}
+.cardbar.stuck::after{content:"";position:absolute;inset:100% 0 auto;height:env(safe-area-inset-bottom,0px);background:inherit}
+.typing .cardbar{position:static}
+.cardbar .boxes{border-radius:12px;overflow:hidden}.cardbar .boxes button{min-height:62px;gap:2px}
+/* One slim line stands in for a long card's top once that has scrolled away. The rail ends above the boxes, so the line ends with the card. */
+.rail{position:absolute;inset:0 0 88px;pointer-events:none;z-index:3;background:inherit}.rail{background:none}
+.pin{position:sticky;top:var(--top);display:flex;align-items:center;gap:10px;width:100%;min-height:48px;padding:5px 14px;background:var(--card);border-bottom:1px solid var(--edge);text-align:start;visibility:hidden;font-size:15px}.pin.on{visibility:visible;pointer-events:auto}
+.pin .mk{align-self:center}.pin b{flex:none;max-width:36%;font-weight:500;color:var(--mut)}.pin b,.pin>span:last-of-type{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.pin>span:last-of-type{flex:1;font-weight:700}.pin>svg{width:19px;height:19px;flex:none;transform:rotate(180deg)}.pin:hover{background:var(--quiet)}.pin:focus-visible{outline-offset:-4px}
 .isopen>.line .sum{display:none}.isopen>.line .stepl{display:none}
 .isopen>.line .subj{font-size:22px}
-.row:has(>.un>.note)>.line .st,.row:has(>.un>.wbox)>.line .st{display:none}
+.row:has(>.un>.note)>.line .st{display:none}
 .sumbox{display:flex;gap:10px;background:var(--quiet);color:var(--mut);font-size:15px;border-radius:12px;padding:12px 15px;margin-bottom:14px;line-height:1.45}
 .sumbox svg{margin-top:2px;width:18px;height:18px}.sumbox small{font-size:13px;color:var(--mut);display:block}
 /* the person's own words, always on the same yellow slip */
@@ -128,22 +143,24 @@ kbd{font:600 13px/1 inherit;font-family:inherit;border:1px solid currentColor;bo
 /* moving a card: the same six boxes everywhere. Under a card when it slides, beside it for a mouse, and in the bar or the margin when it's open. */
 .boxes{display:flex}.boxes button{flex:1;display:grid;place-content:center;justify-items:center;text-align:center;gap:3px;font-size:14px;line-height:16px;font-weight:650;min-height:46px;color:inherit}.boxes svg{width:20px;height:20px}
 .boxes small{font-size:13px;font-weight:500;line-height:13px}.boxes [aria-disabled=true]{cursor:default}
-.bar6{background:var(--btn);color:var(--btnink)}.bar6 button+button{border-inline-start:1px solid light-dark(#ffffff2e,#24152a2e)}.bar6 button:hover,.bar6 [aria-disabled=true]{background:light-dark(#ffffff24,#24152a1f)}.bar6 [data-w=arch]{flex:0 0 63px;border-inline-start:5px solid var(--card)!important;background:light-dark(#604868,#d9c4e4)}.bar6 [aria-pressed=true],.bar6 [aria-pressed=true]:hover{background:var(--acc)!important;color:var(--card)}.bar6 :focus-visible{outline-color:currentColor;outline-offset:-4px}
+.bar6{background:var(--btn);color:var(--btnink)}.bar6 button+button{border-inline-start:1px solid light-dark(#ffffff2e,#24152a2e)}.bar6 button:hover,.bar6 .at{background:light-dark(#ffffff24,#24152a1f)}.bar6 [data-w=arch]{flex:0 0 63px;border-inline-start:5px solid var(--card)!important;background:light-dark(#604868,#d9c4e4)}.bar6 [aria-pressed=true],.bar6 [aria-pressed=true]:hover{background:var(--acc)!important;color:var(--card)}.bar6 :focus-visible{outline-color:currentColor;outline-offset:-4px}
 .kept{background:var(--soft);box-shadow:0 0 0 2.5px var(--acc),0 2px 4px #0003}.kept .main:hover{background:none}
 /* marked for the archive: it sinks back to the page, but stays readable */
 .row.going{background:var(--bg);box-shadow:none;outline:1.5px dashed var(--rim);outline-offset:0}.going>.line .subj,.going>.line .who,.going>.line .who b{color:var(--mut)!important;font-weight:500}.going>.line .sum{border-color:transparent}.going>.line .mk{background:none;box-shadow:inset 0 0 0 2px var(--c);color:var(--c)}
 .btn small{display:block;font-size:13px;font-weight:500;line-height:1.25;margin-top:1px}.btn:has(small)>span{flex:1}aside .btn:has(small){text-align:start}
 .sweep .main .sum,.quote{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden}.sweep .fold>.line .sum{display:block}.sweep .isopen>.line .sum{display:none}
 .quote{grid-column:2/-1;margin-top:5px;font-size:15px;line-height:1.4;color:var(--mut)}.isopen>.line .quote{display:none}
-.line{position:relative;background:inherit;border-radius:14px}.hint{display:none}
+.line{position:relative;background:inherit;border-radius:14px}
 .face{display:grid;grid-template-columns:minmax(0,1fr) 62px;border-radius:14px;background:inherit}.face>.main{grid-column:1}.main{padding-inline-end:4px}
 .side{grid-column:2;grid-row:1;display:grid;place-content:center;padding-inline-end:4px}.side button{width:46px;height:44px;display:grid;place-content:center;justify-items:center;font-size:13px;line-height:15px;font-weight:600;color:var(--mut);border-radius:10px}.side svg{width:19px;height:19px}.side [aria-expanded=true]{color:var(--ink)}.side button:hover{background:var(--quiet);color:var(--ink)}
 .under{grid-column:1/-1;padding:0 16px 13px 67px}
 @media(min-width:1000px){.tray{display:none}.strip{position:absolute;right:64px;top:min(50%,44px);translate:0 -50%;z-index:2;align-items:center;gap:2px;padding:0 4px;border-radius:12px;background:var(--quiet);box-shadow:-14px 0 12px var(--quiet);color:var(--mut);opacity:0;pointer-events:none}
-.strip button{width:47px;height:50px;flex:none;border-radius:10px;font-size:13px;line-height:14px;gap:1px}.strip svg{width:19px;height:19px}.strip button:hover{background:var(--card);color:var(--ink)}.strip [aria-disabled=true]{box-shadow:inset 0 0 0 1px var(--edge);background:none!important}.strip [aria-pressed=true],.strip [aria-pressed=true]:hover{background:var(--acc);color:var(--card)}
+.strip button{width:47px;height:50px;flex:none;border-radius:10px;font-size:13px;line-height:14px;gap:1px}.strip svg{width:19px;height:19px}.strip button:hover{background:var(--card);color:var(--ink)}.strip .at{box-shadow:inset 0 0 0 1px var(--edge);background:none!important}.strip [aria-pressed=true],.strip [aria-pressed=true]:hover{background:var(--acc);color:var(--card)}
 .strip [data-w=arch]{width:54px;margin-inline-start:8px;box-shadow:-7px 0 0 -6px var(--edge)}.strip:has(>span){flex-wrap:wrap;width:319px}.strip>span{flex:1 1 100%;font-size:13px;line-height:18px;font-weight:650;padding:4px 0 0 8px}.out .strip,.line:has(:focus-visible) .strip{opacity:1;pointer-events:auto}
 /* an open card has its boxes in the margin */
-.isopen:not(.fold)>.line :is(.strip,.side){display:none}}
+.isopen:not(.fold)>.line .strip{display:none}
+.cardbar .boxes button{display:flex;align-items:center;justify-content:center;gap:9px;min-height:50px;font-size:15px}.cardbar .boxes [data-w=arch]{flex:1.25}.cardbar kbd{margin:0}.bar6 kbd{color:inherit;background:none;border-color:currentColor}}
+.isopen:not(.fold)>.line .side{display:none}
 @media(min-width:1000px) and (hover:hover){.line:hover .strip{opacity:1;pointer-events:auto}}
 /* touch and small screens: any card slides left and uncovers its boxes; Move does the same */
 @media(max-width:999px){.strip{display:none}
@@ -151,12 +168,12 @@ kbd{font:600 13px/1 inherit;font-family:inherit;border:1px solid currentColor;bo
 .tray{display:flex;flex-direction:column;position:absolute;inset:0 0 0 auto;width:300px;visibility:hidden}.tray p{font-size:13px;font-weight:650;line-height:15px;padding:7px 0 0;text-align:center}.tray .boxes{flex:1}
 .out .tray,.drag .tray{visibility:visible}.out .face{transform:translateX(-300px)}.drag .face{transition:none}
 }
-@media(max-width:999px) and (hover:none){.hint{display:inline}.nohint{display:none}}
+
 .nest{display:grid;gap:8px;padding:2px 10px 10px}.nest .row{background:var(--quiet);box-shadow:0 0 0 1px var(--edge)}.nest .kept{background:var(--soft);box-shadow:0 0 0 2.5px var(--acc)}.nest .main:hover{background:none}
 
 /* conversation */
 .convo.tl{display:grid;grid-template-columns:168px minmax(0,1fr);gap:26px;align-items:start}
-.time{position:sticky;top:calc(var(--top) + 14px);font-size:14px;line-height:1.2}
+.time{position:sticky;top:calc(var(--top) + 62px);font-size:14px;line-height:1.2}
 .time li{position:relative}
 .time li::before{content:"";position:absolute;inset:0 auto 0 14px;width:2px;background:var(--line)}
 .time li:first-child::before{top:16px}.time li:last-child::before{bottom:auto;height:16px}
@@ -171,7 +188,7 @@ kbd{font:600 13px/1 inherit;font-family:inherit;border:1px solid currentColor;bo
 .time .stop::after{content:"";position:absolute;left:3px;top:50%;width:24px;height:3px;margin-top:-1px;border-radius:2px;background:var(--acc)}
 .sl{display:none}
 .convo ol:not(.time),.un>ol,.orig{display:grid;gap:10px}
-.msg{background:var(--msg);border-radius:12px;box-shadow:inset 0 0 0 1px var(--edge);padding:0 14px;scroll-margin-top:calc(var(--top) + 12px)}
+.msg{background:var(--msg);border-radius:12px;box-shadow:inset 0 0 0 1px var(--edge);padding:0 14px;scroll-margin-top:50px}
 .msg.you{background:var(--mine);margin-inline-start:clamp(26px,9%,72px);box-shadow:inset 0 0 0 1px light-dark(#5e7da6,#7fa6d0)}
 .mh{display:flex;gap:9px;align-items:center;width:100%;min-height:46px;padding:6px 0;font-size:15px}
 .mh b{flex:0 1 auto;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.mh span:not(.mk){overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--mut);flex:1 1 0}.mh time{font-size:14px;color:var(--mut);flex:none}
@@ -188,11 +205,11 @@ details.q{margin-top:10px;color:var(--mut);font-size:15px}details.q summary{min-
 .reply{margin-top:14px;border-radius:14px;box-shadow:inset 0 0 0 1.5px var(--edge);padding:4px;display:flex;align-items:flex-end;gap:4px;background:var(--card)}
 .reply textarea{flex:1;border:0;background:none;resize:none;padding:11px 12px;min-height:46px;field-sizing:content;max-height:220px;border-radius:10px}
 .reply:has(textarea:focus){box-shadow:inset 0 0 0 2.5px var(--acc)}.reply textarea:focus{outline:0}
-.sent{margin-top:14px;background:var(--soft);border-radius:14px;padding:14px 16px;display:flex;flex-wrap:wrap;gap:10px;align-items:center}.sent p{flex:1 1 200px}.sent .boxes{border-radius:12px;overflow:hidden}.sent .boxes button{flex:0 0 84px;min-height:58px}
+.sent{margin-top:14px;background:var(--soft);border-radius:14px;padding:14px 16px;display:flex;flex-wrap:wrap;gap:10px;align-items:center}.sent p{flex:1 1 200px}.sent .go{display:flex;flex-wrap:wrap;gap:8px}
 
 /* notifications: a small card, never a conversation */
 .note{background:var(--quiet);border-radius:14px;padding:16px;display:grid;gap:12px;justify-items:start}
-.row:has(>.un>.note)>.line .st,.row:has(>.un>.wbox)>.line .st{display:none}
+.row:has(>.un>.note)>.line .st{display:none}
 .note .steps{display:flex;flex-wrap:wrap;gap:4px 10px;align-items:center;font-size:15px}
 .note .steps li{display:flex;gap:10px;align-items:center;color:var(--mut)}.note .steps li:last-child{color:var(--ink);font-weight:650}
 .note .big{font-size:20px;font-weight:650;line-height:1.25;color:var(--ink)}
@@ -201,11 +218,11 @@ details.q{margin-top:10px;color:var(--mut);font-size:15px}details.q summary{min-
 
 /* margins */
 .panel{display:grid;gap:10px}.panel h2{font-size:18px}
-.acts{display:grid;gap:8px}.acts .btn{justify-content:flex-start;width:100%}
-.acts.boxes{display:grid;gap:8px}.acts.boxes button{display:flex;align-items:center;justify-content:flex-start;gap:11px;padding:0 14px;font-size:16px;border-radius:12px;box-shadow:inset 0 0 0 1.5px var(--edge)}.acts.boxes button:hover{background:var(--quiet)}.acts.boxes [data-w=arch]{margin-top:10px}.acts.boxes [aria-pressed=true]{background:var(--acc)!important;color:var(--card)}.acts.boxes [aria-disabled=true]{background:var(--quiet);box-shadow:none}.acts.boxes small{color:var(--mut)}
+
+
 .pick{border-radius:12px;overflow:hidden}.pick button{min-height:62px}
-.keeping{display:grid;gap:2px;font-size:15px}.keeping li{padding:7px 0;border-top:1px solid var(--line);line-height:1.3}.keeping li b{display:block;font-weight:600}
-.batches{display:flex;gap:4px}.batches i{height:6px;flex:1;border-radius:3px;background:var(--line)}.batches .now{background:var(--acc)}.batches .past{background:var(--ink)}
+
+
 .dock{display:none}
 .finish{background:var(--soft);border-radius:20px;padding:clamp(28px,6vw,60px);display:grid;gap:14px;justify-items:start}
 .finish p{max-width:52ch;font-size:17px}.finish .go{display:flex;flex-wrap:wrap;gap:10px;margin-top:8px}
@@ -224,8 +241,8 @@ details.q{margin-top:10px;color:var(--mut);font-size:15px}details.q summary{min-
 .asks{margin-top:14px}
 .cal{display:grid;grid-template-columns:repeat(7,1fr);gap:4px}
 .cal>*{min-height:48px;border-radius:9px;display:grid;place-content:center;text-align:center;font-size:15px;line-height:1.1;font-variant-numeric:tabular-nums}
-.cal small{font-size:13px;color:var(--mut)}.cal .has{background:var(--btn);color:var(--btnink);font-weight:700}.cal .has small{color:inherit}.cal .today{box-shadow:inset 0 0 0 1.5px var(--edge)}
-.coming{margin-top:-6px}.coming .day{color:var(--ink);font-size:17px;padding:20px 2px 10px}.coming .row:not(.isopen)>.line .sum{display:none}body[data-view=waiting] aside .cal{margin-bottom:10px}
+.cal small{font-size:13px;color:var(--mut)}.cal .today{box-shadow:inset 0 0 0 1.5px var(--edge)}
+.coming .day{color:var(--ink);font-size:17px;padding:4px 8px;margin:14px -6px 6px;width:fit-content}.coming .row:not(.isopen)>.line .sum{display:none}
 .moment{margin-bottom:30px}.moment h2{display:flex;gap:10px;align-items:center}.moment .sechead{gap:8px 16px;margin-bottom:12px}.moment .rows{gap:10px}
 .moment .row:not(.isopen)>.line .sum,.asks .row:not(.isopen)>.line .sum{display:none}
 
@@ -258,7 +275,7 @@ dialog.full .dh{position:sticky;top:0;z-index:2;margin:0;padding:10px 16px 10px 
 aside{position:static}aside .solo-wide{display:none}
 .rows{gap:12px}
 .dock:not(:empty){display:flex;gap:8px;align-items:center;position:fixed;z-index:15;inset:auto 0 0;background:var(--card);flex-wrap:wrap;border-top:1px solid var(--rim);padding:9px max(16px,calc(50vw - 364px)) calc(9px + env(safe-area-inset-bottom,0px))}
-.dock .boxes{flex:1;border-radius:12px;overflow:hidden}.dock .boxes button{min-height:62px;gap:2px}.dock .btn{flex:1;padding-inline:10px}.dock .btn.lead{flex:1 1 60%}.dock .just{flex:0 0 112px;min-height:46px;font-size:14px;line-height:1.25;font-weight:600;text-align:center;text-decoration:underline;text-decoration-color:var(--edge);text-underline-offset:3px}.dock:has(.just) .lead{flex:1 1 0}.dock .why{flex:1 1 100%;font-size:14px;line-height:1.3;color:var(--mut)}
+.dock{transition:opacity .12s,visibility .12s}.dock.away{transition:none;opacity:0;visibility:hidden;pointer-events:none}body.held #toast{bottom:98px!important}.dock .btn{flex:1;padding-inline:10px}.dock .btn.lead{flex:1 1 60%}.dock .just{flex:0 0 112px;min-height:46px;font-size:14px;line-height:1.25;font-weight:600;text-align:center;text-decoration:underline;text-decoration-color:var(--edge);text-underline-offset:3px}.dock:has(.just) .lead{flex:1 1 0}.dock .why{flex:1 1 100%;font-size:14px;line-height:1.3;color:var(--mut)}
 body:has(.dock:not(:empty)) #toast{bottom:92px}body:has(.dock:not(:empty)) footer{padding-bottom:236px!important}
 .places{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:8px}.places button{background:var(--card);width:auto;display:flex;gap:8px;box-shadow:inset 0 0 0 1px var(--edge)}
 body[data-view=everything] #app{display:flex;flex-direction:column}body[data-view=everything] aside{order:1}body[data-view=everything] main{order:2;width:100%}
@@ -267,31 +284,32 @@ body[data-view=everything] #app{display:flex;flex-direction:column}body[data-vie
 kbd{display:none}
 }
 @media(max-width:760px){
-:root{--top:104px}
+:root{--top:102px}
 .bar{display:grid;grid-template-columns:1fr auto;height:auto;padding:0;gap:0}.brand{padding-inline-start:16px;margin:0}.tools{padding-inline-end:6px;grid-row:1;grid-column:2}.wide{display:none!important}
 nav{grid-column:1/-1;grid-row:2;padding:0 6px}nav ul{gap:0}nav li{flex:1}nav li:last-child{margin:0}
 nav button{width:100%;height:58px;padding:9px 2px 0;flex-direction:column;align-items:center;gap:3px;font-size:14px;border-radius:12px 12px 0 0;line-height:1.2}
 }
 @media(max-width:640px){
-#app{padding:22px 16px 110px}.head{margin-bottom:14px}
+.days{margin-inline:-16px;padding-inline:10px;gap:6px}
+#app{padding:14px 16px 110px}.head{margin-bottom:14px}
 .slipbox .mh{flex-wrap:wrap;gap:0 10px;padding-bottom:11px}.slipbox .mh time{margin-inline-start:auto}.slipbox .mh span{order:3;flex:1 1 100%}.slipbox .mh span:empty{display:none}
 body:has(.why) #toast{bottom:112px!important}
-.rows{margin-inline:-6px}.under{padding:0 12px 11px}.head p{line-height:1.36}.parts{width:auto;margin-inline:-6px;margin-bottom:14px}.parts button{width:auto;flex:1 1 auto;padding-inline:5px;gap:5px;font-size:15px}.parts+h1{font-size:26px}.sweep .k-b .sum{-webkit-line-clamp:1}.k-b>.line .subj,.k-n>.line .subj{font-size:16px!important}.msg{padding-inline:11px}
+.rows{margin-inline:-6px}.under{padding:0 12px 11px}.head p{line-height:1.36}.parts{width:auto;margin-inline:-6px}.parts button{width:auto;flex:1 1 auto;padding-inline:5px;gap:5px;font-size:15px}.sweep .k-b .sum{-webkit-line-clamp:1}.k-b>.line .subj,.k-n>.line .subj{font-size:16px!important}.msg{padding-inline:11px}
 .main{padding:10px 12px;grid-template-columns:36px minmax(0,1fr) auto;column-gap:11px}.mk{width:36px;height:36px;grid-row:1/3;margin-top:1px}.why2+.mk{grid-row:2/4!important}.said{grid-column:1/-1}
 .subj{font-size:17px;line-height:1.24}.sum,.st,.where,.stepl,.quote{grid-column:1/-1;line-height:1.36}.sum{margin-top:7px;padding-top:6px}.st{margin-top:5px}.stepl{margin-top:7px}
 .isopen>.line .subj{font-size:20px}
-.un{padding:4px 12px 16px}.nest{padding:0 6px 6px}
+.un{--pl:12px;--pr:12px}.cardbar{padding:8px 6px}.nest{padding:0 6px 6px}
 .convo.tl{grid-template-columns:34px minmax(0,1fr);gap:12px;margin-inline-start:-6px}
 .time button{grid-template-columns:34px;min-height:44px;justify-items:center}.time button>span+span{display:none}
 .time li::before{left:16px}.time .gap,.time .stop{padding:0;font-size:13px;justify-content:center}.time .gap::before{content:none}.time .stop{height:12px}.time .stop::after{left:3px;width:28px}
 .time .lg{display:none}.time .sl{display:block;background:var(--card);z-index:1}
-.mh{flex-wrap:nowrap}
+.mh{flex-wrap:nowrap}.msg:not(.mine) .mh b{flex:0 0 auto;max-width:62%}.msg:not(.mine) .mh span:empty{display:none}.msg:not(.mine) .mh time{flex:0 1 auto;margin-inline-start:auto;text-align:end;line-height:1.25;text-wrap:balance}
 .todo{padding:14px}
 dialog:not(.full){margin:auto 0 0;width:100vw;max-width:100vw;border-radius:20px 20px 0 0;padding-bottom:calc(20px + env(safe-area-inset-bottom,0px))}
 dialog.full{width:100vw;max-width:100vw;margin:0}
 footer{padding:18px 16px 150px}.dock .btn{padding-inline:6px}footer p{flex:1 1 100%}
 }
-@media(max-width:374px){.brand{font-size:19px}nav button{font-size:13px}}
+@media(max-width:374px){.mh{gap:6px!important}.mh span:empty{display:none}.mh time{margin-inline-start:auto;font-size:13px;letter-spacing:-.01em}.brand{font-size:19px}nav button{font-size:13px}}
 @media(prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
 </style>
 </head>
@@ -436,13 +454,13 @@ const MAIL = [
  ['You','12-26 17:05','']],{since:'12-26'}],
 ['tax','desk','o',['Ledger & Lane Accounting'],'Two forms to sign for the rental','Your accountant needs two forms filled in and signed by Friday 29 January. They’re easier on a computer.',[
  ['Ledger & Lane Accounting','12-16 13:20','I have two forms for you to fill in and sign for the rental property. They don’t work well on a phone, sorry.\nThere’s no rush until Friday 29 January.\nMerrin']],{since:'12-17'}],
-['gate','reply','o',['Ridgeline Gates','You'],'Side gate repair','You asked if they can fix the latch without replacing the gate, and sent photos. No answer yet.',[
+['gate','day','o',['Ridgeline Gates','You'],'Side gate repair','You asked if they can fix the latch without replacing the gate, and sent photos. No answer yet.',[
  ['Ridgeline Gates','12-22 09:30','We could look at the side gate in January. Is it the latch or the whole gate?'],
  ['You','12-23 10:12','Just the latch, I think. Photos attached. Can you fix it without replacing the gate?']],{since:'12-23',d:'2026-12-30',later:['Ridgeline Gates','07:55','Thanks for the photos. Yes, it’s only the latch. $140 all up, and we could come on Tuesday 12 January. Does the morning suit?','They can fix the latch for $140 and suggest Tuesday 12 January. They ask if the morning suits.']}],
-['trailer','reply','p',['Kahu','You'],'Borrowing the trailer','You asked to borrow Kahu’s trailer on Saturday 9 January to take the old fence to the tip. No answer yet.',[
+['trailer','day','p',['Kahu','You'],'Borrowing the trailer','You asked to borrow Kahu’s trailer on Saturday 9 January to take the old fence to the tip. No answer yet.',[
  ['Kahu','12-20 18:20','Garage is finally clear. The trailer’s free all January if anyone needs it.'],
  ['You','12-21 08:05','Could we have it on Saturday 9 January? The old fence needs to go to the tip.']],{since:'12-21',d:'2026-12-28'}],
-['hall','reply','o',['Fernbank Hall','You'],'Is the hall free in March?','You asked if the hall is free on Saturday 20 March. An automatic reply says they’re away until Monday 11 January.',[
+['hall','day','o',['Fernbank Hall','You'],'Is the hall free in March?','You asked if the hall is free on Saturday 20 March. An automatic reply says they’re away until Monday 11 January.',[
  ['You','12-22 12:40','Hello, is the hall free on Saturday 20 March, from noon to six? About 40 people.'],
  ['Fernbank Hall','12-22 12:41','This is an automatic reply. The hall office is closed until Monday 11 January. We’ll answer then.',{auto:'2027-01-11'}]],{since:'12-22',d:'2026-12-29'}],
 ['vet','day','o',['Paddock Lane Vets'],'Biscuit is due for a booster','Biscuit the dog’s yearly booster is due by Friday 15 January. Ring to book; they reopen on Monday 28 December.',[
@@ -468,8 +486,8 @@ const MAIL = [
  ['Westhill Toy Library','12-10 20:00','We’re short of helpers on Saturday mornings. It would be once a month from February, 9:30 to 11:30, and mostly counting puzzle pieces.\nCould you do it? A no is completely fine. We’d just like to know either way.']],{since:'12-12',s:'Say yes or no to one Saturday a month',later:['Westhill Toy Library','07:30','One more thing: Saturday 13 February is the day we most need someone. Would that one suit you?','The toy library most needs help on Saturday 13 February, and asks if that one suits you.']}],
 ['refund','mean','o',['Northlight Tickets'],'Refund for the cancelled concert','The November concert was cancelled. Fill in a form with your ticket number by Sunday 28 February to get $118 back.',[
  ['Northlight Tickets','11-20 16:30','The concert on Saturday 28 November is cancelled, and we’re sorry.\nYou’re owed $118. Use the refund form and your ticket number, which is on your original booking email. Please send it by Sunday 28 February 2027.']],{since:'11-28',s:'Find the ticket number'}],
-['bike','mean','o',['Spoke & Chain'],'Your free service is still waiting','Your bike came with a free first service, good until Sunday 31 January. Book online; it takes a day.',[
- ['Spoke & Chain','12-11 08:30','Your bike came with a free first service and you haven’t used it. It’s good until Sunday 31 January.\nBook a day online. Drop it off by 9 am and it’s ready by 5 pm.']],{since:'12-13',s:'Book a day online'}],
+['bike','day','o',['Spoke & Chain'],'Your free service is still waiting','Your bike came with a free first service, good until Sunday 31 January. Book online; it takes a day.',[
+ ['Spoke & Chain','12-11 08:30','Your bike came with a free first service and you haven’t used it. It’s good until Sunday 31 January.\nBook a day online. Drop it off by 9 am and it’s ready by 5 pm.']],{since:'12-13',d:'2027-01-18',s:'Book a day online'}],
 ['dad70','mean','y',['You'],'Ideas for Dad’s 70th','',[
  ['You','12-13 21:40','A day out on the harbour, if we can find a boat with decent seats.'],
  ['You','12-21 07:20','Or everyone records one story about him, and we play them at lunch.']],{since:'12-13'}],
@@ -546,20 +564,20 @@ const dayName = t => ago(t) === 0 ? 'today' : ago(t) === -1 ? 'tomorrow' : long(
    core holds everything an undo must put back. ui holds what is open, typed or chosen. */
 const TH = {}, ORDER = [];
 MAIL.forEach(([id, place, sort, who, subj, sum, m, x = {}]) => { TH[id] = { id, place, sort, who, subj, sum, m, ...x }; ORDER.push(id); });
-const WAITS = { listen:'Somewhere I can listen', desk:'At my desk', reply:'A reply from someone' };
+const WAITS = { listen:'Somewhere I can listen', desk:'At my desk' };
 const PARTS = { think: 'Think', moments: 'Moments', back: 'Coming back' }, HASH = { think: 'think', moments: 'moments', back: 'coming-back' };
 /* Where a card can go: word on its box, words on a card marked for it in Sweep, words in a count, icon. */
-const DEST = { read: ['Now', 'Going to Now', 'Now', 'now'], listen: ['Listen', 'For headphones', 'headphones', 'listen'], desk: ['Desk', 'For your desk', 'desk', 'desk'], think: ['Think', 'To think about', 'Think', 'think'], day: ['A day', '', 'a day you picked', 'day'], arch: ['Archive', 'Archiving', 'archive', 'arch'], reply: ['Await reply', 'Awaiting a reply', 'await reply', 'reply'] };
-/* The six boxes, always in this order. */
+const DEST = { read: ['Now', 'Going to Now', 'Now', 'now'], listen: ['Listen', 'For headphones', 'headphones', 'listen'], desk: ['Desk', 'For your desk', 'desk', 'desk'], think: ['Think', 'To think about', 'Think', 'think'], day: ['A day', '', 'a day you picked', 'day'], arch: ['Archive', 'Archiving', 'archive', 'arch'] };
+/* The six boxes, always in this order, the same on every screen. */
 const SIX = ['read', 'listen', 'desk', 'think', 'day', 'arch'];
 let core, ui, hist = [], redo = [];
 function fresh() {
   const t = {};
-  for (const id of SEEDS) { const T = TH[id], w = { listen:1, desk:1, reply:1, day:1, mean:1 }[T.place];
-    t[id] = { p: w ? 'waiting' : T.place, w: w ? (T.place === 'mean' ? 'think' : T.place) : null, d: T.d || null, wf: T.place === 'reply' ? T.who.find(n => n !== 'You') : null, ws: T.place === 'reply' ? '2026-' + T.since : null, nud: 0, bk: null, s: T.s || '', since: T.since || null, r: T.r ?? (T.place === 'new' ? 0 : T.m.length), x: [], ret: null, k: null }; 
+  for (const id of SEEDS) { const T = TH[id], w = { listen:1, desk:1, day:1, mean:1 }[T.place];
+    t[id] = { p: w ? 'waiting' : T.place, w: w ? (T.place === 'mean' ? 'think' : T.place) : null, d: T.d || null, bk: null, s: T.s || '', since: T.since || null, r: T.r ?? (T.place === 'new' ? 0 : T.m.length), x: [], ret: null, k: null }; 
     if (T.place === 'read' && T.r === undefined) t[id].r = 0; }
   core = { t, day: 0, batch: [], bn: 0, sort: {}, sw: { n: 0, kept: 0, arch: 0 }, trio: [], asked: -1, askM: -1, run: null };
-  ui = { view: 'sweep', part: 'think', open: null, grp: [], all: false, edit: null, q: '', filt: 'all', msg: {}, draft: {}, mo: [], noting: null, tray: null, nudging: null, sent: null, would: null, orig: [], scroll: {}, back: null };
+  ui = { view: 'sweep', part: 'think', open: null, grp: [], all: false, edit: null, q: '', filt: 'all', msg: {}, draft: {}, mo: [], noting: null, tray: null, sent: null, would: null, orig: [], scroll: {}, back: null };
   hist = []; redo = []; adopt(); norm();
 }
 const S = id => core.t[id];
@@ -576,9 +594,9 @@ const rank = id => S(id).ret ? at(S(id).ret) + DAY : at(TH[id].m.filter(m => !is
 const ids = f => ORDER.filter(f);
 const news = () => ids(i => S(i).p === 'new').sort((a, b) => rank(b) - rank(a));
 const reads = () => ids(i => S(i).p === 'read').sort((a, b) => rank(b) - rank(a));
-const waits = k => ids(i => S(i).p === 'waiting' && (!k || S(i).w === k)).sort((a, b) => k === 'day' || k === 'reply' ? at(S(a).d) - at(S(b).d) : 0);
+const waits = k => ids(i => S(i).p === 'waiting' && (!k || S(i).w === k)).sort((a, b) => k === 'day' ? at(S(a).d) - at(S(b).d) : 0);
 const meant = () => waits('think');
-const inPart = k => ids(i => S(i).p === 'waiting' && (k === 'think' ? S(i).w === 'think' : k === 'back' ? S(i).w === 'day' || S(i).w === 'reply' : S(i).w === 'listen' || S(i).w === 'desk'));
+const inPart = k => ids(i => S(i).p === 'waiting' && (k === 'think' ? S(i).w === 'think' : k === 'back' ? S(i).w === 'day' : S(i).w === 'listen' || S(i).w === 'desk'));
 const coming = () => ids(i => S(i).p === 'waiting' && S(i).d).sort((a, b) => at(S(a).d) - at(S(b).d));
 const newCount = id => msgs(id).slice(S(id).r).filter(m => m[0] !== 'You' && !isAuto(m)).length;
 const sumOf = id => S(id).sum || TH[id].sum;
@@ -619,13 +637,14 @@ function travel(from, to, side) {
 const clear = i => Object.assign(S(i), { w: null, d: null, ret: null, bk: null });
 const archive = i => { clear(i); S(i).p = 'arch'; S(i).r = msgs(i).length; };
 const toRead = i => { clear(i); S(i).p = 'read'; };
-/* Waiting for a reply names who, and always has a day it ends: a week, unless another is picked. "same" carries on a wait already begun. */
 const isAuto = m => !!m[3]?.auto;
-const waitee = i => mail(i).filter(m => m[0] !== 'You' && !isAuto(m)).at(-1)?.[0] || TH[i].who.find(n => n !== 'You') || 'someone';
-const awayTill = i => { const m = mail(i).at(-1); return isAuto(m) ? m[3].auto : null; };
-function wait(i, w, d = null, same) { const s = S(i), was = s.p === 'waiting', today = iso(now());
-  if (w === 'reply') { if (!same || !s.wf) { s.wf = waitee(i); s.ws = today; } d ||= iso(now() + 7 * DAY); } else s.wf = s.ws = s.nud = null;
-  Object.assign(s, { p: 'waiting', w, d, ret: null, bk: null, r: msgs(i).length, since: was ? s.since : today }); if (w === 'think') lead(i); }
+/* What you've written since anyone last wrote to you, before a given time: worked out from the thread, never kept. An automatic reply doesn't count as an answer. */
+const unanswered = (i, t = Infinity) => { const l = own(i) ? [] : mail(i).filter(m => !isAuto(m) && at(m[1]) < t); let n = l.length; while (n && l[n - 1][0] === 'You') n--; return l.slice(n); };
+const whom = i => { const l = TH[i].who.filter(n => n !== 'You'); return l.length === 1 ? l[0] : 'anyone'; };
+const awayTill = i => { const d = unanswered(i).length && mail(i).findLast(isAuto)?.[3].auto; return d > iso(now()) ? d : null; };
+const onDay = d => dayName(at(d)).replace(/^([A-Z])/, 'on $1');
+function wait(i, w, d = null) { const s = S(i), was = s.p === 'waiting';
+  Object.assign(s, { p: 'waiting', w, d, ret: null, bk: null, r: msgs(i).length, since: was ? s.since : iso(now()) }); if (w === 'think') lead(i); }
 /* Something new to think about shows at once, without pushing out the card that is open. */
 const lead = i => { const open = ui.open && ui.open.id !== i && core.trio.includes(ui.open.id) ? [ui.open.id] : []; core.trio = [...new Set([i, ...open, ...core.trio])].slice(0, 3); };
 
@@ -653,23 +672,25 @@ const HK = 285, hue = n => 'h' + ([...n].reduce((s, c) => (s * HK + c.charCodeAt
 const unseen = id => newCount(id) > 0 && !(ui.view === 'sweep' && !S(id).r), seen = id => !unseen(id) && (ui.view === 'read' || ui.view === 'everything') && !own(id);
 const mark = id => { const T = TH[id], n = T.who.find(n => n !== 'You') || 'You'; return `<span class="mk ${T.sort} ${hue(n)} ${seen(id) ? 'seen' : ''}" aria-hidden="true">${T.sort === 'n' ? ic(state(id).icon) : T.sort === 'y' ? ic('pen') : esc(n[0])}</span>${T.sort === 'n' ? '<span class="sr">Notification. </span>' : T.sort === 'b' ? '<span class="sr">Bulk mail. </span>' : T.sort === 'y' ? '<span class="sr">Your note. </span>' : ''}`; };
 const small = (id, n, old) => `<span class="mk sm ${n === 'You' ? 'p me' : TH[id].sort + ' ' + hue(n)} ${old ? 'seen' : ''}" aria-hidden="true">${esc(n[0])}</span>`;
-const nudged = id => { const n = S(id).nud || 0; return n > 1 ? `You’ve nudged ${n === 2 ? 'twice' : n + ' times'}` : ''; };
-const waitSay = (id, d = S(id).d) => `Waiting for ${S(id).wf}. Back ${dayName(at(d)).replace(/^([A-Z])/, 'on $1')} if there’s nothing`;
 /* Why a thread came back. It says only what this thread shows: they may have answered somewhere else. */
 const day3 = t => `${wd(t).slice(0, 3)} ${dm(t)}`, PLACE = { think: 'Think', listen: 'Moments, for headphones', desk: 'Moments, for your desk' };
 const cameBy = id => { const s = S(id); return s.p === 'read' ? s.bk || (s.ret ? { why: 'day' } : null) : null; };
-const backSay = id => { const s = S(id), b = cameBy(id), d = s.ret; return b.why === 'day' ? `You asked for this ${d && ago(at(d)) > 0 ? 'on ' + day3(at(d)) : 'today'}${b.since ? `. Put away ${day3(at(b.since))}` : ''}` : b.why === 'reply' ? `${b.by} replied. You’d been waiting ${pl(b.n, 'day')}` : b.why === 'new' ? `New message from ${b.by}. This was in ${PLACE[b.from]}` : b.why === 'other' ? `${b.by} replied, nothing from ${s.wf} yet` : `Nothing from ${s.wf} in this thread for ${pl(ago(at(s.ws)), 'day')}`; };
-const WHYIC = { day: 'day', reply: 'reply', other: 'reply', none: 'clock', new: 'env' };
-const backLine = (id, ask) => { const b = cameBy(id), l = (i, sr, t) => `<span class="why2">${ic(i)}<span>${sr}${esc(t)}</span></span>`; return ask ? l('clock', '', `Still want this? Here since ${long(at(S(id).since)).split(' ').slice(1).join(' ')}`) : b ? l(WHYIC[b.why], '<span class="sr">Why it’s back: </span>', backSay(id)) : ''; };
+/* What you had written, with no answer, when it came back. */
+const before = id => unanswered(id, S(id).ret ? at(S(id).ret) : Infinity), askWord = l => l.some(m => m[2].includes('?')) ? 'asked' : 'wrote';
+const backSay = id => { const s = S(id), b = cameBy(id), d = s.ret, l = before(id), n = l.length && ago(at(l.at(-1)[1]));
+  if (b.why === 'new') return `${l.length ? `${b.by} replied` : `New message from ${b.by}`}${b.from === 'day' ? (b.d ? `. This was set for ${day3(at(b.d))}` : '') : `. This was in ${PLACE[b.from]}`}`;
+  if (l.length) return `Nothing from ${whom(id)} since you ${askWord(l)}, ${n === 1 ? 'yesterday' : pl(n, 'day') + ' ago'}`;
+  return `You asked for this ${d && ago(at(d)) > 0 ? 'on ' + day3(at(d)) : 'today'}${b.since ? `. Put away ${day3(at(b.since))}` : ''}`; };
+const whyIcon = (id, b) => before(id).length ? (b.why === 'new' ? 'reply' : 'clock') : b.why === 'new' ? 'env' : 'day';
+const backLine = (id, ask) => { const b = cameBy(id), l = (i, sr, t) => `<span class="why2">${ic(i)}<span>${sr}${esc(t)}</span></span>`; return ask ? l('clock', '', `Still want this? Here since ${long(at(S(id).since)).split(' ').slice(1).join(' ')}`) : b ? l(whyIcon(id, b), '<span class="sr">Why it’s back: </span>', backSay(id)) : ''; };
 /* What you had asked or noted, so the thinking you did last time is on the card. */
-const hadSaid = id => { const b = cameBy(id); if (!b || own(id)) return ''; const line = m => { const l = m[2].split('\n').flatMap(p => p.split(/(?<=[.?!]) +/)).map(x => x.trim()).filter(Boolean); return l.filter(x => x.endsWith('?')).at(-1) || l[0]; }, y = b.asked, n = msgs(id).filter(isNote).at(-1);
-  return (y ? `<span class="said"><small>You asked:</small> “${esc(y)}”</span>` : '') + (n ? `<span class="stepl">${ic('pen')}<span><small>Your note:</small> ${esc(line(n))}</span></span>` : ''); };
-const askedOf = id => { const m = mail(id).filter(m => m[0] === 'You').at(-1); if (!m) return null; const l = m[2].split('\n').flatMap(p => p.split(/(?<=[.?!]) +/)).map(x => x.trim()).filter(Boolean); return l.filter(x => x.endsWith('?')).at(-1) || l[0] || null; };
-const waitLine = id => { const s = S(id); return s.p === 'waiting' && s.w === 'reply' ? `<span class="st">${esc(waitSay(id))}${awayTill(id) ? `<br>Away until ${long(at(awayTill(id)))}` : ''}</span>` : ''; };
-function waitBox(id) { const s = S(id), c = cameBy(id), b = (act, l, x = '', k = 'two') => `<button class="btn ${k}" data-a="${act}" data-id="${id}" data-f="${act}:${id}" ${x}>${l}</button>`;
-  if (s.p === 'waiting' && s.w === 'reply') { const aw = awayTill(id); return `<div class="wbox"><p><b>${esc(waitSay(id))}</b></p>${aw ? `<p>Away until ${long(at(aw))}</p>` : ''}<div class="four">${aw && s.d !== aw ? b('setwait', `Make it ${long(at(aw))}`, `data-d="${aw}"`, '') : ''}${b('change', 'Change')}</div></div>`; }
-  if (s.p === 'waiting' && s.w === 'day') return `<div class="wbox"><p><b>Back in Now ${esc(dayName(at(s.d)).replace(/^([A-Z])/, 'on $1'))}</b></p><div class="four">${b('change', 'Change')}</div></div>`;
-  return c?.why === 'none' ? `<div class="wbox">${nudged(id) ? `<p>${nudged(id)}</p>` : ''}<div class="four">${b('nudge', 'Nudge', '', '')}</div></div>` : ''; }
+const hadSaid = id => { const b = cameBy(id); if (!b || own(id)) return ''; const line = m => { const l = m[2].split('\n').flatMap(p => p.split(/(?<=[.?!]) +/)).map(x => x.trim()).filter(Boolean); return l.filter(x => x.endsWith('?')).at(-1) || l[0]; }, y = before(id).at(-1), n = msgs(id).filter(isNote).at(-1);
+  return (y ? `<span class="said"><small>You ${askWord([y])}:</small> “${esc(line(y))}”</span>` : '') + (n ? `<span class="stepl">${ic('pen')}<span><small>Your note:</small> ${esc(line(n))}</span></span>` : ''); };
+/* On a card with a day: what else would bring it back. */
+const waitLine = id => { const s = S(id), day = s.p === 'waiting' && s.w === 'day', aw = (day || cameBy(id)?.why === 'day') && awayTill(id), l = [day && ui.view === 'waiting' && unanswered(id).length ? `Or sooner, if ${esc(whom(id))} replies` : '', aw ? `Away until ${long(at(aw))}` : ''].filter(Boolean); return l.length ? `<span class="st">${l.join('<br>')}</span>` : ''; };
+function waitBox(id) { const s = S(id), day = s.p === 'waiting' && s.w === 'day', back = cameBy(id)?.why === 'day' && ui.sent !== id, l = unanswered(id), aw = (day || back) && awayTill(id), b = (act, t, x = '', k = '') => `<button class="btn ${k}" data-a="${act}" data-id="${id}" data-f="${act}:${id}" ${x}>${t}</button>`;
+  const nudge = back && l.length && l.length === before(id).length ? b('nudge', 'Nudge') : '', to = aw && s.d !== aw ? b('backon', `${day ? 'Make it' : 'Bring back'} ${long(at(aw))}`, `data-d="${aw}"`, nudge && 'two') : '';
+  return nudge || to ? `<div class="wbox">${nudge && l.length > 1 ? `<p>You’ve ${askWord(l) === 'asked' ? 'asked' : 'written'} ${l.length === 2 ? 'twice' : l.length + ' times'}</p>` : ''}<div class="four">${nudge}${to}</div></div>` : ''; }
 const stepLine = id => S(id).s && 'read waiting'.includes(S(id).p) ? `<span class="stepl">${ic('flag')}<span><small>Your next step:</small> ${esc(S(id).s)}</span></span>` : '';
 /* The line in the email that makes it something to do. Chosen for the invented to-dos; otherwise its last question, or its first real sentence. */
 const ASK = { claim: 'The next part is a short phone call to agree the amount.', ngaire: 'How are you? Properly, not the short version.', wills: 'Reply with a day that suits.', recall: 'If the number starts with 24, we’ll replace it free.', toy: 'Could you do it? A no is completely fine.', refund: 'Please send it by Sunday 28 February 2027.', bike: 'It’s good until Sunday 31 January.', fibre: 'Reply “switch” and we’ll move you over with no new contract.', skin: 'You can book online or ring us.', fund: 'There’s a ten minute set of questions on our website that suggests which fund fits.', album: 'Can you pick your ten favourites and send me the numbers?', aid: 'A half-day refresher is $95.', cousin: 'Two gaps on your side: where was your grandmother born, and does anyone have her letters?', paint: 'You started signing up for Watercolour for Beginners and stopped at the payment page.', vet: 'Please ring us to book.', cloud: 'To stop, choose Cancel trial in settings before the end of Thursday 31 December.', swim: 'Classes usually fill within a day, and we can’t hold places.' };
@@ -712,39 +733,41 @@ function noteBox(id) {
   if (own(id) || ui.noting === id) return `<form class="jot" data-id="${id}"><label for="jot">${own(id) ? 'Add to this note' : 'A note to yourself'}</label><p>${ic('lock')}Only you can see this. It isn’t sent to anyone.</p><textarea id="jot" rows="2" data-f="jot" data-id="${id}">${esc(ui.draft['n' + id] || '')}</textarea><div><button class="btn">Save note</button>${own(id) ? '' : `<button type="button" class="btn two" data-a="nojot" data-id="${id}">Cancel</button>`}</div></form>`;
   return `<button class="link" data-a="jot" data-id="${id}" data-f="jotb:${id}">${ic('pen')}Add a note</button>`; }
 const canReply = id => 'po'.includes(TH[id].sort);
-const boxBtn = (key, w, pre, { on, at, many, kb } = {}) => { const l = DEST[w][0], is = at === w; return `<button data-a="box" data-k="${esc(key)}" data-w="${w}" data-f="${pre}:${esc(key)}:${w}"${is ? ' aria-disabled="true"' : ''}${on === undefined ? '' : ` aria-pressed="${on === w}"`} aria-label="${many ? `All ${many}: ` : ''}${l}${is ? ', where it is already' : ''}">${ic(DEST[w][3])}<span>${l}</span>${is ? '<small>Here</small>' : ''}${kb || ''}</button>`; };
-/* Where a card is now, and its six boxes. In Now, the box for Now itself is put to use for awaiting a reply. */
+const boxBtn = (key, w, pre, { on, at, many, kb } = {}) => { const l = DEST[w][0], is = at === w; return `<button data-a="box" data-k="${esc(key)}" data-w="${w}" data-f="${pre}:${esc(key)}:${w}"${is ? w === 'day' ? ' class="at"' : ' class="at" aria-disabled="true"' : ''}${on === undefined ? '' : ` aria-pressed="${on === w}"`} aria-label="${many ? `All ${many}: ` : ''}${l}${is ? `, where it is already${w === 'day' ? '. Change the day' : ''}` : ''}">${ic(DEST[w][3])}<span>${l}</span>${is ? `<small>${w === 'day' ? 'Change' : 'Here'}</small>` : ''}${kb || ''}</button>`; };
+/* Where a card is now, and its six boxes. A card with a day can be given another. */
 const here = id => { const s = S(id); return s.p === 'waiting' ? s.w : s.p === 'new' ? null : s.p; };
-const slots = id => ui.view !== 'sweep' && here(id) === 'read' && canReply(id) ? ['reply', ...SIX.slice(1)] : SIX;
 const markOf = g => { const a = destOf(g[0]); return a && g.every(i => destOf(i)?.w === a.w && destOf(i).d === a.d) ? a.w : null; };
 function boxes(key, pre, kb) { const g = idsIn(key), many = g.length > 1 ? g.length : 0, sw = ui.view === 'sweep';
-  return slots(g[0]).map((w, i) => boxBtn(key, w, pre, { many, at: sw ? null : here(g[0]), on: sw ? markOf(g) : undefined, kb: kb && `<kbd>${i < 5 ? i + 1 : 'A'}</kbd>` })).join(''); }
+  return SIX.map((w, i) => boxBtn(key, w, pre, { many, at: sw ? null : here(g[0]), on: sw ? markOf(g) : undefined, kb: kb && `<kbd>${i < 5 ? i + 1 : 'A'}</kbd>` })).join(''); }
 const strip = (key, n) => `<div class="strip boxes" role="group" aria-label="${n > 1 ? `Move all ${n} to` : 'Move to'}">${n > 1 ? `<span>For all ${n}</span>` : ''}${boxes(key, 'd')}</div>`;
 /* The boxes only act when tapped; sliding just uncovers them. */
 const tray = (key, n) => `<div class="tray bar6" role="group" aria-label="${n > 1 ? `Move all ${n} to` : 'Move to'}" ${ui.tray === key ? '' : 'inert'}>${n > 1 ? `<p aria-hidden="true">For all ${n}</p>` : ''}<div class="boxes">${boxes(key, 'b')}</div></div>`;
 const moveBtn = (key, l) => `<div class="side"><button data-a="tray" data-k="${esc(key)}" data-f="tr:${esc(key)}" aria-expanded="${ui.tray === key}" aria-label="${esc(l)}">${ic('sort')}Move</button></div>`;
 const line = (key, n, l, main, under = '') => `<div class="line${ui.tray === key ? ' out' : ''}"><div class="face">${main}${moveBtn(key, l)}${under ? `<div class="under">${under}</div>` : ''}</div>${strip(key, n)}${tray(key, n)}</div>`;
+const cardbar = id => `<div class="cardbar"><div class="boxes bar6" role="group" aria-label="Move this to">${boxes(id, 'o', true)}</div></div>`;
+const rail = id => `<div class="rail"><button class="pin" data-a="open" data-id="${id}" data-f="pin:${id}" aria-expanded="true" aria-label="Fold up: ${esc(TH[id].subj)}">${small(id, TH[id].who.find(n => n !== 'You') || 'You')}<b>${names(TH[id])}</b><span>${esc(TH[id].subj)}</span>${ic('down')}</button></div>`;
 function unfold(id, lv) { const T = TH[id], m = msgs(id), n = m.length, r = S(id).r, box = waitBox(id);
-  if (T.sort === 'n') return `<div class="un">${box}${noteCard(id)}<ol>${m.map((x, i) => isNote(x) ? message(id, x, i, true, true) : '').join('')}</ol>${noteBox(id)}</div>`;
+  if (T.sort === 'n') return `<div class="un">${box}${noteCard(id)}<ol>${m.map((x, i) => isNote(x) ? message(id, x, i, true, true) : '').join('')}</ol>${noteBox(id)}${cardbar(id)}</div>`;
   const sum = `<div class="sumbox">${ic('ai')}<div><small>Summary, written by AI</small>${esc(sumOf(id))}</div></div>`;
   const c = mail(id).length, li = m.findLastIndex(x => !isNote(x));
-  const rep = !canReply(id) || ui.noting === id ? '' : ui.sent === id ? `<div class="sent"><p><b>Sent</b>, in this mock-up only. What now?</p><div class="boxes bar6">${boxBtn(id, 'reply', 's')}${boxBtn(id, 'arch', 's')}</div></div>`
+  const rep = !canReply(id) || ui.noting === id ? '' : ui.sent === id ? `<div class="sent"><p><b>Sent.</b> What next?</p><div class="go"><button class="btn" data-a="backon" data-id="${id}" data-d="${iso(now() + 7 * DAY)}" data-f="week:${id}"><span>Bring back in a week if there’s no answer<small>${long(now() + 7 * DAY)}</small></span></button><button class="btn two" data-a="box" data-k="${id}" data-w="arch" data-f="s:${id}:arch">Archive</button></div></div>`
     : `<form class="reply" data-id="${id}"><label class="sr" for="rep">Reply</label><textarea id="rep" rows="1" data-f="rep" data-id="${id}" placeholder="Reply to ${esc(T.who.filter(x => x !== 'You').length > 1 ? 'everyone' : T.who[0] === 'You' ? T.who[1] : T.who[0])}">${esc(ui.draft[id] || '')}</textarea><button class="btn">Send</button></form>`;
-  if (lv < maxLv(id)) return `<div class="un">${box}${sum}<ol>${m.slice(li).map((x, i) => message(id, x, li + i, true, true)).join('')}</ol><button class="btn two more" data-a="deeper" data-id="${id}" data-f="deep:${id}">Show all ${c} messages</button>${rep}${noteBox(id)}</div>`;
+  if (lv < maxLv(id)) return `<div class="un">${box}${sum}<ol>${m.slice(li).map((x, i) => message(id, x, li + i, true, true)).join('')}</ol><button class="btn two more" data-a="deeper" data-id="${id}" data-f="deep:${id}">Show all ${c} messages</button>${rep}${noteBox(id)}${cardbar(id)}</div>`;
   const tl = n >= 5, mo = ui.msg[id] || {};
   const list = m.map((x, i) => (i === r && r > 0 && r < n && newCount(id) ? `<li class="mark">You stopped here</li>` : '') + message(id, x, i, c === 1 ? true : mo[i] ?? (i >= r || i >= li), c === 1)).join('');
-  return `<div class="un">${box}${c === 1 && !own(id) && !m[0][3]?.rich ? sum : ''}<div class="convo ${tl ? 'tl' : ''}">${tl ? timeline(id) : ''}<div><ol>${list}</ol>${rep}${noteBox(id)}</div></div></div>`; }
+  return `<div class="un">${box}${c === 1 && !own(id) && !m[0][3]?.rich ? sum : ''}<div class="convo ${tl ? 'tl' : ''}">${tl ? timeline(id) : ''}<div><ol>${list}</ol>${rep}${noteBox(id)}</div></div>${cardbar(id)}</div>`; }
 const openHere = id => ui.open && ui.open.id === id && ui.open.v === ui.view;
 /* The open card, but only while it's on this page. */
 const inView = id => core.t[id] && (ui.view === 'sweep' ? core.batch.includes(id) : ui.view === 'read' ? S(id).p === 'read' : ui.view === 'waiting' ? core.run ? core.run.left.includes(id) : inPart(ui.part).includes(id) && (ui.part !== 'think' || ui.all || core.trio.includes(id) || id === oldAsk()) : found().includes(id));
 const openId = () => ui.open && openHere(ui.open.id) && inView(ui.open.id) ? ui.open.id : null;
 /* One card, everywhere: tap to open it in place, slide it or use Move to send it on. */
 function thread(id, { right = '', ask, think } = {}) { const o = openHere(id), s = ui.view === 'sweep' ? destOf(id) : null;
-  return `<li class="row k-${TH[id].sort} ${s ? s.w === 'arch' ? 'going' : 'kept' : ''} ${o ? 'isopen' : ''}" data-row="${id}">${line(id, 1, `Move: ${TH[id].subj}`, `<button class="main" data-nav data-a="open" data-id="${id}" data-f="m:${id}" aria-expanded="${!!o}">${lineIn(id, { right, ask, think, slot: s ? toSlot(s) : undefined })}</button>`, stepBar(id, o, think) + (ask ? `<div class="four"><button class="btn two" data-a="still" data-id="${id}" data-f="still">Keep it here</button></div>` : ''))}${o ? unfold(id, ui.open.lv) : ''}</li>`; }
+  return `<li class="row k-${TH[id].sort} ${s ? s.w === 'arch' ? 'going' : 'kept' : ''} ${o ? 'isopen' : ''}" data-row="${id}">${o ? rail(id) : ''}${line(id, 1, `Move: ${TH[id].subj}`, `<button class="main" data-nav data-a="open" data-id="${id}" data-f="m:${id}" aria-expanded="${!!o}">${lineIn(id, { right, ask, think, slot: s ? toSlot(s) : undefined })}</button>`, stepBar(id, o, think) + (ask ? `<div class="four"><button class="btn two" data-a="still" data-id="${id}" data-f="still">Keep it here</button></div>` : ''))}${o ? unfold(id, ui.open.lv) : ''}</li>`; }
 
 /* ---------- Views ---------- */
+/* The tab already says where you are, so a page's heading is there for screen readers only. */
+const hid = (h, extra = '') => `${extra ? `<div class="head">${extra}` : ''}<h1 class="sr" tabindex="-1" data-f="h1">${h}</h1>${extra ? '</div>' : ''}`;
 const H = (h, p = '', extra = '') => `<div class="head"><h1 tabindex="-1" data-f="h1">${h}</h1>${p ? `<p class="mut">${p}</p>` : ''}${extra}</div>`;
-const quietLine = () => `<div class="quiets"><span>Waiting:</span>${Object.keys(PARTS).map(k => `<button class="quietline" data-a="go" data-v="waiting" data-part="${k}" data-f="q:${k}"><span>${PARTS[k]} ${inPart(k).length}</span></button>`).join('')}</div>`;
 const batchRows = () => { const out = []; for (const i of core.batch) { if (!folds(i)) { out.push([i]); continue; } const g = out.find(x => folds(x[0]) && TH[x[0]].who[0] === TH[i].who[0]); g ? g.push(i) : out.push([i]); } return out; };
 const destOf = id => core.sort[id];
 const destWords = s => s.w === 'day' ? `For ${wd(at(s.d)).slice(0, 3)} ${dm(at(s.d))}` : DEST[s.w][1];
@@ -752,69 +775,68 @@ const toSlot = (s, n) => `<span class="to">${ic(s.w === 'arch' ? 'arch' : 'check
 function sweepGroup(g) { const w = TH[g[0]].who[0], key = 'g:' + w, l = g.filter(destOf), o = ui.grp.includes(w), same = markOf(g);
   return `<li class="row fold k-b ${same === 'arch' ? 'going' : l.length === g.length ? 'kept' : ''} ${o ? 'isopen' : ''}" data-row="${esc(key)}">${line(key, g.length, `Move all ${g.length} from ${w}`, `<button class="main" data-nav data-a="grp" data-w="${esc(w)}" data-f="${esc(key)}" aria-expanded="${o}">${mark(g[0])}<span class="who"><span>${esc(w)}</span></span><span class="when">${same ? toSlot(destOf(g[0]), g.length) : l.length ? `<span class="to">${l.length} of ${g.length} marked</span>` : `<time>${when(last(g[0]))}</time>${ic('down', 'chev')}`}</span><span class="subj">${g.length} threads, folded together</span><span class="sum">${g.map(i => esc(TH[i].subj)).join('; ')}</span></button>`)}${o ? `<ul class="nest">${g.map(i => thread(i)).join('')}</ul>` : ''}</li>`; }
 const marked = () => core.batch.filter(destOf), sortedIn = () => marked().filter(i => destOf(i).w !== 'arch');
-const breakdown = l => [...SIX, 'reply'].map(w => [w, l.filter(i => destOf(i).w === w).length]).filter(x => x[1]).map(([w, n]) => `${DEST[w][2]} ${n}`).join(', ');
+const breakdown = l => SIX.map(w => [w, l.filter(i => destOf(i).w === w).length]).filter(x => x[1]).map(([w, n]) => `${DEST[w][2]} ${n}`).join(', ');
 /* The main button archives everything not sorted, so it owns up to the ones nobody has marked. */
 const unsaid = () => { const u = core.batch.length - marked().length, n = core.batch.length - sortedIn().length; return !u || !marked().length ? '' : u === n ? (n === 1 ? 'You haven’t marked that one' : `You haven’t marked those ${n}`) : `${u} of those you haven’t marked`; };
 const sweepFace = () => { const u = unsaid(); return u ? `<span>${sweepLabel()}<small>${u}</small></span>` : sweepLabel(); };
 const JUST = 'Just the ones I’ve decided', justBtn = c => unsaid() ? `<button class="${c}" data-a="decided" data-f="decided">${JUST}</button>` : '';
 const sweepLabel = () => { const n = core.batch.length, l = sortedIn(), k = l.length, now = l.every(i => destOf(i).w === 'read'); return !k ? `Archive all ${n}` : k === n ? (now ? `Send all ${n} to Now` : `Sort all ${n}`) : `Archive ${n - k}, ${now ? `${k} to Now` : `sort ${k}`}`; };
+const partHead = () => hid(PARTS[ui.part], `<nav class="parts" aria-label="Parts of Waiting">${Object.keys(PARTS).map(k => `<button data-a="go" data-v="waiting" data-part="${k}" data-f="part:${k}"${ui.part === k ? ' aria-current="page"' : ''}>${PARTS[k]} <b>${inPart(k).length}</b></button>`).join('')}</nav>`);
 const W = {
   think() { const m = meant(), ask = oldAsk(), rest = m.filter(i => i !== ask);
-    return H('Think', 'Things that need some thought, three at a time.') + `<main>${!m.length ? '<div class="todo"><h2>Nothing here</h2><p class="mut">When something needs some thought, move it to Think and it will come here.</p></div>'
+    return partHead() + `<main>${!m.length ? '<div class="todo"><h2>Nothing here</h2><p class="mut">When something needs some thought, move it to Think and it will come here.</p></div>'
       : `<ul class="rows">${(ui.all ? rest : core.trio).map(i => thread(i, { think: true })).join('')}</ul>`}
-${m.length > 3 ? `<div class="sechead">${!ui.all && rest.length > 3 ? '<button class="link" data-a="others" data-f="others">Show me three others</button>' : ''}<button class="link" data-a="all" data-f="all" aria-expanded="${ui.all}">${ui.all ? 'Show three at a time' : `See all ${m.length}`}</button></div>` : ''}
-${ask ? `<ul class="rows asks">${thread(ask, { ask: true, think: true })}</ul>` : ''}</main><aside>${aside()}</aside>`; },
+${m.length > 3 ? `<div class="sechead">${!ui.all && rest.length > 3 ? '<button class="link" data-a="others" data-f="others">Show me three others</button>' : ''}<button class="link" data-a="all" data-f="all" aria-expanded="${ui.all}">${ui.all ? 'Show three at a time' : 'See all'}</button></div>` : ''}
+${ask ? `<ul class="rows asks">${thread(ask, { ask: true, think: true })}</ul>` : ''}</main>`; },
   /* What could be done in a place, listed under that place. */
   moments() { const name = { listen: 'Headphones', desk: 'Desk' }, ask = oldAsk('moments');
-    return H('Moments', 'For when you’re in the right place.') + `<main>${inPart('moments').length ? '' : '<div class="todo"><p class="mut">Nothing here. Move something to Listen or Desk and it will wait here.</p></div>'}${['listen', 'desk'].map(k => [k, waits(k).filter(i => i !== ask)]).filter(x => x[1].length).map(([k, l]) => { const open = ui.mo.includes(k), some = open || l.length <= 6 ? l : l.slice(0, 5);
-      return `<section class="moment" aria-labelledby="mo-${k}"><div class="sechead"><h2 id="mo-${k}">${ic(k)}${name[k]} ${l.length}</h2><button class="btn" data-a="run" data-k="${k}" data-f="run:${k}">I’m there now<span class="sr">: ${name[k].toLowerCase()}</span></button></div><ul class="rows">${some.map(i => thread(i)).join('')}</ul>${l.length > 6 ? `<button class="link" data-a="more" data-k="${k}" data-f="more:${k}" aria-expanded="${open}">${open ? 'Show fewer' : `Show all ${l.length}`}</button>` : ''}</section>`; }).join('')}${ask ? `<ul class="rows asks">${thread(ask, { ask: true })}</ul>` : ''}</main><aside>${aside()}</aside>`; },
+    return partHead() + `<main>${inPart('moments').length ? '' : '<div class="todo"><p class="mut">Nothing here. Move something to Listen or Desk and it will wait here.</p></div>'}${['listen', 'desk'].map(k => [k, waits(k).filter(i => i !== ask)]).filter(x => x[1].length).map(([k, l]) => { const open = ui.mo.includes(k), some = open || l.length <= 6 ? l : l.slice(0, 5);
+      return `<section class="moment" aria-labelledby="mo-${k}"><div class="sechead"><h2 id="mo-${k}">${ic(k)}${name[k]}</h2><button class="btn" data-a="run" data-k="${k}" data-f="run:${k}">I’m there now<span class="sr">: ${name[k].toLowerCase()}</span></button></div><ul class="rows">${some.map(i => thread(i)).join('')}</ul>${l.length > 6 ? `<button class="link" data-a="more" data-k="${k}" data-f="more:${k}" aria-expanded="${open}">${open ? 'Show fewer' : `Show all ${l.length}`}</button>` : ''}</section>`; }).join('')}${ask ? `<ul class="rows asks">${thread(ask, { ask: true })}</ul>` : ''}</main>`; },
   back() { const days = coming(); let h = '';
-    days.forEach((i, n) => { if (!n || S(days[n - 1]).d !== S(i).d) h += (n ? '</ul>' : '') + `<h2 class="day">${esc(dayName(at(S(i).d))).replace(/^t/, 'T')}</h2><ul class="rows">`; h += thread(i); });
-    return H('Coming back', 'These return to Now on their day, or sooner if a reply comes.') + `<aside>${days.length ? calendar(false) : ''}${aside()}</aside><main class="coming">${h ? h + '</ul>' : '<div class="todo"><p class="mut">Nothing has a day yet.</p></div>'}</main>`; }
+    const t0 = d0(now()) * DAY, end = iso(t0 + 14 * DAY), on = d => days.filter(i => S(i).d === d).length, far = days.filter(i => S(i).d > end), tag = (d, x, y, l, n, c = '') => `<button ${c} data-a="today" data-d="${d}" data-f="day:${c ? 'later' : d}" aria-label="${l}, ${pl(n, 'thread')}">${x}<span>${y}<i aria-hidden="true">${n}</i></span></button>`;
+    const row = !days.length ? '' : `<div class="days" role="navigation" aria-label="Jump to a day"><div class="dl">${Array.from({ length: 14 }, (_, n) => { const t = t0 + (n + 1) * DAY, d = iso(t), x = `<small>${wd(t).slice(0, 3)}</small>`, y = new Date(t).getUTCDate(), c = on(d); return c ? tag(d, x, y, long(t), c) : `<span aria-hidden="true">${x}${y}</span>`; }).join('')}</div>${far.length ? tag(S(far[0]).d, '', 'Later', 'Later', far.length, 'class="later"') : ''}</div>`;
+    days.forEach((i, n) => { if (!n || S(days[n - 1]).d !== S(i).d) h += (n ? '</ul>' : '') + `<h2 class="day" tabindex="-1" data-day="${S(i).d}">${esc(dayName(at(S(i).d))).replace(/^t/, 'T')}</h2><ul class="rows">`; h += thread(i); });
+    return partHead() + `<main class="coming">${row}${h ? h + '</ul>' : '<div class="todo"><p class="mut">Nothing has a day yet. Give something a day and it will wait here.</p></div>'}</main>`; }
 };
 const V = {
   sweep() {
     if (!core.batch.length) { const s = core.sw, r = reads().length;
-      return [H('Sweep', '', quietLine()) + `<main><div class="finish"><h2 tabindex="-1" data-f="fin">That’s all the new mail</h2><p>${s.n ? `${pl(s.n, 'thread')} looked at: ${s.kept} sorted, ${s.arch} archived. Archived mail is in Everything, and search finds it.` : 'There’s nothing new to sweep.'}</p><div class="go"><button class="btn" data-a="go" data-v="read" data-f="fgo">${r ? `See the ${r} in Now` : 'Go to Now'}</button><button class="btn two" data-a="go" data-v="waiting">Look at Waiting</button></div></div></main>`, '']; }
-    const o = openId(), total = core.bn + cut(news().filter(i => !core.batch.includes(i))).length, n = news().length, k = sortedIn();
-    return [H('Which of these do you want?', '<span class="nohint">Click a card to open it, or choose where it goes. The rest get archived.</span><span class="hint">Tap to open, swipe left to move.</span>') +
-      `<main><ul class="rows sweep" aria-label="New threads, newest first">${batchRows().map(g => g.length > 1 ? sweepGroup(g) : thread(g[0])).join('')}</ul>${quietLine()}</main>
-<aside class="solo">${o ? panel(o) : ''}<div class="panel solo-wide"><h2>Batch ${core.bn} of ${total}</h2><div class="batches" aria-hidden="true">${Array.from({ length: total }, (_, i) => `<i class="${i + 1 < core.bn ? 'past' : i + 1 === core.bn ? 'now' : ''}"></i>`).join('')}</div><p class="mut">${core.batch.length} threads here, ${n - core.batch.length ? `${n - core.batch.length} after this` : 'and no more after this'}.</p>
-<button class="btn" data-a="sweep" data-f="sweepall">${sweepFace()}<kbd>E</kbd></button>${justBtn('link')}<p class="mut">${marked().length ? breakdown(marked()) : 'Nothing marked yet, and that’s fine.'}</p>${[...SIX, 'reply'].filter(w => k.some(i => destOf(i).w === w)).map(w => `<div><h3>${DEST[w][0]}</h3><ul class="keeping">${k.filter(i => destOf(i).w === w).map(i => `<li><b>${esc(TH[i].subj)}</b><span class="mut">${names(TH[i])}${w === 'day' ? `, ${long(at(destOf(i).d))}` : ''}</span></li>`).join('')}</ul></div>`).join('')}</div></aside>`,
-      o ? dock(o) : `${marked().length ? `<span class="why">${breakdown(marked())}</span>` : ''}${justBtn('just') || `<span class="mut" style="font-size:14px;line-height:1.25">Batch ${core.bn}<br>of ${total}</span>`}<button class="btn lead" data-a="sweep" data-f="dock">${sweepFace()}</button>`];
+      return [hid('Sweep') + `<main><div class="finish"><h2 tabindex="-1" data-f="fin">That’s all the new mail</h2><p>${s.n ? `${pl(s.n, 'thread')} looked at: ${s.kept} sorted, ${s.arch} archived.` : 'There’s nothing new to sweep.'}</p><div class="go">${r ? '<button class="btn" data-a="go" data-v="read" data-f="fgo">Go to Now</button>' : ''}<button class="btn ${r ? 'two' : ''}" data-a="go" data-v="waiting"${r ? '' : ' data-f="fgo"'}>Look at Waiting</button></div></div></main>`, '']; }
+    const o = openId(), total = core.bn + cut(news().filter(i => !core.batch.includes(i))).length;
+    return [hid('Sweep') +
+      `<main><ul class="rows sweep" aria-label="New threads, newest first">${batchRows().map(g => g.length > 1 ? sweepGroup(g) : thread(g[0])).join('')}</ul></main>
+<aside class="solo"><div class="panel solo-wide"><h2>Batch ${core.bn} of ${total}</h2>
+<button class="btn" data-a="sweep" data-f="sweepall">${sweepFace()}<kbd>E</kbd></button>${justBtn('link')}${marked().length ? `<p class="mut">${breakdown(marked())}</p>` : ''}</div></aside>`,
+      `${marked().length ? `<span class="why">${breakdown(marked())}</span>` : ''}${justBtn('just') || `<span class="mut" style="font-size:14px;line-height:1.25">Batch ${core.bn}<br>of ${total}</span>`}<button class="btn lead" data-a="sweep" data-f="dock">${sweepFace()}</button>`];
   },
   read() { const l = reads();
-    if (!l.length) return [H('Now', '', quietLine()) + `<main><div class="finish"><h2 tabindex="-1" data-f="fin">You’ve been through everything here</h2><p>${news().length ? `${news().length} new threads are there to sweep when you want them.` : 'There’s nothing else new. What’s left is waiting for a time or a place that suits it.'}</p><div class="go"><button class="btn" data-f="fgo" data-a="go" data-v="${news().length ? 'sweep' : 'waiting'}">${news().length ? 'Go to Sweep' : 'Look at Waiting'}</button></div></div></main>`, ''];
+    if (!l.length) return [hid('Now') + `<main><div class="finish"><h2 tabindex="-1" data-f="fin">You’ve been through everything here</h2><p>${news().length ? 'There’s new mail to sweep when you want it.' : 'There’s nothing else new. What’s left is waiting for a time or a place that suits it.'}</p><div class="go">${news().length ? '<button class="btn" data-f="fgo" data-a="go" data-v="sweep">Go to Sweep</button>' : ''}<button class="btn ${news().length ? 'two' : ''}"${news().length ? '' : ' data-f="fgo"'} data-a="go" data-v="waiting">Look at Waiting</button></div></div></main>`, ''];
     const today = l.filter(i => S(i).ret === iso(now())), before = l.filter(i => S(i).ret && !today.includes(i)), rest = l.filter(i => !S(i).ret), o = openId();
-    return [H(`${l.length} for now`, 'Newest first. Each one opens where it is.', quietLine()) + `<main>${[['Back today', today], ['Came back earlier', before], [today.length || before.length ? 'The rest' : '', rest]].filter(x => x[1].length).map(([t, x]) => `${t ? `<h2 class="day">${t}</h2>` : ''}<ul class="rows">${x.map(i => thread(i)).join('')}</ul>`).join('')}</main><aside>${o ? panel(o) : `<div class="panel solo-wide"><button class="btn" data-a="open" data-id="${l[0]}">Start at the top</button><p class="mut">Moving an open card opens the next one.</p></div>`}</aside>`, o ? dock(o) : ''];
+    return [hid('Now') + `<main>${[['Back today', today], ['Came back earlier', before], [today.length || before.length ? 'The rest' : '', rest]].filter(x => x[1].length).map(([t, x]) => `${t ? `<h2 class="day">${t}</h2>` : ''}<ul class="rows">${x.map(i => thread(i)).join('')}</ul>`).join('')}</main>`, ''];
   },
-  waiting() { if (core.run) return V.run(); const p = ui.part;
-    const nav = `<nav class="parts" aria-label="Parts of Waiting">${Object.keys(PARTS).map(k => `<button data-a="go" data-v="waiting" data-part="${k}" data-f="part:${k}"${p === k ? ' aria-current="page"' : ''}>${PARTS[k]} <b>${inPart(k).length}</b></button>`).join('')}</nav>`;
-    return [W[p]().replace('<div class="head">', () => '<div class="head">' + nav), openId() ? dock(openId()) : '']; },
+  waiting() { if (core.run) return V.run(); return [W[ui.part](), '']; },
   run() { const r = core.run, back = `<button class="link" data-a="stop" data-f="stop">${ic('back')}Back to Moments</button>`;
     if (!r.left.length) return [H(WAITS[r.k]) + `<main><div class="finish"><h2 tabindex="-1" data-f="fin">That’s the last of them</h2><p>Nothing is waiting here now.</p><button class="btn" data-a="stop" data-f="fgo">Back to Moments</button></div></main>`, ''];
-    return [H(WAITS[r.k], r.left.length > 1 ? `${r.left.length} here. The next one opens when you move this on.` : 'Just this one.', back) + `<main><ul class="rows">${r.left.map(i => thread(i)).join('')}</ul></main><aside>${aside()}</aside>`, openId() ? dock(openId()) : ''];
+    return [H(WAITS[r.k], '', back) + `<main><ul class="rows">${r.left.map(i => thread(i)).join('')}</ul></main>`, ''];
   },
-  everything() { const list = found(), n = ORDER.length, c = p => ids(i => S(i).p === p).length, o = openId();
+  everything() { const list = found(), o = openId();
     let h = '', prev;
     for (const i of list) { const t = last(i), g = ago(t) < 1 ? 'Today' : ago(t) === 1 ? 'Yesterday' : new Date(t).getUTCMonth() === 11 ? (ago(t) < 7 ? 'Earlier this week' : 'Earlier in December') : MO[new Date(t).getUTCMonth()]; if (g !== prev) { h += (prev ? '</ul>' : '') + `<h2 class="day">${g}</h2><ul class="rows">`; prev = g; } h += thread(i, { right: `<span class="where">${esc(whereIs(i))}</span>` }); }
-    return [H('Everything', ui.filt === 'notes' ? 'Notes you wrote, and mail you wrote a note on.' : `All ${n} threads, mail and notes, by date, with where each one is now.`) + `<aside><div class="places" role="group" aria-label="Show">${[['all', 'All', n], ['new', 'Sweep', c('new')], ['read', 'Now', c('read')], ['waiting', 'Waiting', c('waiting')], ['arch', 'Archived', c('arch')], ['notes', 'Notes', ids(noted).length]].map(([k, l, x]) => `<button data-a="filt" data-k="${k}" data-f="filt:${k}" aria-pressed="${ui.filt === k}">${l}<span>${x}</span></button>`).join('')}</div>${o ? panel(o) : ''}</aside>
-<main><div class="find">${ic('search')}<label class="sr" for="q">Search all mail</label><input id="q" type="search" data-f="q" placeholder="Search all mail" value="${esc(ui.q)}" autocomplete="off"></div><p class="mut" id="found" role="status">${ui.q ? `${pl(list.length, 'thread')} found${ui.filt === 'all' ? ', in any place' : ''}` : ''}</p>${h ? h + '</ul>' : `<p style="padding:20px 0">Nothing matches${ui.filt === 'all' ? '' : ' here. Try All'}.</p>`}</main>`, o ? dock(o) : ''];
+    return [hid('Everything') + `<aside><div class="places" role="group" aria-label="Show">${[['all', 'All'], ['new', 'Sweep'], ['read', 'Now'], ['waiting', 'Waiting'], ['arch', 'Archived', ids(i => S(i).p === 'arch').length], ['notes', 'Notes', ids(noted).length]].map(([k, l, x]) => `<button data-a="filt" data-k="${k}" data-f="filt:${k}" aria-pressed="${ui.filt === k}">${l}${x === undefined ? '' : `<span>${x}</span>`}</button>`).join('')}</div></aside>
+<main><div class="find">${ic('search')}<label class="sr" for="q">Search all mail</label><input id="q" type="search" data-f="q" placeholder="Search all mail" value="${esc(ui.q)}" autocomplete="off"></div><p class="mut" id="found" role="status">${ui.q ? `${pl(list.length, 'thread')} found${ui.filt === 'all' ? ', in any place' : ''}` : ''}</p>${h ? h + '</ul>' : `<p style="padding:20px 0">Nothing matches${ui.filt === 'all' ? '' : ' here. Try All'}.</p>`}</main>`, ''];
   }
 };
-const whereIs = i => { const s = S(i); return { new: 'In Sweep', read: 'In Now', arch: 'Archived' }[s.p] || (s.w === 'day' ? `Waiting for ${dayName(at(s.d))}` : { listen: 'Waiting: somewhere to listen', desk: 'Waiting: at your desk', reply: `Waiting for ${s.wf}, until ${dayName(at(s.d || iso(now())))}`, think: 'In Think' }[s.w]); };
+const whereIs = i => { const s = S(i); return { new: 'In Sweep', read: 'In Now', arch: 'Archived' }[s.p] || (s.w === 'day' ? `Coming back ${onDay(s.d)}` : { listen: 'Waiting: somewhere to listen', desk: 'Waiting: at your desk', think: 'In Think' }[s.w]); };
 const noted = i => own(i) || msgs(i).some(isNote);
 const found = () => { const w = ui.q.toLowerCase().split(/\s+/).filter(Boolean); return ids(i => (ui.filt === 'all' || (ui.filt === 'notes' ? noted(i) : S(i).p === ui.filt)) && (!w.length || (h => w.every(x => h.includes(x)))([...TH[i].who, TH[i].subj, sumOf(i), S(i).s, TH[i].sort === 'n' ? state(i).text : '', ...msgs(i).map(m => m[0] + ' ' + m[2] + (m[3]?.rich ? WALKS.flat().join(' ') + ' berry slice' : ''))].join(' ').toLowerCase()))).sort((a, b) => last(b) - last(a)); };
-/* The open card's boxes: in the margin on a wide screen, in the bar at the bottom on a small one. */
-const panel = id => `<div class="panel solo-wide"><h2>Move this to</h2><div class="acts boxes" role="group" aria-label="Move this to">${boxes(id, 'o', true)}</div></div>`;
-const aside = () => openId() ? panel(openId()) : '';
-const dock = id => `<div class="boxes bar6" role="group" aria-label="Move this to">${boxes(id, 'o')}</div>`;
 /* Two weeks, Monday first when picking would confuse nobody: it starts from today instead, so the first cell is always now. */
-function calendar(pick) { let h = ''; const t0 = d0(now()) * DAY;
-  for (let n = 0; n < 14; n++) { const t = t0 + n * DAY, d = new Date(t).getUTCDate(), c = coming().filter(i => d0(at(S(i).d)) === d0(t)).length, inner = `<small>${wd(t).slice(0, 3)}</small>${d}`;
-    h += pick ? (n ? `<button data-a="setday" data-d="${iso(t)}" aria-label="${long(t)}">${inner}</button>` : `<span class="today" aria-label="Today">${inner}</span>`) : `<span class="${c ? 'has' : n ? '' : 'today'}"${c ? ` title="${pl(c, 'thread')}"` : ''}>${inner}</span>`; }
-  return `<div class="cal"${pick ? '' : ' aria-hidden="true"'}>${h}</div>`; }
+function calendar() { let h = ''; const t0 = d0(now()) * DAY;
+  for (let n = 0; n < 14; n++) { const t = t0 + n * DAY, inner = `<small>${wd(t).slice(0, 3)}</small>${new Date(t).getUTCDate()}`;
+    h += n ? `<button data-a="setday" data-d="${iso(t)}" aria-label="${long(t)}">${inner}</button>` : `<span class="today" aria-label="Today">${inner}</span>`; }
+  return `<div class="cal">${h}</div>`; }
 
+/* How far down the screen the tabs reach, with the row of days when it's there. */
+const lid = () => $('header').offsetHeight + ($('.days')?.offsetHeight || 0);
 /* ---------- Drawing the page, and moving things to where they went ---------- */
 const calm = matchMedia('(prefers-reduced-motion:reduce)');
 const shown = f => $$(`[data-f="${CSS.escape(f)}"]`).find(e => e.getClientRects().length && !e.closest('[inert]'));
@@ -836,14 +858,27 @@ function render(o = {}) {
   if (drawn !== spot()) scrollTo(0, ui.scroll[spot()] || 0);
   if (o.top) scrollTo(0, 0);
   if (o.anchor) { const e = $(`[data-row="${CSS.escape(o.anchor)}"]`); if (e && y0 !== undefined) scrollBy(0, e.getBoundingClientRect().top - y0); }
-  if (keepF) { const e = shown(keepF) || (o.focus && (shown('fgo') || shown('h1'))); if (e && e !== document.activeElement) { e.focus({ preventScroll: !o.reveal }); if (o.reveal) { const r = e.getBoundingClientRect(), top = $('header').offsetHeight; if (r.top < top + 8 || r.bottom > innerHeight - 100) e.scrollIntoView({ block: 'center' }); } if (sel != null && e.setSelectionRange && a?.dataset?.f === keepF) try { e.setSelectionRange(sel, sel); } catch {} } }
+  if (keepF) { const e = shown(keepF) || (o.focus && (shown('fgo') || shown('h1'))); if (e && e !== document.activeElement) { e.focus({ preventScroll: !o.reveal }); if (o.reveal) { const r = e.getBoundingClientRect(), top = lid(); if (r.top < top + 8 || r.bottom > innerHeight - 100) e.scrollIntoView({ block: 'center' }); } if (sel != null && e.setSelectionRange && a?.dataset?.f === keepF) try { e.setSelectionRange(sel, sel); } catch {} } }
   if (move) { const ease = { duration: 230, easing: 'cubic-bezier(.2,.7,.3,1)' };
     $$('[data-row]').forEach(e => { const w = had[e.dataset.row]; if (w) { delete had[e.dataset.row]; const d = w[0].top - e.getBoundingClientRect().top; if (Math.abs(d) > 1 && Math.abs(d) < 1500 && !o.top) e.animate([{ transform: `translateY(${d}px)` }, { transform: 'none' }], ease); } else if (Object.keys(had).length || o.reveal) e.animate([{ opacity: 0, transform: 'translateX(-28px)' }, { opacity: 1, transform: 'none' }], ease); });
     if (!o.reveal) Object.values(had).filter(([, e]) => !e.isConnected && !e.parentElement?.closest('[data-row]')).forEach(([r, e]) => { const g = e.cloneNode(true); g.removeAttribute('data-row'); g.querySelectorAll('[id],[data-f],[data-nav]').forEach(x => { x.removeAttribute('id'); x.removeAttribute('data-f'); x.removeAttribute('data-nav'); }); g.inert = true; g.setAttribute('aria-hidden', 'true'); Object.assign(g.style, { position: 'absolute', zIndex: 5, listStyle: 'none', margin: 0, top: r.top + scrollY + 'px', left: r.left + 'px', width: r.width + 'px', height: Math.min(r.height, 260) + 'px', overflow: 'hidden', pointerEvents: 'none' }); document.body.append(g); g.animate([{ opacity: 1 }, { opacity: 0, transform: 'translateX(40px)' }], { ...ease, fill: 'forwards' }).finished.finally(() => g.remove()); }); }
-  drawn = spot(); spy(); save();
+  drawn = spot(); mayTop(); spy(); save();
 }
 /* The time line follows the message you're at. */
-function spy() { const t = $('.time'); if (!t) return; const top = $('header').offsetHeight + 90; let c = 0; $$('.convo.tl .msg').forEach((m, i) => { if (m.getBoundingClientRect().top < top) c = i; }); t.querySelectorAll('button').forEach((b, i) => i === c ? b.setAttribute('aria-current', 'true') : b.removeAttribute('aria-current')); }
+function spy() { ride(); const t = $('.time'); if (!t) return; const top = $('header').offsetHeight + 90; let c = 0; $$('.convo.tl .msg').forEach((m, i) => { if (m.getBoundingClientRect().top < top) c = i; }); t.querySelectorAll('button').forEach((b, i) => i === c ? b.setAttribute('aria-current', 'true') : b.removeAttribute('aria-current')); }
+/* The bottom of the screen belongs to one thing at a time: an open card's boxes while they're there, otherwise the batch's own bar. Neither is there while you type. */
+let quietT; const typingIn = () => !!document.activeElement?.matches?.('.isopen textarea, .isopen input');
+/* Marks the day in view, and leaves room for the last one to reach the top. */
+const mayTop = () => { const m = $('main.coming'), l = m && [...m.querySelectorAll('.day')].at(-1); if (!l) return; m.style.paddingBottom = ''; const need = l.getBoundingClientRect().top + scrollY - lid() - 8 - (document.documentElement.scrollHeight - innerHeight); m.style.paddingBottom = Math.max(0, Math.ceil(need)) + 'px'; };
+function follow(card) { const w = $('.days'); if (!w) return; const top = $('header').offsetHeight, r = card?.getBoundingClientRect(); w.classList.toggle('off', !!r && card.querySelector('.pin').classList.contains('on') && r.bottom > top + 20);
+  const l = $$('.coming .day'), h = l.filter(x => x.getBoundingClientRect().top <= lid() + 40).at(-1) || l[0], b = [...w.querySelectorAll('button')].filter(x => x.dataset.d <= h.dataset.day).at(-1), was = w.querySelector('[aria-current]');
+  if (b === was) return; was?.removeAttribute('aria-current'); b.setAttribute('aria-current', 'true'); const z = w.querySelector('.dl'), u = z.getBoundingClientRect(), v = b.getBoundingClientRect(); if (z.contains(b)) z.scrollLeft += v.left < u.left ? v.left - u.left : v.right > u.right ? v.right - u.right : 0; }
+function ride() { const id = openId(), e = id && $(`[data-row="${id}"]`), b = e?.querySelector('.cardbar'), dk = $('#dock'), body = document.body.classList, H = innerHeight;
+  if (typingIn()) { clearTimeout(quietT); quietT = null; body.add('typing'); } else if (body.contains('typing') && !quietT) quietT = setTimeout(() => { quietT = null; if (!typingIn()) { body.remove('typing'); ride(); } }, 350);
+  const r = b?.getBoundingClientRect(), slack = dk.classList.contains('away') ? 16 : 0, low = !!r && r.top < H + slack && r.bottom > H - (dk.offsetHeight || 80) - slack;
+  dk.classList.toggle('away', low || body.contains('typing')); body.toggle('held', low); b?.classList.toggle('stuck', low && Math.abs(r.bottom - H) < 60 && e.getBoundingClientRect().bottom > r.bottom + 1);
+  if (e) { const pin = e.querySelector('.pin'); pin.classList.toggle('on', e.querySelector('.line').getBoundingClientRect().bottom <= $('header').offsetHeight + 4); } follow(e); }
+document.addEventListener('focusin', () => ride()); document.addEventListener('focusout', () => setTimeout(ride)); addEventListener('resize', () => { mayTop(); ride(); });
 let ticking; addEventListener('scroll', () => { if (!ticking) { ticking = true; requestAnimationFrame(() => { ticking = false; spy(); }); } }, { passive: true });
 
 /* ---------- Saving in this browser ---------- */
@@ -855,21 +890,18 @@ addEventListener('pagehide', () => { try { ui.scroll[spot()] = scrollY; localSto
 function go(v, o = {}) { ui.tray = null; ui.noting = null; const part = o.part || ui.part; if (v === ui.view && part === ui.part && !core.run) { render({ focus: o.focus }); return; } ui.scroll[spot()] = scrollY; core.run = null; ui.view = v; ui.part = part; ui.edit = null; if (v === 'waiting' && ui.open?.v === v) ui.open = null; setHash(); $('#toast').hidden = true; render({ focus: o.focus ?? 'h1' }); }
 const markRead = () => { const o = ui.open; if (o && o.lv === maxLv(o.id) && S(o.id).p === 'read') S(o.id).r = msgs(o.id).length; };
 /* Brings what was just unfolded into view, never past its own first line. Closing puts the page back. */
-function reveal(id) { const e = $(`[data-row="${id}"]`); if (!e) return; e.getAnimations().forEach(x => x.finish()); const r = e.getBoundingClientRect(), n = Math.min(r.bottom - innerHeight + 90, r.top - $('header').offsetHeight - 12); if (n > 0) scrollBy({ top: n, behavior: calm.matches ? 'auto' : 'smooth' }); }
-function openThread(id, lv = 1) { ui.nudging = null; ui.tray = null; ui.noting = null; const e = $(`[data-row="${id}"]`); if (ui.open && ui.open.id !== id) markRead(); ui.open = { v: ui.view, id, lv }; ui.back = e ? { id, y: e.getBoundingClientRect().top } : null; ui.sent = null; ui.would = null; render({ anchor: id, focus: 'm:' + id }); reveal(id); }
-function closeThread() { const id = ui.open.id, y = ui.back?.id === id ? ui.back.y : undefined; markRead(); ui.open = null; render({ anchor: id, y, focus: 'm:' + id }); }
-/* Starts, changes or carries on a wait, wherever it's asked from. */
-function waitFor(id, d, same, first) { const s = S(id), say = `Waiting for ${same && s.wf || waitee(id)}. Back ${dayName(d ? at(d) : now() + 7 * DAY).replace(/^([A-Z])/, 'on $1')} if there’s nothing`;
-  leave(id, say, () => { first?.(); wait(id, 'reply', d, same); }, { change: id }); }
+function reveal(id) { const e = $(`[data-row="${id}"]`); if (!e) return; e.getAnimations().forEach(x => x.finish()); const r = e.getBoundingClientRect(), n = Math.min(r.bottom - innerHeight + 12, r.top - lid() - 12); if (n > 0) scrollBy({ top: n, behavior: calm.matches ? 'auto' : 'smooth' }); }
+function openThread(id, lv = 1) { ui.tray = null; ui.noting = null; const e = $(`[data-row="${id}"]`); if (ui.open && ui.open.id !== id) markRead(); ui.open = { v: ui.view, id, lv }; ui.back = e ? { id, y: e.getBoundingClientRect().top } : null; ui.sent = null; ui.would = null; render({ anchor: id, focus: 'm:' + id }); reveal(id); }
+const topOf = id => { const e = $(`[data-row="${id}"]`); return e ? Math.max(e.getBoundingClientRect().top, lid() + 8) : undefined; };
+function closeThread() { const id = ui.open.id, y = ui.back?.id === id ? ui.back.y : topOf(id); markRead(); ui.open = null; render({ anchor: id, y, focus: 'm:' + id }); }
 const SENT = { read: 'Moved to Now', listen: 'Moved to Moments, for headphones', desk: 'Moved to Moments, for your desk', think: 'Moved to Think', arch: 'Archived' };
 /* What every box does, outside Sweep. */
-function move(id, w, d) { const s = S(id), b = s.bk, fresh = s.p === 'new', r = s.r, ask = ['think', 'moments'].find(k => oldAsk(k) === id), at0 = here(id); if (w === at0 && w !== 'reply' && w !== 'day') return;
-  if (w === 'reply') { const go = ui.sent !== id && (b?.why === 'none' || b?.why === 'other'); return waitFor(id, go && b.why === 'other' && b.d > iso(now()) ? b.d : null, go); }
-  leave(id, `${w === 'day' ? `Back in Now ${dayName(at(d)).replace(/^([A-Z])/, 'on $1')}` : SENT[w]}: ${short(id)}`, () => { if (ask) core[ask === 'think' ? 'asked' : 'askM'] = core.day;
-    if (w === 'arch') archive(id); else if (w === 'read') toRead(id); else { wait(id, w, d); if (b?.from === w) s.since = b.since; } if (fresh && w !== 'arch') S(id).r = r; }, w === 'day' ? { change: id } : undefined); }
+function move(id, w, d) { const s = S(id), b = s.bk, fresh = s.p === 'new', r = s.r, ask = ['think', 'moments'].find(k => oldAsk(k) === id), at0 = here(id); if (w === at0 && w !== 'day') return;
+  leave(id, `${w === 'day' ? `Back in Now ${onDay(d)}` : SENT[w]}: ${short(id)}`, () => { if (ask) core[ask === 'think' ? 'asked' : 'askM'] = core.day;
+    if (w === 'arch') archive(id); else if (w === 'read') toRead(id); else { wait(id, w, d); if (b?.from === w && w !== 'day') s.since = b.since; } if (fresh && w !== 'arch') S(id).r = r; }, w === 'day' ? { change: id } : undefined); }
 /* The card goes, and if it was open the next one opens in the same spot. One that still belongs on this page stays as it was. */
 function leave(id, label, fn, o) { ui.tray = null;
-  const l = $$('main [data-row]').map(e => e.dataset.row).filter(i => TH[i]), n = l.indexOf(id), wasOpen = openHere(id), e = $(`[data-row="${id}"]`), y = e && Math.max(e.getBoundingClientRect().top, $('header').offsetHeight + 8);
+  const l = $$('main [data-row]').map(e => e.dataset.row).filter(i => TH[i]), n = l.indexOf(id), wasOpen = openHere(id), e = $(`[data-row="${id}"]`), y = e && Math.max(e.getBoundingClientRect().top, lid() + 8);
   act(label, fn, o); ui.sent = ui.would = ui.noting = ui.edit = null;
   const next = [l[n + 1], l[n - 1]].find(i => i && inView(i));
   if (inView(id)) return render({ anchor: id, focus: 'm:' + id });
@@ -881,11 +913,11 @@ function setTray(key) { const was = ui.tray; ui.tray = key;
   $$('.line').forEach(l => { const b = l.querySelector('[data-a=tray]'), t = l.querySelector('.tray'); if (!t) return; const on = b.dataset.k === key; l.classList.remove('drag'); l.classList.toggle('out', on); l.querySelector('.face').style.transform = ''; b.setAttribute('aria-expanded', on); if (!on && t.contains(document.activeElement)) b.focus({ preventScroll: true }); t.inert = !on; });
   if (was !== key) save(); }
 const idsIn = k => k.startsWith('g:') ? core.batch.filter(i => folds(i) && TH[i].who[0] === k.slice(2)) : [k];
-function sortTo(g, w, d = null) { g.forEach(i => { if (w) core.sort[i] = { w, d }; else delete core.sort[i]; }); $('#live').textContent = `${w ? destWords({ w, d }) : 'Not marked'}${g.length > 1 ? `, all ${g.length}` : ''}. The main button now says: ${sweepLabel()}. ${unsaid()}`; const t = ui.tray, o = openId(); ui.tray = ui.sent = null; if (g.includes(o)) { ui.open = null; render({ anchor: o, focus: 'm:' + o }); } else render(t ? { focus: 'tr:' + t } : {}); }
+function sortTo(g, w, d = null) { g.forEach(i => { if (w) core.sort[i] = { w, d }; else delete core.sort[i]; }); $('#live').textContent = `${w ? destWords({ w, d }) : 'Not marked'}${g.length > 1 ? `, all ${g.length}` : ''}. The main button now says: ${sweepLabel()}. ${unsaid()}`; const t = ui.tray, o = openId(); ui.tray = ui.sent = null; if (g.includes(o)) { const y = topOf(o); ui.open = null; render({ anchor: o, y, focus: 'm:' + o }); } else render(t ? { focus: 'tr:' + t } : {}); }
 /* Acts on the given threads of this batch. Any left undecided start the next batch, topped up to about a dozen. */
 function commit(b) { const to = copy(core.sort), k = b.filter(i => to[i] && to[i].w !== 'arch'), n = b.length - k.length, left = core.batch.filter(i => !b.includes(i)), how = breakdown(k);
   act([n && `Archived ${n}`, k.length && `Sorted ${k.length}: ${how}`, left.length && `${left.length} still here`].filter(Boolean).join('. '), () => {
-    [...b].reverse().forEach(i => { const s = to[i], r = S(i).r; if (!s || s.w === 'arch') archive(i); else if (s.w === 'read') toRead(i); else { wait(i, s.w, s.d); if (s.w !== 'reply') S(i).r = r; } });
+    [...b].reverse().forEach(i => { const s = to[i], r = S(i).r; if (!s || s.w === 'arch') archive(i); else if (s.w === 'read') toRead(i); else { wait(i, s.w, s.d); S(i).r = r; } });
     core.sw = { n: core.sw.n + b.length, kept: core.sw.kept + k.length, arch: core.sw.arch + n }; core.sort = {};
     if (left.length) { let rest = news().filter(i => !left.includes(i)); core.batch = left; core.bn++; while (rest.length && core.batch.length < 13) { const x = rest[0], g = folds(x) ? rest.filter(i => folds(i) && TH[i].who[0] === TH[x].who[0]) : [x]; core.batch = [...core.batch, ...g]; rest = rest.filter(i => !g.includes(i)); } } });
   ui.open = null; ui.grp = []; ui.tray = null; render({ top: true, focus: core.batch.length ? 'h1' : 'fgo' }); }
@@ -902,16 +934,17 @@ const A = {
   msg({ id, i }) { const m = ui.msg[id] ||= {}; m[i] = $(`[data-f="msg:${id}:${i}"]`).getAttribute('aria-expanded') !== 'true'; render({ still: true }); },
   jump({ id, i }) { (ui.msg[id] ||= {})[i] = true; render({ still: true }); $(`#msg-${id}-${i}`).scrollIntoView({ block: 'start', behavior: calm.matches ? 'auto' : 'smooth' }); },
   orig({ id }) { tog(ui.orig, id); render({ still: true }); }, would({ id }) { ui.would = id; render({ still: true }); },
-  change({ id }) { askDay(S(id).w === 'day' ? { move: id } : { wait: id }); }, setwait({ id, d }) { waitFor(id, d, true); },
-  nudge({ id }) { ui.nudging = id; ui.draft[id] ||= `Hi ${TH[id].sort === 'p' ? S(id).wf : 'there'}, just checking this one didn’t get lost. No rush if you’re still working on it.`; A.reply({ id }); },
-  setday({ d }) { const t = dayFor; if (t.note) return A.addnote({ w: 'day', d }); shut(); if (t.wait) waitFor(t.wait, d, S(t.wait).wf); else if (t.sweep) sortTo(t.sweep, 'day', d); else move(t.move, 'day', d); },
+  change({ id }) { askDay({ move: id }); }, backon({ id, d }) { ui.view === 'sweep' ? sortTo([id], 'day', d) : move(id, 'day', d); },
+  nudge({ id }) { ui.draft[id] ||= `Hi ${TH[id].sort !== 'p' ? 'there' : whom(id) === 'anyone' ? 'all' : whom(id)}, just checking this one didn’t get lost. No rush if you’re still working on it.`; A.reply({ id }); },
+  setday({ d }) { const t = dayFor; if (t.note) return A.addnote({ w: 'day', d }); shut(); if (t.sweep) sortTo(t.sweep, 'day', d); else move(t.move, 'day', d); },
+  today({ d }) { const h = $(`.coming [data-day="${d}"]`); h.focus({ preventScroll: true }); h.classList.remove('here'); void h.offsetWidth; h.classList.add('here'); scrollBy({ top: h.getBoundingClientRect().top - lid() - 8, behavior: calm.matches ? 'auto' : 'smooth' }); },
   tray({ k }) { setTray(ui.tray === k ? null : k); },
   jot({ id }) { ui.noting = id; ui.sent = null; if (!openHere(id)) ui.open = { v: ui.view, id, lv: maxLv(id) }; render({ still: true, focus: 'jot' }); shown('jot')?.scrollIntoView({ block: 'center' }); },
   nojot({ id }) { ui.noting = null; delete ui.draft['n' + id]; render({ still: true, focus: 'jotb:' + id }); },
   compose() { modal(top3('Add a note') + `<div id="newnote"><label class="sr" for="nt">Your note</label><textarea id="nt" rows="4" placeholder="What’s on your mind?">${esc(ui.draft.note || '')}</textarea><p class="mut" id="nh" role="status">The first line is the title. Only you see it.</p><h3>Save it to</h3><div class="boxes bar6 pick">${SIX.slice(0, 5).map(w => `<button data-a="addnote" data-w="${w}">${ic(DEST[w][3])}<span>${DEST[w][0]}</span></button>`).join('')}</div></div>`); $('#nt').focus(); },
   addnote({ w, d }) { const v = (ui.draft.note || '').trim(); if (!v) { $('#nh').textContent = 'Write something first, then choose where it goes.'; return $('#nt').focus(); }
     if (w === 'day' && !d) return askDay({ note: true });
-    const [title, ...rest] = v.split('\n'), id = 'u' + (1 + Math.max(0, ...Object.keys(core.t).map(i => +i.match(/^u(\d+)$/)?.[1] || 0))), where = w === 'read' ? 'in Now' : w === 'think' ? 'in Think' : w === 'day' ? `back in Now ${dayName(at(d)).replace(/^([A-Z])/, 'on $1')}` : destWords({ w }).toLowerCase();
+    const [title, ...rest] = v.split('\n'), id = 'u' + (1 + Math.max(0, ...Object.keys(core.t).map(i => +i.match(/^u(\d+)$/)?.[1] || 0))), where = w === 'read' ? 'in Now' : w === 'think' ? 'in Think' : w === 'day' ? `back in Now ${onDay(d)}` : destWords({ w }).toLowerCase();
     if (dlg.open) shut(); const e = ui.open && $(`[data-row="${ui.open.id}"]`) ? ui.open.id : $$('main [data-row]').find(x => x.getBoundingClientRect().bottom > $('header').offsetHeight)?.dataset.row;
     act(`Noted, ${where}: ${title.length > 38 ? title.slice(0, 36).trimEnd() + '…' : title}`, () => { core.t[id] = { p: 'read', w: null, d: null, s: '', since: null, r: 1, x: [], ret: null, k: null, nt: { title, text: rest.join('\n').trim(), at: `${iso(now())} 10:05` } }; adopt(); if (w !== 'read') wait(id, w, d || null); });
     delete ui.draft.note; render({ anchor: scrollY > 40 ? e : undefined, focus: from }); },
@@ -923,18 +956,17 @@ const A = {
   step({ id }) { ui.edit = id; render({ still: true, focus: 'step:' + id }); shown('step:' + id)?.select?.(); }, noedit({ id }) { ui.edit = null; delete ui.draft['s' + id]; render({ still: true, focus: 'ed:' + id }); },
   still({ id }) { act(`Kept: ${short(id)}`, () => { S(id).k = iso(now()); core[S(id).w === 'think' ? 'asked' : 'askM'] = core.day; }); ui.open = openHere(id) ? null : ui.open; render({ focus: 'h1' }); },
   filt({ k }) { ui.filt = k; render({ still: true }); },
-  tomorrow() { const d = iso(now() + DAY), ans = ids(i => S(i).p === 'waiting' && S(i).w !== 'day' && TH[i].later && !S(i).x.some(m => m[2] === TH[i].later[2])), due = coming().filter(i => S(i).d <= d && !ans.includes(i)), n = due.length + ans.length;
-    const c = { day: due.filter(i => S(i).w === 'day').length, reply: ans.filter(i => S(i).w === 'reply').length, none: due.filter(i => S(i).w === 'reply').length, fresh: ans.filter(i => S(i).w !== 'reply').length };
-    const why = [c.day && `${c.day} for today`, c.reply && pl(c.reply, 'reply', 'replies'), c.none && `${c.none} with no reply`, c.fresh && pl(c.fresh, 'new message')].filter(Boolean).join(', ');
+  tomorrow() { const d = iso(now() + DAY), ans = ids(i => S(i).p === 'waiting' && TH[i].later && !S(i).x.some(m => m[2] === TH[i].later[2])), due = coming().filter(i => S(i).d <= d && !ans.includes(i)), n = due.length + ans.length;
+    const yes = l => l.filter(i => unanswered(i).length).length, c = { none: yes(due), reply: yes(ans) };
+    const why = [due.length - c.none && `${due.length - c.none} for today`, c.reply && pl(c.reply, 'reply', 'replies'), c.none && `${c.none} with no reply`, ans.length - c.reply && pl(ans.length - c.reply, 'new message')].filter(Boolean).join(', ');
     act(`${long(now() + DAY)}. ${n ? `${n} came back: ${why}` : 'Nothing was due back'}`, () => { core.day++;
-      due.forEach(i => { const s = S(i), quiet = s.w === 'reply', since = s.since, asked = quiet ? askedOf(i) : null; toRead(i); s.ret = d; s.bk = { why: quiet ? 'none' : 'day', since, asked }; });
-      ans.forEach(i => { const l = TH[i].later, s = S(i), b = { by: l[0], since: s.since, d: s.d, from: s.w }, waiting = s.w === 'reply', other = waiting && l[0] !== s.wf;
-        b.why = !waiting ? 'new' : other ? 'other' : 'reply'; if (waiting) { b.n = ago(at(s.ws)); b.asked = askedOf(i); } s.r = msgs(i).length; s.x.push([l[0], `${d} ${l[1]}`, l[2]]); s.sum = l[3]; toRead(i); s.ret = d; s.bk = b; if (!other) s.wf = s.ws = s.nud = null; }); }, { see: n > 0 });
+      due.forEach(i => { const s = S(i), since = s.since; toRead(i); s.ret = d; s.bk = { why: 'day', since }; });
+      ans.forEach(i => { const l = TH[i].later, s = S(i), b = { why: 'new', by: l[0], from: s.w, d: s.d, since: s.since }; s.r = msgs(i).length; s.x.push([l[0], `${d} ${l[1]}`, l[2]]); s.sum = l[3]; toRead(i); s.ret = d; s.bk = b; }); }, { see: n > 0 });
     core.run = null; ui.open = null; render({ still: true, focus: 'tomorrow' }); },
   reset() { modal(`${top3('Start again?')}<p>This puts all ${ORDER.length} threads back where they began and clears what you’ve typed.</p><div class="four" style="margin-top:16px"><button class="btn" data-a="resetyes">Start again</button><button class="btn two" data-a="shut">Cancel</button></div>`); },
   resetyes() { shut(); fresh(); try { location.hash = 'sweep'; } catch {} drawn = null; render({ top: true, focus: 'h1' }); toast('Back to the beginning'); },
   full({ id }) { modal(`${top3(esc(TH[id].subj))}${RICH[TH[id].m[0][3].rich]()}`, 'full'); }, shut: () => shut(),
-  help() { modal(top3('Keyboard shortcuts') + `<dl class="keys">${[['J K', 'Next, previous'], ['Enter', 'Open the card, or fold it up'], ['1 2 3 4 5', 'Move it to one of the first five boxes, left to right: Now, Listen, Desk, Think, A day'], ['A', 'Archive it'], ['R', 'Reply'], ['C', 'Add a note of your own'], ['Z', 'Undo'], ['Shift Z', 'Redo'], ['Esc', 'Fold it up'], ['E', 'In Sweep, finish the batch: archive everything not marked'], ['Shift E', 'In Sweep, just the ones you’ve decided'], ['G', 'then S, N, W or E: Sweep, Now, Waiting, Everything. Or T, M or B: Think, Moments, Coming back'], ['/', 'Search all mail'], ['?', 'This list']].map(([k, l]) => `<dt>${k.split(' ').map(x => `<kbd>${x}</kbd>`).join('')}</dt><dd>${l}</dd>`).join('')}</dl><p class="mut" style="margin-top:14px">In Now, the first box is Await reply. In Sweep, boxes only mark a card until you finish the batch.</p>`); },
+  help() { modal(top3('Keyboard shortcuts') + `<dl class="keys">${[['J K', 'Next, previous'], ['Enter', 'Open the card, or fold it up'], ['1 2 3 4 5', 'Move it to one of the first five boxes, left to right: Now, Listen, Desk, Think, A day'], ['A', 'Archive it'], ['R', 'Reply'], ['C', 'Add a note of your own'], ['Z', 'Undo'], ['Shift Z', 'Redo'], ['Esc', 'Fold it up'], ['E', 'In Sweep, finish the batch: archive everything not marked'], ['Shift E', 'In Sweep, just the ones you’ve decided'], ['G', 'then S, N, W or E: Sweep, Now, Waiting, Everything. Or T, M or B: Think, Moments, Coming back'], ['/', 'Search all mail'], ['?', 'This list']].map(([k, l]) => `<dt>${k.split(' ').map(x => `<kbd>${x}</kbd>`).join('')}</dt><dd>${l}</dd>`).join('')}</dl><p class="mut" style="margin-top:14px">In Sweep, boxes only mark a card until you finish the batch.</p>`); },
 };
 const tog = (l, x) => { const i = l.indexOf(x); i < 0 ? l.push(x) : l.splice(i, 1); };
 
@@ -947,7 +979,7 @@ dlg.addEventListener('close', () => { if (from) shown(from)?.focus({ preventScro
 dlg.addEventListener('click', e => { if (e.target === dlg) { const r = dlg.getBoundingClientRect(); if (e.clientY < r.top || e.clientX < r.left || e.clientX > r.right || e.clientY > r.bottom) shut(); } });
 let dayFor = null;
 function askDay(what) { dayFor = what; const min = iso(now() + DAY);
-  modal(top3('Which day?') + `<p class="mut" style="margin-bottom:12px">It leaves here and comes back to Now that morning.</p>${calendar(true)}<form class="dates" id="later"><label for="ld">Or a later date</label><input id="ld" type="date" min="${min}" required><button class="btn two">Set</button></form>`); dlg.querySelector('.cal button').focus(); }
+  modal(top3('Which day?') + `<p class="mut" style="margin-bottom:12px">It comes back to Now that morning, or sooner if new mail arrives.</p>${calendar()}<form class="dates" id="later"><label for="ld">Or a later date</label><input id="ld" type="date" min="${min}" required><button class="btn two">Set</button></form>`); dlg.querySelector('.cal button').focus(); }
 
 /* ---------- Events ---------- */
 let gAt = 0;
@@ -970,7 +1002,7 @@ document.addEventListener('click', e => { const b = e.target.closest('[data-a]')
 document.addEventListener('submit', e => { e.preventDefault(); const f = e.target, id = f.dataset.id;
   if (f.id === 'later') return A.setday({ d: f.querySelector('input').value });
   if (f.classList.contains('jot')) { const v = (ui.draft['n' + id] || '').trim(); if (!v) return shown('jot').focus(); act('Private note saved. Nothing was sent', () => { const s = S(id), all = s.r === msgs(id).length; s.x.push(['You', `${iso(now())} 10:05`, v, ...(own(id) ? [] : [{ note: 1 }])]); if (all) s.r++; }); delete ui.draft['n' + id]; ui.noting = null; return render({ still: true, focus: own(id) ? 'jot' : 'jotb:' + id }); }
-  if (f.classList.contains('reply')) { const v = (ui.draft[id] || '').trim(); if (!v) return shown('rep').focus(); if (ui.nudging === id) { ui.nudging = null; delete ui.draft[id]; const n = (S(id).nud || 0) + 1; return waitFor(id, null, false, () => { S(id).x.push(['You', `${iso(now())} 10:05`, v]); S(id).nud = n; }); } act('Reply sent, in the mock-up only', () => { S(id).r = msgs(id).length; S(id).x.push(['You', `${iso(now())} 10:05`, v]); S(id).r++; }); delete ui.draft[id]; ui.sent = id; render({ still: true, focus: `s:${id}:reply` }); shown(`s:${id}:reply`)?.scrollIntoView({ block: 'center' }); }
+  if (f.classList.contains('reply')) { const v = (ui.draft[id] || '').trim(); if (!v) return shown('rep').focus(); act('Reply sent, in the mock-up only', () => { S(id).r = msgs(id).length; S(id).x.push(['You', `${iso(now())} 10:05`, v]); S(id).r++; }); delete ui.draft[id]; ui.sent = id; render({ still: true, focus: `week:${id}` }); shown(`week:${id}`)?.scrollIntoView({ block: 'center' }); }
   if (f.classList.contains('ed')) { const v = f.querySelector('input').value.trim(); if (v !== S(id).s) act(v ? 'Next step saved' : 'Next step cleared', () => { S(id).s = v; }); ui.edit = null; delete ui.draft['s' + id]; render({ still: true, focus: 'ed:' + id }); } });
 document.addEventListener('input', e => { const t = e.target; if (t.id === 'q') { ui.q = t.value; ui.open = null; render({ still: true }); } else if (t.id === 'rep') { ui.draft[t.dataset.id] = t.value; save(); } else if (t.id === 'nt') { ui.draft.note = t.value; save(); } else if (t.id === 'jot') { ui.draft['n' + t.dataset.id] = t.value; save(); } else if (t.id.startsWith('step-')) { ui.draft['s' + t.id.slice(5)] = t.value; save(); } });
 document.addEventListener('keydown', e => {
@@ -978,7 +1010,9 @@ document.addEventListener('keydown', e => {
   if (dlg.open || e.ctrlKey || e.metaKey || e.altKey) return;
   if (typing) { if (e.key === 'Escape') { if (t.id.startsWith('step-') && ui.edit) A.noedit({ id: ui.edit }); else t.blur(); } return; }
   const row = t.closest?.('[data-row]')?.dataset.row, cur = row || openId(), id = cur && TH[cur] ? cur : null, k = e.key.length === 1 ? e.key.toLowerCase() : e.key, does = f => { e.preventDefault(); f(); };
-  const step = n => { const l = $$('#app [data-nav]').filter(x => x.getClientRects().length), here = l.indexOf(document.activeElement), r = here < 0 ? l.findIndex(x => x.closest('[data-row]') === t.closest?.('[data-row]')) : here, x = l[r < 0 ? 0 : Math.min(l.length - 1, Math.max(0, r + n))]; x?.focus({ preventScroll: true }); if (x) { const b = x.getBoundingClientRect(), top = $('header').offsetHeight; if (b.top < top + 10) scrollBy(0, b.top - top - 20); else if (b.bottom > innerHeight - 90) scrollBy(0, b.bottom - innerHeight + 110); } };
+  const out = () => { const r = cur && $(`[data-row="${CSS.escape(cur)}"]`)?.getBoundingClientRect(), top = lid(); if (!r || Math.min(r.bottom, innerHeight) - Math.max(r.top, top) >= Math.min(60, r.height)) return false;
+    shown(cur.startsWith('g:') ? cur : 'm:' + cur)?.focus({ preventScroll: true }); scrollBy(0, r.top - top - 12); $('#live').textContent = `Back to ${cur.startsWith('g:') ? cur.slice(2) : TH[cur].subj}`; return true; };
+  const step = n => { if (out()) return; const l = $$('#app [data-nav]').filter(x => x.getClientRects().length), here = l.indexOf(document.activeElement), r = here < 0 && cur ? l.findIndex(x => x.closest('[data-row]').dataset.row === cur) : here, x = l[r < 0 ? Math.max(0, l.findIndex(x => x.getBoundingClientRect().bottom > lid() + 20)) : Math.min(l.length - 1, Math.max(0, r + n))]; x?.focus({ preventScroll: true }); if (x) { const b = x.getBoundingClientRect(), top = lid(); if (b.top < top + 10) scrollBy(0, b.top - top - 20); else if (b.bottom > innerHeight - 90) scrollBy(0, b.bottom - innerHeight + 110); } };
   if (k === 'j' || k === 'k') return does(() => step(k === 'j' ? 1 : -1));
   if (k === 'z') return does(e.shiftKey ? A.redo : A.undo);
   if (k === 'c') return does(A.compose); if (k === '/') return does(A.search); if (k === '?') return does(A.help);
@@ -987,20 +1021,25 @@ document.addEventListener('keydown', e => {
   if (k === 'Escape' && ui.tray) return does(() => { const w = ui.tray; setTray(null); shown('tr:' + w)?.focus({ preventScroll: true }); });
   if (k === 'Escape') { if (openId()) return does(closeThread); if (core.run) return does(A.stop); if (cur?.startsWith('g:') && ui.grp.includes(cur.slice(2))) return does(() => A.grp({ w: cur.slice(2) })); $('#toast').hidden = true; return; }
   if (k === 'e' && ui.view === 'sweep' && core.batch.length) return does(e.shiftKey ? A.decided : A.sweep);
-  if (cur && '12345a'.includes(k)) return does(() => { const g = idsIn(cur), w = slots(g[0])['12345a'.indexOf(k)]; if (ui.view === 'sweep' || here(g[0]) !== w) A.box({ k: cur, w }); });
-  if (k === 'r' && id && canReply(id)) return does(() => A.reply({ id }));
+  if (cur && '12345a'.includes(k)) return does(() => { if (out()) return; const g = idsIn(cur), w = SIX['12345a'.indexOf(k)]; if (ui.view === 'sweep' || w === 'day' || here(g[0]) !== w) A.box({ k: cur, w }); });
+  if (k === 'r' && id && canReply(id)) return does(() => out() || A.reply({ id }));
 });
 addEventListener('hashchange', () => { const h = readHash(); if (h && (h.v !== ui.view || h.part && h.part !== ui.part)) go(h.v, h); });
 
 /* ---------- Start: carry on from a newer version of this page, or from this browser, or from the beginning ---------- */
 const hot = window.claude?.hot; hot?.snapshot?.(() => all());
-/* The first version kept a plain list of kept threads, and opened a to-do on a page of its own. */
-function older(c) { if (c.keep) { c.sort = Object.fromEntries(c.keep.map(i => [i, { w: 'read', d: null }])); delete c.keep; } if (c.run?.k === 'now') c.run = null; }
+/* The first version kept a plain list of kept threads. Later ones had a separate wait for a reply, which is now a day. */
+function older(c, day) { if (c.keep) { c.sort = Object.fromEntries(c.keep.map(i => [i, { w: 'read', d: null }])); delete c.keep; } if (c.run?.k === 'now' || c.run?.k === 'reply') c.run = null;
+  const week = n => iso(Math.max(now() + (day + 1) * DAY, n + 7 * DAY));
+  for (const s of Object.values(c.t || {})) { if (!s) continue; if (s.w === 'reply') { s.w = 'day'; s.d ||= week(s.since ? at(s.since) : now()); } delete s.wf; delete s.ws; delete s.nud;
+    if (s.bk) { const b = s.bk, w = b.why; if (w === 'none') s.bk = { why: 'day', since: b.since }; else if (w === 'reply' || w === 'other') s.bk = { why: 'new', by: b.by, from: 'day', d: b.d, since: b.since }; } }
+  for (const s of Object.values(c.t || {})) if (s?.ret && !s.bk) { const m = (s.x || []).findLast(m => m[0] !== 'You' && !m[3] && at(m[1]) >= at(s.ret)); if (m) s.bk = { why: 'new', by: m[0], from: 'day' }; }
+  for (const s of Object.values(c.sort || {})) if (s.w === 'reply') { s.w = 'day'; s.d = week(now() + day * DAY); } }
 function start(d) {
   fresh(); let s = d?.core ? d : null; if (!s) try { s = JSON.parse(localStorage.getItem(KEY)); } catch {}
-  try { if (s?.core) for (const c of [s.core, ...[...(s.hist || []), ...(s.redo || [])].flatMap(e => [e.a, e.b])]) older(c); } catch { s = null; }
+  try { if (s?.core) for (const c of [s.core, ...[...(s.hist || []), ...(s.redo || [])].flatMap(e => [e.a, e.b])]) older(c, s.core.day || 0); } catch { s = null; }
   /* A save from before notes existed keeps its mail as it was and gains the starting notes. */
-  if (s?.core?.t && SEEDS.some(i => s.core.t[i])) { const base = core.t; ({ core, hist, redo } = s); hist ||= []; redo ||= []; ui = { ...ui, ...s.ui }; core.sort ||= {}; core.askM ??= -1; if (ui.open && !core.t[ui.open.id]) ui.open = null; for (const i of SEEDS) core.t[i] ||= base[i]; ui.tray = null; adopt(); for (const i in core.t) { const x = core.t[i]; if (x.w === 'reply' && !x.d) { x.wf = waitee(i); x.ws = x.since; x.d = iso(Math.max(now() + DAY, at(x.since) + 7 * DAY)); } } norm(); }
+  if (s?.core?.t && SEEDS.some(i => s.core.t[i])) { const base = core.t; ({ core, hist, redo } = s); hist ||= []; redo ||= []; ui = { ...ui, ...s.ui }; core.sort ||= {}; core.askM ??= -1; if (ui.open && !core.t[ui.open.id]) ui.open = null; for (const i of SEEDS) core.t[i] ||= base[i]; ui.tray = null; adopt(); norm(); }
   if (!PARTS[ui.part]) ui.part = 'think'; const h = readHash(); if (h) { if (h.v !== ui.view || h.part && h.part !== ui.part) core.run = null; ui.view = h.v; ui.part = h.part || ui.part; }
   render({ still: true }); setTimeout(() => scrollTo(0, ui.scroll[spot()] || 0), 0);
 }
