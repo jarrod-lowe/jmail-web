@@ -3,12 +3,14 @@
 The user interface for jmail, a personal messaging service. It talks only to the `/v1` API of
 [jmail-core](https://github.com/jarrod-lowe/jmail-core), which holds the mail and does the work.
 
-## Status (2026-12-27)
+## Status (2026-12-29)
 
 **Design stage: nothing is built or deployed.** This is version 0.2 of jmail, and it waits for
 [core's 0.1](https://github.com/jarrod-lowe/jmail-core/blob/main/docs/design/IMPLEMENTATION-PLAN.md).
 
 - **Proposed:** [one installable web app for every system](docs/PLATFORMS.md).
+- **Being tried:** a [clickable mock-up](mockups/three-stages/index.html) of the inbox, with invented mail. Open the file in a
+  browser. It isn't code to build on.
 - **Not decided:** the toolkit, the look, and what works offline.
 - **Next:** other design work, then the [device test](docs/DEVICE-TEST.md), which is planned but not built.
 
@@ -29,5 +31,6 @@ If the UI needs something the API doesn't offer, change the API's design in jmai
 1. [CLAUDE.md](CLAUDE.md): the working rules. They apply to people too.
 2. [docs/PLATFORMS.md](docs/PLATFORMS.md): which systems it runs on, how, and what that costs.
 3. [docs/DEVICE-TEST.md](docs/DEVICE-TEST.md): the plan for trying it on real devices first.
-4. jmail-core's [concept](https://github.com/jarrod-lowe/jmail-core/blob/main/docs/design/CONCEPT.md)
+4. [docs/UI-NOTES.md](docs/UI-NOTES.md): ideas for this UI. Core supports any client, and designs none.
+5. jmail-core's [concept](https://github.com/jarrod-lowe/jmail-core/blob/main/docs/design/CONCEPT.md)
    and [client protocol](https://github.com/jarrod-lowe/jmail-core/blob/main/docs/design/architecture/PROTOCOL.md).
