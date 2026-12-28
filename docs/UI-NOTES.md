@@ -9,7 +9,10 @@ and any other client may do all of this differently. Nothing here is decided unl
 
 - **A rule that puts mail in Trash or Spam:** before saving, say that what it matches will be deleted, and when, and show
   the matches. In the rules list, show how many threads each has put there that aren't deleted yet.
-- **Turning "Emptying" on, or lowering its number:** say how many threads would go tonight, and ask.
+- **Turning "Emptying" on, or lowering the days for Trash and Spam in Settings:** say how many threads would go, and ask.
+- **Deleting for good, or saving a rule that does:** ask for a recent login first. Core leaves this to the client.
+- **A rule that deletes for good:** add "Stop here" after it, which can be removed. If it is below "Its time" and goes by
+  place, say that it may delete a thread as soon as it is moved there.
 - **Work on old mail that costs money,** such as summaries or plugin runs: give the count and the cost, and start only on
   a yes.
 - **Deleting a label:** say which rules will stop.
