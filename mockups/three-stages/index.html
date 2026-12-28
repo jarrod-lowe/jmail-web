@@ -740,10 +740,13 @@ const finder = (w, how) => { const l = low(w).match(/[\p{L}\p{N}\p{M}]+/gu); ret
 /* Where a phrase is in some words: [from, to] for each place. */
 const finds = (x, w, how) => low(w) ? [...plain(x).matchAll(finder(w, how))].map(m => [m.index, m.index + m[0].length]) : [];
 const whole = (t, c) => { const d = detail(t, c.key); return !!d && (d.kind === 'yesno' || c.v.length > 0 && c.v.every(x => low(x))); };
-function fits(d, c, x) { if (x === undefined || x === '' || x === false) return false; if (Array.isArray(x)) return d.kind === 'address' ? x.some(y => fits(d, c, y)) : c.v.some(y => x.includes(y)); if (d.kind === 'yesno') return true; if (d.kind === 'text') return c.how === 'contains' ? c.v.every(y => finds(x, y).length) : c.v.some(y => finds(x, y, c.how === 'any' ? 'is' : c.how).length); const l = d.kind === 'address' ? [x, addr(x)].filter(Boolean) : [x], v = c.v.map(low);
-  return c.how === 'contains' ? v.every(y => finds(l.join(' '), y).length) : c.how === 'starts' ? l.some(n => low(n).startsWith(v[0])) : c.how === 'ends' ? l.some(n => low(n).endsWith(v[0])) : l.some(n => v.includes(low(n))); }
+/* A person is the same by their name or by any of their addresses, on the message's side and on the rule's. An address that a contact has only through its whole domain stands for itself in a rule. */
+const ways = (k, n) => [...new Set([n, addr(n), ...(k ? [k.name, ...k.emails, ...k.domains.map(d => '@' + d)] : [])])].filter(Boolean);
+function fits(d, c, x) { if (x === undefined || x === '' || x === false) return false; if (Array.isArray(x)) return d.kind === 'address' ? x.some(y => fits(d, c, y)) : c.v.some(y => x.includes(y)); if (d.kind === 'yesno') return true; if (d.kind === 'text') return c.how === 'contains' ? c.v.every(y => finds(x, y).length) : c.v.some(y => finds(x, y, c.how === 'any' ? 'is' : c.how).length); const them = d.kind === 'address' && (d.key === 'sendto' ? written(x) : contactOf(x)), l = d.kind === 'address' ? ways(them, x) : [x], v = c.v.map(low);
+  if (d.kind === 'address' && !['contains', 'starts', 'ends'].includes(c.how)) return c.v.some(y => { const k = written(y), own = them && k && (!y.includes('@') || k.emails.some(e => low(e) === low(y))), of = ways(own && k, y).map(low); return l.some(n => of.includes(low(n))); });
+  return c.how === 'contains' ? v.every(y => l.some(n => finds(n, y).length)) : c.how === 'starts' ? l.some(n => low(n).startsWith(v[0])) : c.how === 'ends' ? l.some(n => low(n).endsWith(v[0])) : l.some(n => v.includes(low(n))); }
 /* What keeps a message out of a rule: nothing if it fits, and null if the rule can't be about it at all. Private messages, and your own, never fit. */
-function misses(r, i, m) { const on = evOf(r); if (on === 'mail' && (m[0] === 'You' || isPrivate(m))) return null; const l = runRule(r, { id: i, m, look: on === 'mail', event: on !== 'mail', ...(on === 'time' ? { d: leftBy(r, i) } : {}) }, true).fails; if (!l) return null; const o = [];
+function misses(r, i, m) { const on = evOf(r); if (on === 'mail' && (m[0] === 'You' || isPrivate(m))) return null; const l = runRule(r, { id: i, m, look: on === 'mail', event: on !== 'mail', preview: ['send', 'sent'].includes(on), ...(on === 'time' ? { d: leftBy(r, i) } : {}) }, true).fails; if (!l) return null; const o = [];
   for (const [s, x] of l) { const [ref, how, v] = s.if, d = byRef(r.type, ref, how), p = o.at(-1); if (!s.not && how === 'contains' && p?.c.key === d.key && p.c.how === how) p.c.v.push(...v); else o.push({ c: { key: d.key, how, v: [...(v || [])] }, x, not: !!s.not }); } return o; }
 /* Where the rules above this one would leave a thread when its time comes. */
 const leftBy = (r, i) => { const c = { id: i, m: lastIn(i), event: true, d: blankPlan() }; for (const x of putIn(core.rules, r)) { if (x === r || x.id === r.id) break; if (evOf(x) === 'time' && !idle(x)) runRule(x, c); } return c.d; };
@@ -810,7 +813,9 @@ const adds = (r, l) => r.steps.some(s => s.do === 'labelThread' && s.args.label.
 const SHARED = ['post.example', 'example', 'com', 'net', 'org', 'nz', 'co.nz', 'org.nz', 'school.nz', 'govt.nz', 'com.au', 'co.uk', 'gmail.com', 'googlemail.com', 'outlook.com', 'hotmail.com', 'live.com', 'yahoo.com', 'icloud.com', 'me.com', 'proton.me', 'xtra.co.nz'];
 const domainOf = a => low(a).split('@')[1] || '';
 const contactAt = a => { a = low(a); const l = Object.entries(core.contacts); let x = a && l.find(([, c]) => c.emails.some(e => low(e) === a)); for (let d = domainOf(a); !x && d.includes('.'); d = d.slice(d.indexOf('.') + 1)) x = l.find(([, c]) => c.domains.includes(d)); return x ? { id: x[0], ...x[1] } : null; };
-const contactOf = n => { const a = addr(n), x = !a && Object.entries(core.contacts).find(([, c]) => same(c.name, n)); return a ? contactAt(a) : x ? { id: x[0], ...x[1] } : null; };
+const contactOf = n => { const a = addr(n); return a ? contactAt(a) : calledIt(n); };
+/* Anyone can put a name on mail, so who it's from goes by the address. A name that you wrote means the contact you call that, or used to. */
+const calledIt = n => { const l = Object.entries(core.contacts), x = l.find(([, c]) => same(c.name, n)) || l.find(([, c]) => c.was?.some(w => same(w, n))); return x ? { id: x[0], ...x[1] } : null; }, written = n => contactOf(n) || calledIt(n);
 const firstContacts = () => Object.fromEntries([...['Hana', 'Dev', 'Mum', 'Aunty Jo', 'Grandad', 'Cousin Rewi'].map(n => [n, 'l4']), ...['Moana', 'Lou', 'Ana', 'Kahu', 'Ngaire', 'Theo', 'Pita next door'].map(n => [n]), ...['Harbour Books', 'Bunkhouse Outdoors', 'ParcelPath'].map(n => [n, 'orders', 1]), ...['Coastline Power', 'Ferncliff District Council', 'Kauri Street School', 'Brightwater Plumbing', 'Southbank Insurance'].map(n => [n, null, 1])]
   .map(([n, l, d], i) => ['c' + (i + 1), { name: n, emails: d ? [] : [addr(n)], domains: d ? [domainOf(addr(n))] : [], labels: l ? [l] : [] }]));
 
@@ -827,7 +832,7 @@ const MODS = {
   contacts: (c, { email }) => { const x = email && contactOf(email); return { count: x ? 1 : 0, known: !!x, id: x?.id, labels: x ? x.labels.filter(l => l in core.labels) : [] }; },
   claimed: (c, a) => MODS.contacts(c, a),
   /* Everyone it goes to: To, Cc and Bcc. */
-  recipients: (c, { emails }) => emails ? { count: emails.length, labels: [...new Set(emails.flatMap(e => contactOf(e)?.labels || []))].filter(l => l in core.labels) } : {},
+  recipients: (c, { emails }) => emails ? { count: new Set(emails.map(e => low(addr(e) || written(e)?.emails[0] || e))).size, labels: [...new Set(emails.flatMap(e => written(e)?.labels || []))].filter(l => l in core.labels) } : {},
   build: ({ m }) => has(m[3].about?.build || named(m, 'build.branch', branch => ({ branch })), b => ({ ...b, get thread() { return byTag('build.branch=' + b.branch); } })),
   order: ({ m }) => has(m[3].about?.order || named(m, 'order.number', number => ({ number })) || named(m, 'order.tracking', tracking => ({ tracking })), o => ({ ...o, isOrder: true, allDelivered: o.status === 'delivered', get thread() { return byTag('order.number=' + o.number, 'order.tracking=' + o.tracking); } })),
   bill: ({ m }) => has(m[3].about?.bill, b => ({ ...b, isBill: true })),
@@ -865,7 +870,8 @@ function choose(s, g, r, c) { const d = c.d; if (Object.values(g).some(x => x ==
     moveThread() { d.move ||= { to: g.place, d: g.date || null, r: r.id, next: !!s.args.place.ref }; },
     moveThreadLater() { d.later ||= { to: g.place, hours: g.hours, r: r.id }; }, summariseThread() { d.sum ||= { how: g.summariser, text: g.text, r: r.id }; }, addMessage() { if (d.add.length < 2 && !d.add.some(a => a.r === r.id)) d.add.push({ type: g.type, text: g.text, r: r.id }); }, finishMessages() { if (d.fin.length < 2) d.fin.push({ rule: g.rule, r: r.id }); },
     setMessage() { d.seen ||= g.read && r.id; }, notify() { d.phone ||= { on: g.phone, r: r.id }; }, deleteForGood() { d.gone ||= r.id; }, holdMessage() { d.hold.push({ r: r.id, text: g.text, any: g.allowSendAnyway }); } })[s.do](); }
-const placeNow = c => { const s = core.t[c.event || c.look ? c.id : c.d?.join?.id]; return !s || !s.p || s.p === 'gone' ? null : s.p === 'waiting' ? s.w : s.p; };
+/* What starts a thread isn't in one while your rules look at it. */
+const placeNow = c => { if (c.event && !c.d && c.m?.[0] === 'You' && c.preview && msgs(c.id)[0] === c.m) return null; const s = core.t[c.event || c.look ? c.id : c.d?.join?.id]; return !s || !s.p || s.p === 'gone' ? null : s.p === 'waiting' ? s.w : s.p; };
 const isStep = m => !!ofType(m[3].type).untilDone, isOpen = m => isStep(m) && !m[3].done, open1 = i => msgs(i).filter(isOpen);
 /* Where the thread ends up, if that's somewhere else. */
 function landing(c) { const o = c.d.move, was = placeNow(c); return !o || o.to === was && o.to !== 'day' ? null : o; }
@@ -909,13 +915,13 @@ function planOf(asked, m) { const ask = asked || null, d = blankPlan(), go1 = (o
 /* Puts what you wrote where your rules say, and does the rest they decided. "to" is who you chose, if you had to; "w" is a place you chose, which no rule changes. Says where it went. */
 function file({ asked, type, subj, text, to, files, w, d }) { const mail1 = sends(type), all = mail1 ? to || (asked ? people(asked) : []) : null, m = ['You', NOWISH(), text, { type, ...(files ? { files } : {}) }], P = planOf(asked, [...m.slice(0, 3), { ...m[3], subj: subj ?? TH[asked].subj, anyway: true, ...(all ? { to: all } : {}) }]), j = P.join; let id = j?.id;
   /* It has gone, but no copy is kept. What else the rules decided still happens to a thread it was going in. */
-  if (P.gone) { knows(all); if (id) { const s = S(id), t = [...new Set([...(s.tags || []), ...P.tags])]; if (t.length) s.tags = t; if (mail1) s.r = msgs(id).length; carryEvent(id, { ...P, gone: null }, NOWISH()); } return { id: id || null, r: null, away: false, gone: P.gone }; }
+  if (P.gone) { knows(all); if (id) { const s = S(id), t = [...new Set([...(s.tags || []), ...P.tags])]; if (t.length) s.tags = t; if (mail1) s.r = msgs(id).length; if (w && w !== 'arch') { put1(id, w, d || null); P.move = null; } carryEvent(id, { ...P, gone: null }, NOWISH()); } return { id: id || null, r: null, away: false, gone: P.gone }; }
   if (id) { setWent(id); const s = S(id), n = msgs(id).length; if (id !== asked) { if (!mail1 && subj) m[2] = [subj, text].filter(Boolean).join('\n'); else if (subj) m[3].subj = subj; if (all) m[3].to = all; if (all && TH[id].mine && !s.to) s.to = all; } if (mail1) s.r = n; const up = s.r === n; s.x.push(m); if (up) s.r++; if (to && id === asked) s.to = to; s.due = null; }
   else { id = 'u' + (1 + Math.max(0, ...Object.keys(core.t).map(i => +i.match(/^u(\d+)$/)?.[1] || 0))); let name = subj; if (name === undefined) { name = TH[asked].subj; if (!mail1) [name, m[2]] = [text.split('\n')[0], text.split('\n').slice(1).join('\n').trim()]; }
     core.t[id] = { p: w ? 'read' : 'new', w: null, d: null, since: null, r: 1, x: [], ret: null, k: null, lb: {}, made: { subj: name, m }, ...(all ? { to: all } : {}) }; }
   if (id !== asked) { if (asked) m[3].asked = asked; if (j?.id) m[3].put = j.r; } knows(all); adopt();
   /* A thread you already had can come along to where you chose, but it's never archived for you. */
-  if (w === 'arch') { if (!j?.id) archive(id); } else if (w && w !== 'read') wait(id, w, d || null); if (w) P.move = null;
+  if (w && j?.id) { if (w !== 'arch') put1(id, w, d || null); } else if (w === 'arch') archive(id); else if (w && w !== 'read') wait(id, w, d || null); if (w) P.move = null;
   S(id).tags = [...new Set([...(S(id).tags || []), ...P.tags])]; if (!S(id).tags.length) delete S(id).tags; carryEvent(id, P, NOWISH()); return { id, r: j?.id ? j.r : null, away: id !== asked && !!(asked || j?.id) }; }
 /* Where something you wrote went, if that isn't where you wrote it: as words, or with links. */
 const takesIt = r => ['send', 'sent'].includes(evOf(r)) && does1(r, 'joinThread', g => g.thread.ref === 'message.askedThread');
@@ -1703,7 +1709,7 @@ const A = {
   toss() { if (sheet === 'askr') { R.start = shape(); sheet = 'rule'; return leaveSheet(); } ui.make = null; shut(); save(); }, keepon: () => sheet === 'askr' ? showRule() : showMake(),
   goback1({ id }) { delete extra(id).held; showDraft(id); }, anyway({ id }) { extra(id).any = true; if (id === 'make') A.sendnew(); else A.say({ id, k: typeNow(id) }); },
   attach({ id }) { loosen(id); extra(id).files = ['Example.pdf']; showDraft(id, 'att:' + id); }, unattach({ id }) { loosen(id); delete extra(id).files; showDraft(id, 'att:' + id); },
-  sendnew() { if (!sends(ui.make?.type)) return showMake(); const M = ui.make, to = folk(M.to), box = $('#make'); if (!to.length) return oops(box, 'Say who it’s to first', $('#mk-to')); if (!M.text.trim()) return oops(box, 'Write something first', $('#mk-text')); if (heldBack('make', M.type, M.text.trim(), to, M.subj.trim())) return;
+  sendnew() { if (!sends(ui.make?.type)) return showMake(); const M = ui.make, to = folk(M.to), box = $('#make'); if (!to.length) return oops(box, 'Say who it’s to first', $('#mk-to')); if (!M.text.trim()) return oops(box, 'Write something first', $('#mk-text')); if (heldBack('make', M.type, M.text.trim(), to, M.subj.trim() || '(No subject)')) return;
     const g = begin(M.type, M.subj.trim() || '(No subject)', M.text.trim(), told(M.type), { to, files: extra('make').files }), id = g.id; if (g.gone) return shut(); modal(top3('Sent') + `<div class="after"><p>To ${esc(to.join(', '))}. ${g.away ? wentSay(g, 'make', true) + '. ' : ''}What next?</p>${whatNext(id)}<p class="mut">If you close this, it stays in ${spotWord(S(id).p === 'waiting' ? S(id).w : S(id).p)}.</p></div>`); dlg.querySelector('.btn').focus(); },
   keep({ w, d }) { const M = ui.make, v = M.text.trim(); if (!v) return oops($('#make'), 'Write something first', $('#mk-text')); if (w === 'day' && !d) return askDay({ make: true });
     const [subj, ...rest] = v.split('\n'); begin(M.type, subj, rest.join('\n').trim(), g => g.away ? `${ofType(M.type).name} saved` : `${ofType(M.type).name} saved, ${w === 'arch' ? 'archived' : w === 'day' ? `back in Now ${onDay(d)}` : `in ${DEST[w][0]}`}: ${subj.length > 38 ? subj.slice(0, 36).trimEnd() + '…' : subj}`, { w, d }); shut(); },
@@ -1761,7 +1767,7 @@ const sheetAgain = () => { if (!dlg.open) return; if (sheet === 'manage') { mg =
 const tog = (l, x) => { const i = l.indexOf(x); i < 0 ? l.push(x) : l.splice(i, 1); };
 
 /* Anyone you write to is a contact from then on. */
-const knows = l => (l || []).forEach(n => { if (!contactOf(n)) addWho(n, { emails: [addr(n)].filter(Boolean) }); });
+const knows = l => (l || []).forEach(n => { if (!written(n)) addWho(n, { emails: [addr(n)].filter(Boolean) }); });
 const told = k => sends(k) ? `${ofType(k).name} sent, in the mock-up only` : `${ofType(k).name} saved. Nothing was sent`;
 /* A new thread from the Create panel. The page behind it stays where it was. */
 /* Undo gives back the words of something no copy was kept of. */
@@ -1821,7 +1827,7 @@ const partAt = p => { const [g, n] = p.split(':'); return R[g][+n]; }, fact = k 
 function setHow(c, how, first) { const d = detail(R.type, c.key), x = first ? fact(c.key) : undefined, was = c.how, v = c.v; c.how = how; if (d.kind === 'yesno') return c.v = []; if (d.kind === 'label') return c.v = v.length ? v : x ? [...x] : []; if (d.kind === 'place') return c.v = v.length ? v : x ? [x] : []; if (d.kind === 'level' || d.kind === 'number') return c.v = v.length ? v : [d.start];
   if (d.kind === 'text' && how !== 'any') { const l = [...(v.length ? v : [d.fill && x ? lineOf(x) : '']), ...(c.rest || [])]; const many = how === 'contains' || how === 'some'; c.v = many ? l : l.slice(0, 1); c.rest = many ? [] : l.slice(1); return; }
   if (how === 'contains') return c.v = [v[0] || x || ''];
-  if (how === 'ends') return c.v = [d.kind === 'address' && (v[0] ?? x) ? '@' + (addr(v[0] ?? x).split('@')[1] || '') : ''].filter(x => x.length > 1);
+  if (how === 'ends') return c.v = [d.kind === 'address' && (v[0] ?? x) ? '@' + (z => domainOf(addr(z) || written(z)?.emails[0] || '') || written(z)?.domains[0] || '')(v[0] ?? x) : ''].filter(x => x.length > 1);
   if (how === 'starts') return c.v = x ? [x.split(/\s+/).slice(0, 2).join(' ')] : [];
   c.v = !['is', 'any'].includes(was) || !v.length ? x ? [x] : [] : how === 'is' ? v.slice(0, 1) : v; }
 const newPart = (key, first) => { const c = { key, v: [] }; setHow(c, detail(R.type, key).match[0], first); return c; };
@@ -1938,7 +1944,7 @@ document.addEventListener('change', e => { const t = e.target, k = t.dataset?.k;
 document.addEventListener('change', e => { const t = e.target; if (t.dataset?.r !== 'set') return; const [say, v] = setOf(t.dataset.k, t.value); act(say, () => { core.settings[t.dataset.k] = v; }); render({ still: true }); });
 document.addEventListener('submit', e => { e.preventDefault(); const f = e.target, id = f.dataset.id;
   if (f.classList.contains('radd')) { addTo(f); return drawRule('radd:' + f.dataset.p); }
-  if (f.id === 'wname') { const v = f.querySelector('input').value.replace(/\s+/g, ' ').trim(), c = core.contacts[who.id]; if (v && v !== c.name) wact(`Renamed ${c.name} to ${v}`, () => { c.name = v; }, '#wn'); return; }
+  if (f.id === 'wname') { const v = f.querySelector('input').value.replace(/\s+/g, ' ').trim(), c = core.contacts[who.id]; if (v && v !== c.name) wact(`Renamed ${c.name} to ${v}`, () => { c.was = [...(c.was || []).filter(x => !same(x, v)), c.name]; c.name = v; }, '#wn'); return; }
   if (f.id === 'wadd') { const x = f.querySelector('input').value, a = readAddress(x); who.typed = x; if (a.err) { who.err = a.err; return showWho('#wv'); } return wact(`Added ${a.v[0] === '@' ? 'anyone at ' + a.d : a.v}`, () => { const c = core.contacts[who.id]; if (a.v[0] === '@') c.domains.push(a.d); else c.emails.push(a.v); }, '#wv'); }
   if (f.id === 'wnew') { const x = f.querySelector('#wv')?.value, n = who.name || f.querySelector('#wn').value.replace(/\s+/g, ' ').trim(), a = x === undefined ? { v: addr(who.name) } : readAddress(x); who.typedName = n; who.typed = x; if (!n || a.err) { who.err = n ? a.err : 'A contact needs a name.'; return showWho(n ? '#wv' : '#wn'); }
     const pg = who.page; wact(`Added to contacts: ${n}`, () => { who.id = addWho(n, a.v[0] === '@' ? { domains: [a.d] } : { emails: [a.v].filter(Boolean) }); }, '.x'); who.name = n; who.page = pg; return showWho('.lopts button'); }
