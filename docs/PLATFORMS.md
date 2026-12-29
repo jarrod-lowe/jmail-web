@@ -35,8 +35,8 @@ Why:
 - **Apple:** a yearly developer fee (US$99 when last known, to check), and either App Store review or
   TestFlight, whose builds expire after 90 days.
 - **Android:** Google has announced a free hobbyist account for up to 20 devices. To check that it is live.
-- **In jmail-core:** a wrapped app that carries its own files has a different origin, so the API would need
-  CORS. Logging in would go through the system's browser, with its own return address in Cognito.
+- **In jmail-core:** a wrapped app that carries its own files has a different origin, which the API would have to allow
+  too. Logging in would go through the system's browser, with its own return address in Cognito.
 
 **The reason to add them** would be a failed [device test](#the-device-test). Being the iPhone's default mail
 app and full offline use aren't needed (the owner, 2026-12-27).
@@ -59,9 +59,9 @@ happens if something fails. Logging in is the biggest risk, on iPhone.
 | --- | --- |
 | 1. Accept this proposal | Yes, if the device test passes |
 | 2. Is being the iPhone's default mail app, or full offline use, a must? | **Decided 2026-12-27: neither is** |
-| 3. What works offline | Recent mail can be read, and simple actions wait to be sent. No offline search |
+| 3. What works offline | **Decided 2026-12-30, in [the architecture](ARCHITECTURE.md#offline):** recent mail can be read, and simple actions wait to be sent. No offline search |
 | 4. The toolkit | Choose it with the device test, by trying the list and the reply box |
-| 5. The web address | Before anyone enrols. Installed apps and notifications belong to the app's address, and passkeys to the login page's |
+| 5. The web address | **Decided 2026-12-30: our own domain name.** Which one is needed before anyone enrols. Installed apps and notifications belong to the app's address, and passkeys to the login page's |
 
 ## Sources
 
