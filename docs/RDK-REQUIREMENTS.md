@@ -11,7 +11,7 @@ time. They aren't requirements.
 **Something that can be added to several kinds is a kind of its own, and each kind that can use it is a separate item**
 (the owner, 2026-12-30). A domain name is one.
 
-[Core's list](https://github.com/jarrod-lowe/jmail-core/blob/main/docs/design/RDK-REQUIREMENTS.md) is R1 to R31, and its
+[Core's list](https://github.com/jarrod-lowe/jmail-core/blob/main/docs/design/RDK-REQUIREMENTS.md) is R1 to R32, and its
 [five rules for everything](https://github.com/jarrod-lowe/jmail-core/blob/main/docs/design/RDK-REQUIREMENTS.md#true-of-everything)
 hold here too. This list is W1 onwards. **Before** is the work that can't start without the item. Some is in
 `jmail-core`, by its number in [core's
