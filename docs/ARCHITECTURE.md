@@ -96,6 +96,9 @@ end the rule that this repo has none.
   minutes, and is kept only in memory.
 - **A script that got in could steal the login.** So the limits on what the page may load and connect to are the main
   defence, with the sealed email frame. No code is loaded from other sites.
+- **The npm packages in the app are the other way in,** as one may hold a trojan. So the app uses few, none newer than 7
+  days (proposed), and [package code never runs where there is a token](RDK-REQUIREMENTS.md#building-and-publishing-the-app)
+  (the owner, 2026-12-30).
 - **A refresh token works once.** Two open tabs must take turns to renew.
 - **The app logs out of Cognito's own page as soon as it has its tokens,** or the next person at that browser could add
   a passkey of theirs.
