@@ -33,19 +33,23 @@ stay separate, and mail goes straight to Sydney.
 
 ## Finding core
 
-The app has to know where core is in its environment. **Proposed:**
+**Core tells the app how to connect** (the owner, 2026-12-30). This repo holds one address for each environment: that of
+[`GET /v1/clients/web`](https://github.com/jarrod-lowe/jmail-core/blob/main/docs/design/architecture/PROTOCOL.md#how-a-client-connects)
+on core's API, which needs no login. `web` is this client's name there. Any other client has its own.
 
-1. **Core publishes its addresses,** as [it already plans to](https://github.com/jarrod-lowe/jmail-core/blob/main/docs/design/IMPLEMENTATION-PLAN.md#goal-2-log-in-and-call-the-api):
-   the API, the login pages, the app's client ID and, later, live updates. None is secret.
-2. **The deploy of this repo reads them,** and writes them to a small settings file beside the app's files. The build
-   knows none of them, so the same build goes to test and then prod.
-3. **The app reads that file when it starts.** The service worker keeps a copy, so it costs nothing after the first
-   time, and works offline.
+1. **The deploy calls it,** and gets the API's address, the login pages, the client ID, where file links point and, later,
+   live updates.
+2. **It checks the answer.** Everything must use `https` or `wss`, and be on an address that this repo expects. A wrong
+   one could send people to a false login page. The log shows what changed.
+3. **It writes a settings file, and the page's limits on what it may connect to,** and puts both in S3 with the
+   JavaScript. The build knows none of this, so the same build goes to test and then prod.
+4. **The app reads the file when it starts.** The service worker keeps a copy, so it is quick and works offline.
 
-- **The page's limits on what it may connect to need the same addresses,** so the deploy sets both from one list.
-- **If core moves, this repo has to be deployed again.** Giving core's API a name under our own domain would make that
-  rare.
-- **If core isn't there yet,** the file has gaps, and the app says that it isn't set up.
+- **Core and this app can be in different AWS accounts,** as nothing but a web address joins them.
+- **Core is deployed first.** If the call or the check fails, the deploy stops and the live site stays as it was.
+- **A change in core needs a deploy here.** Core keeps old addresses working until then.
+- **Why the app doesn't make this call itself:** it would be one more at every start, and the page's limits have to be
+  known before the page loads.
 
 ## Inside the app
 
