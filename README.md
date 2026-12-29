@@ -5,7 +5,8 @@ The user interface for jmail, a personal messaging service. It talks only to the
 
 ## Status (2026-12-30)
 
-**Design stage: nothing is built or deployed.** This is version 0.2 of jmail, and it waits for
+**Design stage: nothing is deployed.** The repo is set up for [rdk](https://github.com/jarrod-lowe/rdk), with an empty
+`test` environment. This is version 0.2 of jmail, and it waits for
 [core's 0.1](https://github.com/jarrod-lowe/jmail-core/blob/main/docs/design/IMPLEMENTATION-PLAN.md).
 
 - **Proposed:** [one installable web app for every system](docs/PLATFORMS.md).
