@@ -1,5 +1,8 @@
 # What the web app needs from rdk
 
+**Parked on 2026-12-30, and out of date.** It will be rewritten once the [architecture](ARCHITECTURE.md) is settled, as
+the kinds and abilities needed from rdk. W8 is no longer needed, as the app calls core directly.
+
 What [rdk](https://github.com/jarrod-lowe/rdk) has to make possible for jmail's web app, in the order it is needed.
 Written 2026-12-30, against rdk's `main` at commit `a1d334c`. **Proposed: the owner hasn't agreed it yet,** except
 where it says so.
