@@ -10,6 +10,9 @@ built yet. Still open are the toolkit, which waits for the [device test](DEVICE-
 JavaScript, stored in S3, and served by CloudFront on [our own domain name](PLATFORMS.md#decisions-for-the-owner).
 There are no functions, tables or queues here.
 
+In rdk that is three definitions: `typescript` compiles the app and names the bucket to publish to (the owner,
+2026-12-30), `s3-bucket` holds the files, and a CDN serves them.
+
 ```mermaid
 flowchart LR
   S3[(S3: the app's files)] --> CF[CloudFront, our domain] --> App[The app, in the browser]
@@ -34,7 +37,8 @@ stay separate, and mail goes straight to Sydney.
 
 ## Finding core
 
-**Core tells the app how to connect** (the owner, 2026-12-30). This repo holds one address for each environment: that of
+**Core tells the app how to connect** (the owner, 2026-12-30). The `typescript` definition holds one address for each
+environment: that of
 [`GET /v1/clients/web`](https://github.com/jarrod-lowe/jmail-core/blob/main/docs/design/architecture/PROTOCOL.md#how-a-client-connects)
 on core's API, which needs no login. `web` is this client's name there. Any other client has its own.
 
