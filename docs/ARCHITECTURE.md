@@ -68,8 +68,15 @@ Proposed.
 
 ## Login
 
-Proposed. It happens in the browser, on Cognito's own pages, with a code and PKCE.
+**It happens in the browser, and the app keeps it on the device** (the owner, 2026-12-30). People log in on Cognito's
+own pages, and the app gets its tokens with a code and PKCE. The alternative, a small server that holds the login, would
+end the rule that this repo has none.
 
-- **The app keeps a refresh token on the device.** A script that got in could steal it, so the limits on what the page
-  may load matter a lot. Avoiding this would take a server.
+- **The refresh token is kept in the browser's storage,** and lasts 30 days from the login. The access token lasts 15
+  minutes, and is kept only in memory.
+- **A script that got in could steal the login.** So the limits on what the page may load and connect to are the main
+  defence, with the sealed email frame. No code is loaded from other sites.
 - **A refresh token works once.** Two open tabs must take turns to renew.
+- **The app logs out of Cognito's own page as soon as it has its tokens,** or the next person at that browser could add
+  a passkey of theirs.
+- **Logging out** ends the login at Cognito, and wipes the tokens and the mail from the device.
