@@ -9,7 +9,9 @@ and any other client may do all of this differently. Nothing here is decided unl
 
 - **A rule that puts mail in Trash or Spam:** before saving, say that what it matches will be deleted, and when, and show
   the matches. In the rules list, show how many threads each has put there that aren't deleted yet.
-- **Turning "Emptying" on, or lowering the days for Trash and Spam in Settings:** say how many threads would go, and ask.
+- **Turning "Emptying" on, or applying "Keep for 30 days" with a lower number to mail already there:** say how many
+  threads would go, and when, and ask. A changed number is otherwise only for what moves from then on, so say that too.
+- **Setting a timer in a rule:** say beside it that moving the thread cancels it.
 - **Deleting for good, or saving a rule that does:** ask for a recent login first. Core leaves this to the client.
 - **A rule that deletes for good:** add "Stop here" after it, which can be removed. If it is below "Its time" and goes by
   place, say that it may delete a thread as soon as it is moved there.
@@ -43,13 +45,14 @@ and any other client may do all of this differently. Nothing here is decided unl
 | Summarise | "New mail will have no AI summary" |
 | Notify | "Nothing new will reach your phone" |
 | Blocked people | "You can write to someone you blocked without being asked" |
-| Its day | "Threads you put off won't come back by themselves", and how many are waiting |
+| Its time | "Threads you put off won't come back by themselves, and your rules that archive or delete later will do nothing", and how many are waiting |
 | Notify when it's back | "You won't be told when a thread comes back" |
-| Its delay | "Your rules that archive or delete later will do nothing", and which |
-| Emptying | "Trash and spam will be kept until you delete them" |
+| Emptying, or Keep for 30 days | "Trash and spam will be kept until you delete them" |
 
 **Warn of an order that does harm as well:** a rule that joins above "Blocked senders" or "Spam check"; a `stop` above
-"Back again"; a rule that moves, below "Notify"; and a `stop` above a rule that says "no summary".
+"Back again"; a rule that moves, below "Notify" or "Keep for 30 days"; a rule that acts on a thread, above every rule
+that chooses one; a rule above "Its time" that sets a timer with somewhere to go and has no `stop`; and a `stop` above a
+rule that says "no summary".
 
 ## Making a rule
 
