@@ -66,6 +66,23 @@ Proposed.
 - **The types for each call are generated from core's OpenAPI document,** so a mismatch fails the build.
 - **React,** unless the [device test](DEVICE-TEST.md) rules it out.
 
+## Offline
+
+**Recent mail can be read and simple actions wait to be sent. There is no offline search** (the owner, 2026-12-30).
+
+| | Offline |
+| --- | --- |
+| Lists | Every place, back about three months |
+| Reading | Anything in New or Now, and anything opened recently |
+| Attachments and pictures | Only those already opened |
+| Moving, labelling, marking read | Work at once, and are sent when back online |
+| Writing | A reply stays as a draft on the device, and shows "Waiting to send" |
+| Search, rules and settings | Need a connection |
+
+- **The device never has the only copy,** except of what waits to be sent. The system may clear the storage, so the app
+  shows when something is waiting.
+- **Mail on the device is as safe as the device's own lock.** The app can't add much.
+
 ## Login
 
 **It happens in the browser, and the app keeps it on the device** (the owner, 2026-12-30). People log in on Cognito's
@@ -80,3 +97,30 @@ end the rule that this repo has none.
 - **The app logs out of Cognito's own page as soon as it has its tokens,** or the next person at that browser could add
   a passkey of theirs.
 - **Logging out** ends the login at Cognito, and wipes the tokens and the mail from the device.
+
+## Deploys
+
+Proposed.
+
+- **One build goes to test, and the same files to prod** once the tests pass.
+- **An open app goes on working.** Each version's files have names of their own, and the old ones stay for at least 30
+  days. The page itself, the service worker and the settings file keep their names, and are always checked for a newer
+  one. The page is put in place last.
+- **A new version starts the next time the app is opened.** It never reloads by itself, as someone may be writing.
+- **Going back** means deploying the earlier build again.
+- **When the form of the local store changes,** the app fetches the mail again and doesn't convert it. What waits to be
+  sent is always carried over.
+- **Core must go on accepting older versions of the app,** as one may have been closed for weeks.
+
+## Tests
+
+Proposed.
+
+| | What | When |
+| --- | --- | --- |
+| **Unit** | Sync, the queue and the local store, with no browser | Every push |
+| **Browser** | The whole app against a stand-in for core, made from its OpenAPI document, with invented mail. Includes hostile emails, going offline, two tabs, updating, and accessibility checks | Every push |
+| **After a deploy** | A few real checks on test: open, log in with [core's test login](https://github.com/jarrod-lowe/jmail-core/blob/main/docs/design/RDK-REQUIREMENTS.md#the-test-login), and list mail. A failure holds back prod | Every deploy |
+| **By hand** | Real phones, passkeys and a screen reader | Before a big change goes to people |
+
+The app also runs on a laptop against the same stand-in, so nobody needs AWS or real mail to work on it.
