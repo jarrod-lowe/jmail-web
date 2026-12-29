@@ -1,7 +1,8 @@
 # Architecture
 
-How the web app is built, delivered and connected to `jmail-core`. Started 2026-12-30. **Being worked out:** what the
-owner has decided says so, and the rest is proposed.
+How the web app is built, delivered and connected to `jmail-core`. **Agreed with the owner on 2026-12-30.** Nothing is
+built yet. Still open are the toolkit, which waits for the [device test](DEVICE-TEST.md), and which domain names to use.
+[RDK-REQUIREMENTS.md](RDK-REQUIREMENTS.md) has what this needs from rdk.
 
 ## The shape
 
@@ -53,8 +54,6 @@ on core's API, which needs no login. `web` is this client's name there. Any othe
 
 ## Inside the app
 
-Proposed.
-
 | Part | What it does |
 | --- | --- |
 | **Screens** | Draw only from what is stored on the device, so they are quick and work offline |
@@ -100,8 +99,6 @@ end the rule that this repo has none.
 
 ## Deploys
 
-Proposed.
-
 - **One build goes to test, and the same files to prod** once the tests pass.
 - **An open app goes on working.** Each version's files have names of their own, and the old ones stay for at least 30
   days. The page itself, the service worker and the settings file keep their names, and are always checked for a newer
@@ -113,8 +110,6 @@ Proposed.
 - **Core must go on accepting older versions of the app,** as one may have been closed for weeks.
 
 ## Tests
-
-Proposed.
 
 | | What | When |
 | --- | --- | --- |
