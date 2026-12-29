@@ -32,5 +32,6 @@ If the UI needs something the API doesn't offer, change the API's design in jmai
 2. [docs/PLATFORMS.md](docs/PLATFORMS.md): which systems it runs on, how, and what that costs.
 3. [docs/DEVICE-TEST.md](docs/DEVICE-TEST.md): the plan for trying it on real devices first.
 4. [docs/UI-NOTES.md](docs/UI-NOTES.md): ideas for this UI. Core supports any client, and designs none.
-5. jmail-core's [concept](https://github.com/jarrod-lowe/jmail-core/blob/main/docs/design/CONCEPT.md)
+5. [docs/RDK-REQUIREMENTS.md](docs/RDK-REQUIREMENTS.md): what it needs from rdk, which makes its infrastructure. Proposed.
+6. jmail-core's [concept](https://github.com/jarrod-lowe/jmail-core/blob/main/docs/design/CONCEPT.md)
    and [client protocol](https://github.com/jarrod-lowe/jmail-core/blob/main/docs/design/architecture/PROTOCOL.md).
