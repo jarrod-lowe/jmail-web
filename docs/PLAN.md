@@ -46,6 +46,8 @@ read a real email with a passkey on a phone and a Mac.
 
 **Next** is marking as read, once core has its step 5.1.
 
+**Web 2 is built, and not yet proved** (2026-12-31). The owner tries it on a phone and a Mac once it is in `test`.
+
 ## Worth knowing before building
 
 - **The empty site comes first** because AWS gives a CDN its address only when it makes it. Core has to list that address,

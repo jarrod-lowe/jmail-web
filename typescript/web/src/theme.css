@@ -1,0 +1,46 @@
+/* The look: the only file with colours, fonts, sizes and spaces. The rest of the app uses these names. */
+@import "@fontsource-variable/rethink-sans/index.css";
+
+:root {
+  color-scheme: light dark;
+
+  --band: light-dark(#35203b, #452a52);
+  --band-ink: #fbf4f9;
+  --page: light-dark(#e5dbe6, #0b080f);
+  --card: light-dark(#fff, #3d3649);
+  --ink: light-dark(#1f1225, #fff);
+  --notice: light-dark(#fde6e1, #4a3560);
+  --edge: light-dark(#7b6d82, #aaa0b8);
+  --focus: light-dark(#a92817, #ffb3a3);
+  --button: light-dark(#35203b, #ffd9d1);
+  --button-ink: light-dark(#fff, #1f1225);
+  --lift: 0 0 0 1px light-dark(#7b6d82, #9a90a8), 0 2px 4px light-dark(#35203b26, #000);
+
+  --font: "Rethink Sans Variable", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --text: 1rem;
+  --text-line: 1.5;
+  --title: clamp(1.75rem, 4vw, 2.375rem);
+  --title-line: 1.08;
+  --title-spacing: -0.02em;
+  --brand: 1.375rem;
+  --brand-spacing: -0.03em;
+  --weight-strong: 600;
+  --weight-title: 700;
+  --weight-brand: 800;
+
+  --space-small: 0.5rem;
+  --space: 1rem;
+  --space-large: 1.5rem;
+  --space-top: 2.25rem;
+  --band-height: 4.75rem;
+  --touch: 2.875rem;
+  --card-width: 30rem;
+  --page-width: 77.5rem;
+  --radius: 0.875rem;
+  --radius-small: 0.5rem;
+  --ring: 3px;
+  --ring-gap: 2px;
+  --hairline: 1px;
+  --underline-gap: 4px;
+  --hover: brightness(1.12);
+}

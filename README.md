@@ -5,9 +5,9 @@ The user interface for jmail, a personal messaging service. It talks only to the
 
 ## Status (2026-12-31)
 
-**There is no app yet.** `test` gets a placeholder page at an address of its own: the first step of
-[the plan](docs/PLAN.md). The app's code is in [typescript/web/](typescript/web/), and [rdk](https://github.com/jarrod-lowe/rdk)
-builds and publishes it.
+**The app can only log in and out so far,** which is step Web 2 of [the plan](docs/PLAN.md). It is built and tried
+against stand-ins for Cognito and core, but **not yet proved in `test`**. The app's code is in
+[typescript/web/](typescript/web/), and [rdk](https://github.com/jarrod-lowe/rdk) builds and publishes it.
 
 - **Proposed:** [one installable web app for every system](docs/PLATFORMS.md).
 - **Being built:** [a first, simple app](docs/PLAN.md) that reads email and changes nothing. Its plan is agreed (the owner,
@@ -15,7 +15,7 @@ builds and publishes it.
 - **Being tried:** a [clickable mock-up](mockups/three-stages/index.html) of the inbox, with invented mail. Open the file in a
   browser. It isn't code to build on.
 - **Agreed:** the [architecture](docs/ARCHITECTURE.md): static files, served by CloudFront, that call core directly.
-- **Decided:** React (the owner, 2026-12-31).
+- **Decided:** React, and [oauth4webapi](docs/ARCHITECTURE.md#login) for the login (the owner, 2026-12-31).
 - **Not decided:** the look beyond the first version, and the domain names.
 - **Later:** the [device test](docs/DEVICE-TEST.md), which is planned but not built.
 

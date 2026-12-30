@@ -1,0 +1,9 @@
+{
+  "api": "https://api.example.com",
+  "login": {
+    "issuer": "https://issuer.example.com/pool",
+    "pages": "https://login.example.com",
+    "clientId": "madeup",
+    "scopes": ["openid", "jmail-core/api"]
+  }
+}

@@ -1,8 +1,9 @@
 # Architecture
 
-How the web app is built, delivered and connected to `jmail-core`. **Agreed with the owner on 2026-12-30.** Only a
-placeholder page is built. **[The first version](PLAN.md) has only part of it:** no local store, sync, service worker or
-offline use. Which domain names to use is still open, and until then the app is at the address that AWS gives it.
+How the web app is built, delivered and connected to `jmail-core`. **Agreed with the owner on 2026-12-30.** Only
+the login is built, and it isn't proved in `test` yet. **[The first version](PLAN.md) has only part of it:** no local
+store, sync, service worker or offline use. Which domain names to use is still open, and until then the app is at the
+address that AWS gives it.
 [RDK-REQUIREMENTS.md](RDK-REQUIREMENTS.md) has what this needs from rdk.
 
 ## The shape
@@ -77,7 +78,8 @@ on core's API, which needs no login. `web` is this client's name there. Any othe
 **All styling is kept together** (the owner, 2026-12-31), as people may later choose a scheme of their own.
 
 - **One theme file gives every colour, font, size and space a name,** as CSS custom properties. The rest of the app uses
-  only the names, and a check fails on a colour written anywhere else.
+  only the names, and a test fails on a colour written anywhere else. It is `typescript/web/src/theme.css`.
+- **The font comes from our own site,** and light or dark follows the device.
 - **Another scheme is another set of values** for the same names.
 - An email brings its own styles, inside its frame.
 
@@ -120,8 +122,11 @@ The frame is a second defence. The owner agreed on 2026-12-31 that:
 own pages, and the app gets its tokens with a code and PKCE. The alternative, a small server that holds the login, would
 end the rule that this repo has none.
 
+- **The library is [oauth4webapi](https://github.com/panva/oauth4webapi)** (the owner, 2026-12-31). It is small, needs no
+  other packages, and stores nothing itself, so the app decides what is kept. Only `src/login.ts` uses it.
 - **The refresh token is kept in the browser's storage,** and lasts 30 days from the login. The access token lasts 15
-  minutes, and is kept only in memory.
+  minutes, and is kept only in memory. The ID token is checked at the login, and then thrown away.
+- **Only Cognito's answer that the login is over wipes it.** With no network, or with Cognito busy, the app stays logged in.
 - **A script that got in could steal the login.** So the limits on what the page may load and connect to are the main
   defence, with the sealed email frame. No code is loaded from other sites.
 - **The npm packages in the app are the other way in,** as one may hold a trojan. So the app uses few, none newer than 7
@@ -130,7 +135,9 @@ end the rule that this repo has none.
 - **A refresh token works once.** Two open tabs must take turns to renew.
 - **The app logs out of Cognito's own page as soon as it has its tokens,** or the next person at that browser could add
   a passkey of theirs.
-- **Logging out** ends the login at Cognito, and wipes the tokens and the mail from the device.
+- **Logging out** wipes the tokens and the mail from the device, and ends the login at Cognito. The device comes first, so
+  that it works with no network. If Cognito can't be reached, the app says so.
+- **The tabs follow each other:** a login or a logout in one is one in all.
 
 ## Deploys
 

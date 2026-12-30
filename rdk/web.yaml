@@ -1,4 +1,11 @@
 kind: typescript
 name: web
-description: The web app, which is only a placeholder so far
+description: The web app
 bucket: site-files
+# Core says how to connect. The deploy checks its answer against these addresses: core's API, the login pages, and who
+# issues the logins.
+settings_source: https://tcqe7s5ooj.execute-api.ap-southeast-2.amazonaws.com/v1/clients/web
+settings_allowed_addresses:
+  - https://tcqe7s5ooj.execute-api.ap-southeast-2.amazonaws.com
+  - https://jmail-core-test-people.auth.ap-southeast-2.amazoncognito.com
+  - https://issuer-cognito-idp.ap-southeast-2.amazonaws.com
