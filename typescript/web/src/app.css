@@ -145,6 +145,15 @@ header {
   justify-self: end;
 }
 
+/* What the band says beside its buttons. */
+.alone {
+  align-self: center;
+  min-width: 0;
+  font-size: var(--tiny);
+  line-height: var(--subject-line);
+  text-align: end;
+}
+
 .tools button {
   display: grid;
   place-items: center;

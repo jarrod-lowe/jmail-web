@@ -181,10 +181,12 @@ function wrong(): Error {
 // that breaks.
 
 function isAccount(value: unknown): value is Account {
-  const { id, name, totals, inbox } = fields(value);
+  const { id, name, totals, inbox, liveChannel } = fields(value);
   return (
     typeof id === "string" &&
     typeof name === "string" &&
+    typeof liveChannel === "string" &&
+    liveChannel !== "" &&
     typeof fields(fields(totals)["inbox"])["unread"] === "number" &&
     isPage(inbox)
   );

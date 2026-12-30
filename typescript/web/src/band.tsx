@@ -10,6 +10,7 @@ export function MailBand({
   isList,
   unread,
   refreshing,
+  updating,
   onGo,
   onRefresh,
   onLogOut,
@@ -22,6 +23,8 @@ export function MailBand({
   /** How many threads are unread in Sweep. */
   unread: number;
   refreshing: boolean;
+  /** What is new shows by itself. */
+  updating: boolean;
   onGo: (path: string) => void;
   onRefresh: () => void;
   onLogOut: () => void;
@@ -58,6 +61,10 @@ export function MailBand({
         </ul>
       </nav>
       <div className="tools">
+        {/* It is always there, as a screen reader says only what changes in it. */}
+        <p className="alone" aria-live="polite">
+          {!updating && "Not updating by itself just now"}
+        </p>
         <button type="button" aria-label={refresh} title={refresh} onClick={onRefresh}>
           <Icon name="refresh" />
         </button>

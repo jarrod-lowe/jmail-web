@@ -59,6 +59,7 @@ test.each<[string, unknown]>([
   ["a thread that is nowhere", withThread({ place: undefined })],
   ["an account that is nothing", { places, accounts: [null] }],
   ["an account with no inbox", { places, accounts: [{ ...account(), inbox: undefined }] }],
+  ["an account with no channel", { places, accounts: [{ ...account(), liveChannel: undefined }] }],
   ["an account with no totals", { places, accounts: [{ ...account(), totals: {} }] }],
   ["a thread with no subject", withThread({ subject: undefined })],
   ["a thread at no time", withThread({ lastAt: "soon" })],

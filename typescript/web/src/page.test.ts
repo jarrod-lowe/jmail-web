@@ -15,7 +15,7 @@ test("the page has its name, asks search engines to stay away, and names the set
   expect(meta('name="settings"')).toBe("{{settings_file}}");
 });
 
-test("the page may load only its own files, and connect only to core and the login pages", () => {
+test("the page may load only its own files, and connect only to core, its live updates and the login pages", () => {
   expect(meta('http-equiv="Content-Security-Policy"')?.split("; ")).toEqual([
     "default-src 'none'",
     "script-src 'self'",
@@ -23,7 +23,7 @@ test("the page may load only its own files, and connect only to core and the log
     "font-src 'self'",
     "img-src 'self'",
     "frame-src 'self'",
-    "connect-src 'self' {{settings.api}} {{settings.login.pages}}",
+    "connect-src 'self' {{settings.api}} {{settings.login.pages}} {{settings.live.url}}",
     "base-uri 'none'",
     "form-action 'none'",
   ]);

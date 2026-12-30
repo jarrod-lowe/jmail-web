@@ -28,7 +28,7 @@ let tab: Tab;
 
 beforeEach(() => {
   world = services();
-  vi.useFakeTimers({ toFake: ["setInterval", "clearInterval"] });
+  vi.useFakeTimers({ toFake: ["setInterval", "clearInterval", "performance"] });
 });
 afterEach(() => {
   cleanup();
@@ -54,7 +54,7 @@ async function open(sweep: Thread[], elsewhere: Thread[] = [], path = "/"): Prom
   for (const one of [...sweep, ...elsewhere]) {
     world.reads.set(one.id, { thread: one, messages: [message()], more: false });
   }
-  const phone = device(world.fetch);
+  const phone = device(world.fetch, world.live.Socket);
   phone.openTab().localStorage.setItem(SAVED, world.give());
   tab = phone.openTab(ORIGIN + path);
   const session = createSession(page, tab);
@@ -199,14 +199,18 @@ test("a list is got when it shows, with the one there was showing meanwhile", as
   expect(startups()).toBe(1);
 });
 
-test("Refresh, coming back and the check get the list that shows, and Sweep's count", async () => {
+test("Refresh, coming back and a message get the list that shows, and Sweep's count", async () => {
+  world.live.works = true;
   await open([bike()], [claim()], "/waiting/desk");
-  expect([startups(), asked("desk")]).toEqual([1, 1]);
+  // Once more, as something may have come before it listened.
+  expect([startups(), asked("desk")]).toEqual([2, 2]);
   await press("Refresh");
+  await pass(2_000);
   await after(tab.comeBack);
+  await pass(2_000);
   world.accounts = [account({ id: "home", threads: [bike(), bill()], unread: 2 })];
-  await after(() => vi.advanceTimersByTime(30_000));
-  expect([startups(), asked("desk")]).toEqual([4, 4]);
+  await after(() => world.live.publish("/madeup-live/changes/home", "{}"));
+  expect([startups(), asked("desk")]).toEqual([5, 5]);
   expect(count()).toBe("Sweep 2 unread");
 });
 

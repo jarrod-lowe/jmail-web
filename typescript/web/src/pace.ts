@@ -1,0 +1,68 @@
+/** Decides when to fetch: one at a time, and not too often. */
+export interface Pace {
+  /** Something changed. One that is under way may have missed it, so there is one more after that. */
+  changed: () => void;
+  /** Somebody looks at the page again. One that is under way will do. */
+  look: () => void;
+  /** Fetches at once, in place of one that is under way. */
+  now: (fetch: () => Promise<void>) => Promise<void>;
+  /** Forgets what is wanted and what is under way. */
+  stop: () => void;
+}
+
+/** The least time from the start of one to the start of the next. */
+const EVERY = 2_000;
+
+/** `seen` says whether somebody can see what comes. Until then nothing is fetched, but it isn't forgotten. */
+export function createPace(fetch: () => Promise<void>, seen: () => boolean): Pace {
+  let wanted = false;
+  let busy = false;
+  let turn = 0;
+  let began = -EVERY;
+  let timer: ReturnType<typeof setTimeout> | undefined;
+
+  function next(): void {
+    clearTimeout(timer);
+    if (!wanted || busy || !seen()) {
+      return;
+    }
+    const wait = began + EVERY - performance.now();
+    if (wait > 0) {
+      timer = setTimeout(next, wait);
+    } else {
+      void now(fetch);
+    }
+  }
+
+  async function now(work: () => Promise<void>): Promise<void> {
+    clearTimeout(timer);
+    wanted = false;
+    busy = true;
+    began = performance.now();
+    turn += 1;
+    const mine = turn;
+    await work();
+    if (mine === turn) {
+      busy = false;
+      next();
+    }
+  }
+
+  return {
+    changed: () => {
+      wanted = true;
+      next();
+    },
+    look: () => {
+      wanted ||= !busy;
+      next();
+    },
+    now,
+    stop: () => {
+      clearTimeout(timer);
+      wanted = false;
+      busy = false;
+      turn += 1;
+    },
+  };
+}

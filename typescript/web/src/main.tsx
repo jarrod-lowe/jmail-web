@@ -10,6 +10,7 @@ if (!root) {
 history.scrollRestoration = "manual";
 const session = createSession(document, {
   fetch: (...request) => fetch(...request),
+  WebSocket,
   localStorage,
   sessionStorage,
   locks: navigator.locks,

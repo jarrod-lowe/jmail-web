@@ -1,5 +1,5 @@
 // Made by openapi-typescript 7.13.0 from api/openapi.yaml in jmail-core, at commit
-// e1b476a8dc7510fd5b5cea136432e0494775a029.
+// 4d145834166be55b531c593a1542868d5e863132.
 // docs/ARCHITECTURE.md says how to make it again.
 
 /**
@@ -460,6 +460,10 @@ export interface components {
      *           "openid",
      *           "jmail-core/api"
      *         ]
+     *       },
+     *       "live": {
+     *         "url": "wss://live.madeup.example/event/realtime",
+     *         "host": "events.madeup.example"
      *       }
      *     }
      */
@@ -475,6 +479,35 @@ export interface components {
        * @example https://api.madeup.example
        */
       api: string;
+      /**
+       * @description Where to hear at once which threads of an account changed. It is AWS's AppSync Events, and
+       *     https://docs.aws.amazon.com/appsync/latest/eventapi/event-api-websocket-protocol.html has its messages. Connect
+       *     with two subprotocols: `aws-appsync-event-ws`, and `header-` with `{"host":"<host>","Authorization":"<token>"}` after
+       *     it, in base64url without padding. The token is an access token with the scope `api`. Give the same two fields
+       *     again, as `authorization`, for each channel.
+       *
+       *     Listen to each account's `liveChannel`, as startup gives it. Each message is `{"threads":["<id>"]}`, with the IDs
+       *     of the threads that changed and nothing else, so fetch those again. More fields may come. A message can be lost,
+       *     come twice or come out of order. So fetch what you show each time that you have connected and listen, and again
+       *     after a while without a connection. AWS ends a connection after 24 hours at most. Close it when the person logs out
+       * @example {
+       *       "url": "wss://live.madeup.example/event/realtime",
+       *       "host": "events.madeup.example"
+       *     }
+       */
+      live: {
+        /**
+         * Format: uri
+         * @description Where to connect, over a WebSocket. Use all of it as it is
+         * @example wss://live.madeup.example/event/realtime
+         */
+        url: string;
+        /**
+         * @description The `host` that goes with the token
+         * @example events.madeup.example
+         */
+        host: string;
+      };
       /**
        * @description How to log somebody in, with OAuth's code flow and PKCE
        * @example {
@@ -524,6 +557,7 @@ export interface components {
        *         "id": "madeup1",
        *         "name": "Made up",
        *         "language": "en",
+       *         "liveChannel": "/madeup-live/changes/madeup1",
        *         "totals": {
        *           "inbox": {
        *             "total": 0,
@@ -725,6 +759,12 @@ export interface components {
       language: string;
       totals: components["schemas"]["PlaceTotals"];
       inbox: components["schemas"]["ThreadPage"];
+      /**
+       * @description The whole name of the channel that says which of the account's threads changed. Listen to it at the address that
+       *     getClient gives as `live`. Use it as it is, and take it from each new startup, as it can change
+       * @example /madeup-live/changes/madeup1
+       */
+      liveChannel: string;
     };
     /** @description How many threads there are in places. More places may be added */
     PlaceTotals: {

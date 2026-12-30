@@ -10,11 +10,13 @@ const { chromium } = require("playwright");
 const APP = "https://app.example.com";
 const API = "https://api.example.com";
 const PAGES = "https://login.example.com";
+const LIVE = "wss://live.example.com";
 const FILES = "https://files.example.com";
 const BUILT = path.join(__dirname, "../../.rdk/typescript/web");
 const SETTINGS = {
   api: API,
   login: { issuer: "https://issuer.example.com/pool", pages: PAGES, clientId: "madeup", scopes: ["openid"] },
+  live: { url: `${LIVE}/event/realtime`, host: "events.example.com" },
 };
 const TYPES = { ".html": "text/html", ".js": "text/javascript", ".css": "text/css", ".svg": "image/svg+xml", ".woff2": "font/woff2" };
 // As the CDN sends them.
@@ -41,6 +43,7 @@ const message = (id, body, more = {}) => ({
 const places = ["inbox", "now", "archive", "trash", "spam"].map((id) => ({ id, canMoveTo: true }));
 const account = (threads = [], more = false) => ({
   id: "home", name: "Home", language: "en", totals: { inbox: { total: threads.length, unread: 0 } }, inbox: { threads, more },
+  liveChannel: "/madeup-live/changes/home",
 });
 
 const DOT = {
@@ -86,7 +89,8 @@ async function start({ mail, files = {}, web = {}, slow = 0, channel, change = (
         body = change(name, body.toString()
           .replaceAll("{{settings_file}}", "/settings.json")
           .replaceAll("{{settings.api}}", API)
-          .replaceAll("{{settings.login.pages}}", PAGES));
+          .replaceAll("{{settings.login.pages}}", PAGES)
+          .replaceAll("{{settings.live.url}}", LIVE));
       }
       return send(200, body, { ...HEADERS, "content-type": TYPES[path.extname(name)] });
     }
@@ -117,6 +121,8 @@ async function start({ mail, files = {}, web = {}, slow = 0, channel, change = (
         "content-type": type, "content-disposition": `${INLINE.includes(type) ? "inline" : "attachment"}; filename="${name}"`,
       });
     }
+    // There are no live updates here, and the app goes on without them.
+    if (at.host === new URL(LIVE).host) return send(404, "");
     seen.push({ host: at.host, path: at.pathname + at.search, referrer: request.headers.referer, as: request.headers["sec-fetch-dest"] });
     const picture = web[at.host + at.pathname] ?? (/\.png$/.test(at.pathname) ? DOT : /\.svg$/.test(at.pathname) ? svg(at.host) : undefined);
     if (picture) return send(200, picture.body, { "content-type": picture.type });

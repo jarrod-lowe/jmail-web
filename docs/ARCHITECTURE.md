@@ -1,9 +1,9 @@
 # Architecture
 
 How the web app is built, delivered and connected to `jmail-core`. **Agreed with the owner on 2026-12-30.** Only
-the login, the lists, reading a thread with its pictures and files, marking it read or unread, and moving it are built.
-**[The first version](PLAN.md) has only part of it:** no local store, sync, service worker or offline use. Which domain
-names to use is still open, and until then the app is at the
+the login, the lists, live updates, reading a thread with its pictures and files, marking it read or unread, and moving it
+are built. **[The first version](PLAN.md) has only part of it:** no local
+store, sync, service worker or offline use. Which domain names to use is still open, and until then the app is at the
 address that AWS gives it.
 [RDK-REQUIREMENTS.md](RDK-REQUIREMENTS.md) has what this needs from rdk.
 
@@ -77,8 +77,8 @@ on core's API, which needs no login. `web` is this client's name there. Any othe
   `GET /v1/startup`, when the app opens, when the user comes back to it, and when they press "Refresh" (the owner,
   2026-12-31). Each other list is fetched when it shows, and at those same times while it does. `refresh` in
   `src/session.ts` is the one way to fetch what shows again.
-- **It is fetched again every 30 seconds too, while its tab can be seen** (the owner, 2026-12-31). [Web
-  7](PLAN.md#the-steps) removes that, when core's live updates tell the page of changes.
+- **It is fetched again when core says that something changed** ([below](#live-updates)). This supersedes "every 30 seconds
+  too, while its tab can be seen" (the owner, 2026-12-31).
 - **None of these touches a thread that is open:** it is fetched once, when it opens.
 - **A change to a thread shows at once, and then as core answers it.** If core refuses or can't be reached, the thread goes
   back to how it was. Until there is a [queue that is kept](#offline), a change is tried twice and not saved.
@@ -92,6 +92,36 @@ on core's API, which needs no login. `web` is this client's name there. Any othe
 - **A thread has one too,** `/threads/<account>/<thread>`, with only IDs in it (the owner, 2026-12-31). So
   Back, a reload and a new tab work as on any site. The page's title stays "jmail", as the browser saves titles in its
   history.
+
+### Live updates
+
+[Core tells the page which threads changed](https://github.com/jarrod-lowe/jmail-core/blob/main/docs/design/architecture/PROTOCOL.md#live-updates),
+over a WebSocket to AWS AppSync Events. The owner agreed on 2026-12-31 how the page uses that:
+
+- **A message is only a reason to fetch.** For now any message fetches the list that shows, and what is
+  unread in Sweep, whichever threads it names.
+- **It fetches each time that it begins to listen,** as a message may have been lost before that. So what shows is
+  fetched twice when the app opens: startup is what names the channels, and something may change before the page listens to them.
+- **The user's own change comes back as a message too.** It costs one more quiet fetch, and [what core answered
+  counts](#inside-the-app) if that fetch is older.
+- **One fetch at a time, and they start at least 2 seconds apart.** A message during a fetch makes one more after it. The
+  page doesn't say that it is refreshing.
+- **A tab that nobody can see stays connected, and fetches nothing** until the user comes back.
+- **A connection that breaks is made again,** after waits that grow to about a minute, and at once when the network or the
+  user comes back. One that is silent for longer than AWS says it may be counts as broken.
+- **After a minute without updates the page says so,** beside "Refresh".
+- **The connection never outlives the login.** It closes at a logout, in every tab, before Cognito is told. AWS doesn't end it
+  by itself when a login ends. Each new connection and channel gets a token that still works.
+- **If a connection fails before AWS takes it, the next one gets another token,** as this one may have been refused. The
+  browser can't tell that from a network that failed, so that happens at most every 5 minutes.
+- **`src/live.ts` has AppSync's protocol,** and `src/pace.ts` decides when to fetch.
+
+**The library that connects again is [partysocket](https://www.npmjs.com/package/partysocket)** (the owner, 2026-12-31), at
+exactly 1.3.0. Its code is in Cloudflare's PartyKit repository, npm lists one publisher, and its last release was in June
+2026. It adds about 3 KB, compressed. Not chosen:
+
+- **AWS Amplify,** which has the protocol too: 56 KB, and about 100 packages.
+- **reconnecting-websocket,** which partysocket comes from: nobody has looked after it since 2022.
 
 ### The types from core
 

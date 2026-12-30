@@ -99,6 +99,7 @@ function Mail({
         isList={!thread}
         unread={accounts.reduce((sum, { unread }) => sum + unread, 0)}
         refreshing={refreshing}
+        updating={screen.updating}
         onGo={session.go}
         onRefresh={refresh}
         onLogOut={onLogOut}
