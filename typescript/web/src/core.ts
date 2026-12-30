@@ -7,12 +7,17 @@ export type Person = components["schemas"]["Person"];
 export type ReadThread = components["schemas"]["ReadThread"];
 export type Message = components["schemas"]["Message"];
 export type Body = components["schemas"]["Body"];
+export type ThreadChange = components["schemas"]["ThreadChange"];
+export type ModifiedThread = components["schemas"]["ModifiedThread"];
 
 /** This login belongs to nobody who has a jmail account. */
 export class NoAccount extends Error {}
 
 /** Core has no such thing, or doesn't say so to this login. */
 export class NotThere extends Error {}
+
+/** Core gave no answer, or an error of its own. What it was asked for may have been done. */
+class Unsure extends Error {}
 
 /** What the app asks core for. */
 export interface Core {
@@ -24,6 +29,8 @@ export interface Core {
   body: (account: string, message: Message) => Promise<Body>;
   /** Links to files of a message, in the same order. There is none for a file that is gone. */
   links: (account: string, message: string, files: string[]) => Promise<(string | undefined)[]>;
+  /** Changes a thread, and gives it as it is then. That may not be as asked, or have a `problem`. */
+  modify: (account: string, change: ThreadChange) => Promise<ModifiedThread>;
 }
 
 const WAIT = 15_000;
@@ -31,17 +38,23 @@ const WAIT = 15_000;
 const MOST_LINKS = 50;
 
 export function openCore(api: string, token: Login["token"], get: typeof fetch): Core {
-  /** Asks once more if core refuses the token, with a new one. With a body, it is a POST. */
-  async function ask(path: string, body?: unknown): Promise<unknown> {
+  /** Asks once more if core refuses the token, with a new one. With a `body` it is a POST. */
+  async function ask(
+    path: string,
+    body?: unknown,
+    more: Record<string, string> = {},
+  ): Promise<unknown> {
+    const post = body !== undefined;
     const send = (access: string) =>
       get(`${api}/v1/${path}`, {
+        ...(post && { method: "POST", body: JSON.stringify(body) }),
         headers: {
           Authorization: `Bearer ${access}`,
-          ...(body === undefined ? {} : { "Content-Type": "application/json" }),
+          ...(post && { "Content-Type": "application/json" }),
+          ...more,
         },
-        ...(body === undefined ? {} : { method: "POST", body: JSON.stringify(body) }),
         signal: AbortSignal.timeout(WAIT),
-      });
+      }).catch(unsure);
     const access = await token();
     let response = await send(access);
     if (response.status === 401) {
@@ -50,14 +63,31 @@ export function openCore(api: string, token: Login["token"], get: typeof fetch):
     if (response.status === 403) {
       throw new NoAccount();
     }
-    // An address that somebody typed can have an ID that core calls wrong, with a 400.
-    if (response.status === 404 || (response.status === 400 && body === undefined)) {
+    // An address that somebody typed can have an ID that core calls wrong, with a 400. For a POST, that is a
+    // fault in what the app sent.
+    if (response.status === 404 || (response.status === 400 && !post)) {
       throw new NotThere(`core gave a ${response.status}`);
+    }
+    if (response.status >= 500) {
+      throw new Unsure(`core gave a ${response.status}`);
     }
     if (!response.ok) {
       throw new Error(`core gave a ${response.status}`);
     }
-    return response.json();
+    return response.json().catch(unsure);
+  }
+
+  /** For a POST that changes something. The key lets it be sent twice, and done once. */
+  async function askOnce(path: string, body: unknown): Promise<unknown> {
+    const key = { "Idempotency-Key": crypto.randomUUID() };
+    try {
+      return await ask(path, body, key);
+    } catch (error) {
+      if (error instanceof Unsure) {
+        return ask(path, body, key);
+      }
+      throw error;
+    }
   }
 
   return {
@@ -92,6 +122,16 @@ export function openCore(api: string, token: Login["token"], get: typeof fetch):
       }
       return (await Promise.all(calls)).flat();
     },
+    modify: async (account, change) => {
+      const { threads } = fields(
+        await askOnce(`accounts/${account}/threads:modify`, { threads: [change] }),
+      );
+      const result: unknown = Array.isArray(threads) ? threads[0] : undefined;
+      if (!isModifiedThread(result, change.id)) {
+        throw wrong();
+      }
+      return result;
+    },
   };
 
   async function some(account: string, message: string, wanted: string[]) {
@@ -108,6 +148,10 @@ export function openCore(api: string, token: Login["token"], get: typeof fetch):
     }
     return files.map(({ url }) => url);
   }
+}
+
+function unsure(cause: unknown): never {
+  throw new Unsure("core gave no answer", { cause });
 }
 
 function wrong(): Error {
@@ -139,6 +183,16 @@ function isThread(value: unknown): value is Thread {
     isTime(lastAt) &&
     typeof count === "number" &&
     isListOf(people, isPerson)
+  );
+}
+
+/** It has the thread, unless there is none. */
+function isModifiedThread(value: unknown, asked: string): value is ModifiedThread {
+  const { id, thread, problem } = fields(value);
+  return (
+    id === asked &&
+    isMaybeText(problem) &&
+    (thread === undefined ? problem !== undefined : isThread(thread) && thread.id === asked)
   );
 }
 

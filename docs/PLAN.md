@@ -1,17 +1,18 @@
-# Plan: a first, simple app
+# Plan: a first, simple app, and what comes next
 
-How to get from nothing to reading a real email in the browser, as small pull requests. **Agreed with the owner on
-2026-12-31.** It is for `test` only: prod comes after it.
+How to get from nothing to reading a real email in the browser, as small pull requests, and then to [using more of
+jmail](#what-comes-next). **Agreed with the owner on 2026-12-31.** It is for `test` only: prod waits until near the end,
+probably after sending works (the owner, 2026-12-31).
 
 It moved ahead of most of [core's
 plan](https://github.com/jarrod-lowe/jmail-core/blob/main/docs/design/IMPLEMENTATION-PLAN.md) (the owner, 2026-12-31), so
-that real mail can be tried in a UI early. The rest of the app has no plan yet.
+that real mail can be tried in a UI early.
 
 ## What the first version does
 
 | It does | It doesn't yet |
 | --- | --- |
-| Log in, stay logged in, and log out | Change anything. **Opening an email doesn't mark it as read** |
+| Log in, stay logged in, and log out | Change anything. Marking as read came [straight after](#what-comes-next), as Web 8 |
 | Show the inbox: the newest 50 threads | Older threads, search, labels or places |
 | Open a thread, and show each email safely | Write or send |
 | Show an email's pictures when asked, and open its attachments | Work offline, install, or notify |
@@ -20,7 +21,7 @@ that real mail can be tried in a UI early. The rest of the app has no plan yet.
   worker](ARCHITECTURE.md#inside-the-app) go underneath it later.
 - **It runs in an ordinary browser tab,** on a phone and a Mac.
 - **It looks like the [mock-up](../mockups/three-stages/index.html)**: its colours, type and cards, as one plain list.
-  There is no Sweep, Now or Waiting, as core has no such places yet.
+  Its places come with [Web 9](#web-9-places).
 - **Everything about the look is in [one theme file](ARCHITECTURE.md#the-look).**
 - **It uses the addresses that AWS gives,** for the app, the API and the login pages. [Our own
   names](PLATFORMS.md#decisions-for-the-owner) come before anyone else gets a login.
@@ -43,10 +44,8 @@ and AWS login (the owner, 2026-12-31).
 | Web 5 | web | "Show pictures", attached pictures, and opening attachments | Web 4 | Nothing remote loads before the button is pressed |
 | Web 6 🔑 | core, web | The [browser test after a deploy](ARCHITECTURE.md#tests), with a test login and a made-up email of its own to open. One PR in each repo, core's first | Web 5, and an rdk release with W6 | A page that breaks on purpose fails the deployment |
 
-**This plan is finished** when a browser test logs in and opens a made-up email after every deployment, and the owner has
+**The first version is finished** when a browser test logs in and opens a made-up email after every deployment, and the owner has
 read a real email with a passkey on a phone and a Mac.
-
-**Next** is marking as read, once core has its step 5.1.
 
 **Web 3 is done** (2026-12-31): the owner's real inbox showed on a phone and a Mac, and so did a new email. Web 2 is done
 once the owner is still logged in the next day.
@@ -58,6 +57,58 @@ emails](../tools/attack-emails/README.md) did nothing in Chromium.
 the button was pressed. Opening a PDF, and saving another file, still have to be tried in Safari.
 
 **Live updates moved up to straight after Web 4** (the owner, 2026-12-31). Web 7 has its number because it was added last.
+
+## What comes next
+
+Agreed with the owner on 2026-12-31, so that they can use more of the app in `test`. Prod still waits. In this order, beside
+the steps above that aren't done. Core's plan has [the same
+order](https://github.com/jarrod-lowe/jmail-core/blob/main/docs/design/IMPLEMENTATION-PLAN.md#the-order-from-here).
+
+| | What you can then do | Needs from core and email | Waits for rdk |
+| --- | --- | --- | --- |
+| 1. Web 8 | [Mark threads read and unread](#web-8-read-and-unread) | Core 5.1, done | |
+| 2. Web 9 | [See each place, and move threads between them](#web-9-places) | Core 5.2, done | |
+| 3 | See mail older than the newest 50, and a count on each place | Core 5.4, 5.7 and 10.4 | |
+| 4 | Write drafts, reply and send | Core 12.1, 12.4 and 12.8, and email 12.5 | R17 to R20, and permission to send through SES |
+| 5 | Use your own labels and flags, and change many threads at once | Core 5.5 | |
+| 6 | Search | Core 6.1 to 6.6, and 6.8 | R17 to R21, and R23 |
+
+- **Steps 3 to 6 have no close plan yet.**
+- **Sending and search both wait for rdk's events** (R17 to R20), as they are designed now. Search also waits for R21 and
+  R23. The numbers are from [core's
+  list](https://github.com/jarrod-lowe/jmail-core/blob/main/docs/design/RDK-REQUIREMENTS.md).
+- **Sending also needs permission to send through SES,** which is in no list for rdk yet.
+- **If rdk is slow, 5 goes before 4.**
+
+### Web 8: read and unread
+
+**Built, and still to be tried in `test`** (2026-12-31).
+
+- **Opening a thread marks it read,** once its messages show. In a tab that nobody can see, that waits until somebody looks
+  at it.
+- **If the newest message that came in is `suspect`,** the thread stays unread until the user presses "Show it anyway" on
+  that message.
+- **"Mark unread" in an open thread** goes back to the inbox. Opening the thread again marks it read again.
+- **A change shows at once,** and then as core answers it. If core refuses or can't be reached, the thread goes back to how
+  it was. The inbox says so only for "Mark unread", as nobody asked for the other.
+
+**It is done when** the owner's real threads change on a phone and a Mac, and one device shows what the other did.
+
+### Web 9: places
+
+- **Tabs:** Sweep, Now, Waiting (Listen, Desk, Think) and Everything (All, Unread, Archive, Trash, Spam).
+- **The first place is called Sweep** (the owner, 2026-12-31). "Inbox", which the app says until then, was only a stand-in,
+  and this step renames it.
+- **One "Move" button on each card** opens the row of places, as in the
+  [mock-up](../mockups/three-stages/index.html). Archive is just one of them. The same row is at the bottom of an open
+  thread. It shows the thread's own place greyed, marked "Here".
+- **Nothing has a button to go back to Sweep.** Only Undo puts a thread there again.
+- **Trash and Spam are quiet buttons,** in an open thread only.
+- **After a move you are back at the list.** A line there offers to undo it for about 10 seconds, and nothing asks "are you
+  sure".
+- **A move and its undo are ordinary moves.** Core decides on them with its rules, so the app shows the place that core
+  answers with.
+- **Not in it:** "A day" comes with core's timers. Batches and folding come later.
 
 ## Worth knowing before building
 

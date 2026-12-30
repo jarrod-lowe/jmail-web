@@ -41,6 +41,11 @@ export function Failed({ what, onAgain }: { what: string; onAgain: () => void })
   );
 }
 
+/** A row of buttons. */
+export function Actions({ children }: { children: ReactNode }) {
+  return <div className="actions">{children}</div>;
+}
+
 /** A link to a page of the app. The browser opens it by itself if the user wants it in a new tab. */
 export function Link({
   to,

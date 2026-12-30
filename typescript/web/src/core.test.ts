@@ -202,3 +202,103 @@ test.each<[string, unknown[]]>([
 ])("links with %s are an error", async (_name, files) => {
   await expect(answerLinks(...files).opened.links("home", "abc", ["a"])).rejects.toThrow("core");
 });
+
+const answered = (changes: object = {}) => ({
+  threads: [{ id: "abc", thread: thread({ id: "abc" }), ...changes }],
+});
+const change = { id: "abc", read: true, seen: "2026-12-30T00:15:00.123Z" };
+const modified = (given: unknown) => () => Response.json(given);
+const keys = (get: ReturnType<typeof core>["get"]) =>
+  get.mock.calls.map(([, init]) => new Headers(init?.headers).get("idempotency-key"));
+
+test("a change goes to core with a key of its own, and gives the thread as it is now", async () => {
+  const given = answered();
+  const { get, opened } = core(modified(given), modified(given));
+  expect(await opened.modify("home", change)).toEqual(given.threads[0]);
+  const [address, init] = get.mock.calls[0] ?? [];
+  expect(address).toBe(`${API}/v1/accounts/home/threads:modify`);
+  expect(init?.method).toBe("POST");
+  expect(init?.body).toBe(JSON.stringify({ threads: [change] }));
+  expect(new Headers(init?.headers).get("content-type")).toBe("application/json");
+  await opened.modify("home", change);
+  const [first, second] = keys(get);
+  expect(first).toMatch(/^[\da-f-]{36}$/);
+  expect(second).not.toBe(first);
+});
+
+test("what is only asked for has no key, and no content", async () => {
+  const { get, ask } = core(answer);
+  await ask();
+  const [, init] = get.mock.calls[0] ?? [];
+  expect(init?.method).toBeUndefined();
+  expect(Object.keys(init?.headers ?? {})).toEqual(["Authorization"]);
+});
+
+const lost = () => {
+  throw new TypeError("no network");
+};
+const failing = () => new Response(null, { status: 503 });
+
+test.each<[string, (() => Response)[], number]>([
+  ["a 401, with a new token", [refuse], 2],
+  ["no answer", [lost], 2],
+  ["an answer that is cut off", [() => new Response('{"threads":[')], 2],
+  ["an error in the 500s", [failing], 2],
+  ["no answer and then a 401", [lost, refuse], 3],
+])("a change is sent again with the same key after %s", async (_name, before, times) => {
+  const { get, opened } = core(...before, modified(answered()));
+  expect((await opened.modify("home", change)).id).toBe("abc");
+  expect(get).toHaveBeenCalledTimes(times);
+  expect(new Set(keys(get)).size).toBe(1);
+});
+
+test("a change that gets no answer twice is an error", async () => {
+  const { get, opened } = core(lost, failing, modified(answered()));
+  await expect(opened.modify("home", change)).rejects.toThrow("503");
+  expect(get).toHaveBeenCalledTimes(2);
+});
+
+test.each([400, 404, 409, 429])(
+  "a change that core refuses with a %i isn't sent again",
+  async (status) => {
+    const { get, opened } = core(() => new Response(null, { status }));
+    await expect(opened.modify("home", change)).rejects.toThrow(String(status));
+    expect(get).toHaveBeenCalledTimes(1);
+  },
+);
+
+test("a 400 for a change is a fault of the app, and doesn't say that something isn't there", async () => {
+  const { opened } = core(() => new Response(null, { status: 400 }));
+  await expect(opened.modify("home", change)).rejects.not.toBeInstanceOf(NotThere);
+});
+
+test("a 403 for a change says that this login has no account", async () => {
+  const { opened } = core(() => new Response(null, { status: 403 }));
+  await expect(opened.modify("home", change)).rejects.toBeInstanceOf(NoAccount);
+});
+
+test("a login that has ended isn't tried again", async () => {
+  const token = vi.fn<() => Promise<string>>().mockRejectedValue(new Error("ended"));
+  await expect(openCore(API, token, vi.fn<typeof fetch>()).modify("home", change)).rejects.toThrow(
+    "ended",
+  );
+  expect(token).toHaveBeenCalledTimes(1);
+});
+
+test("core can say why a thread didn't change", async () => {
+  const gone = { id: "abc", problem: "notFound" };
+  const { opened } = core(modified({ threads: [gone] }));
+  expect(await opened.modify("home", change)).toEqual(gone);
+});
+
+test.each<[string, unknown]>([
+  ["nothing", null],
+  ["no result", { threads: [] }],
+  ["another thread", answered({ id: "xyz" })],
+  ["the content of another thread", answered({ thread: thread({ id: "xyz" }) })],
+  ["a thread that is nothing", answered({ thread: null })],
+  ["neither a thread nor a problem", answered({ thread: undefined })],
+  ["a problem that is no text", answered({ problem: 1 })],
+])("an answer to a change with %s is an error", async (_name, given) => {
+  await expect(core(modified(given)).opened.modify("home", change)).rejects.toThrow("core");
+});

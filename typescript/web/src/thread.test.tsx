@@ -9,11 +9,15 @@ const nothing = () => undefined;
 const again = vi.fn<() => void>();
 const onBody = vi.fn<Session["body"]>();
 const onLinks = vi.fn<Session["links"]>();
+const onTrust = vi.fn<Session["trust"]>();
+const onUnread = vi.fn<() => void>();
 
 beforeEach(() => {
   again.mockReset();
   onBody.mockReset();
   onLinks.mockReset();
+  onTrust.mockReset();
+  onUnread.mockReset();
 });
 afterEach(cleanup);
 
@@ -26,6 +30,8 @@ function showState(open: OpenThread, subject?: string) {
       onAgain={again}
       onBody={onBody}
       onLinks={onLinks}
+      onTrust={onTrust}
+      onUnread={onUnread}
       onLogOut={nothing}
     />,
   );
@@ -271,4 +277,24 @@ test("a thread that is gone, or didn't come, says so", async () => {
   expect(screen.getByRole("alert").textContent).toContain("Couldn’t get this conversation.");
   await press("Try again");
   expect(again).toHaveBeenCalledTimes(1);
+});
+
+test("Mark unread is there once a message that came in shows", async () => {
+  showState({ ...at, state: "loading" });
+  expect(screen.queryByRole("button", { name: "Mark unread" })).toBeNull();
+  cleanup();
+  show([message({ direction: "out" }), message()]);
+  await press("Mark unread");
+  expect(onUnread).toHaveBeenCalledTimes(1);
+  cleanup();
+  show([message({ direction: "out" })]);
+  expect(screen.queryByRole("button", { name: "Mark unread" })).toBeNull();
+});
+
+test("it says which suspect message the user chose to see", async () => {
+  const suspect = message({ suspect: true });
+  show([suspect, message({ suspect: true })]);
+  expect(onTrust).not.toHaveBeenCalled();
+  await press("Show it anyway");
+  expect(onTrust.mock.calls).toEqual([[suspect]]);
 });
