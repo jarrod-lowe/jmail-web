@@ -20,13 +20,16 @@
     "test": {
       "account": "609788901778",
       "account_name": "jmail",
+      "alarm_topic": "",
       "apply_role_arn": "arn:aws:iam::609788901778:role/jmail-web-test-rdk-apply",
       "plan_role_arn": "arn:aws:iam::609788901778:role/jmail-web-test-rdk-plan",
       "region": "ap-southeast-2",
       "reviewers": [],
       "stack_parameters": {
+        "AlarmTopic": "",
         "ApplyRoleName": "jmail-web-test-rdk-apply",
         "BoundaryPolicyName": "jmail-web-test-rdk-boundary",
+        "DeployPolicyName": "jmail-web-test-rdk-deploy",
         "Environment": "test",
         "ParameterPath": "/jmail-web/test/",
         "PlanRoleName": "jmail-web-test-rdk-plan",
@@ -39,7 +42,8 @@
         "RepositoryOwner": "jarrod-lowe",
         "RepositoryOwnerId": "41766555",
         "RolePath": "/rdk/jmail-web/test/",
-        "StateBucket": "rdk-terraform-state-609788901778-ap-southeast-2-an"
+        "StateBucket": "rdk-terraform-state-609788901778-ap-southeast-2-an",
+        "WebPolicyName": "jmail-web-test-rdk-web"
       },
       "state_bucket": "rdk-terraform-state-609788901778-ap-southeast-2-an"
     }

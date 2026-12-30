@@ -1,0 +1,4 @@
+kind: typescript
+name: web
+description: The web app, which is only a placeholder so far
+bucket: site-files

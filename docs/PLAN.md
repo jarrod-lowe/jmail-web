@@ -1,7 +1,7 @@
 # Plan: a first, simple app
 
 How to get from nothing to reading a real email in the browser, as small pull requests. **Agreed with the owner on
-2026-12-31.** Nothing is built yet. It is for `test` only: prod comes after it.
+2026-12-31.** It is for `test` only: prod comes after it.
 
 It moved ahead of most of [core's
 plan](https://github.com/jarrod-lowe/jmail-core/blob/main/docs/design/IMPLEMENTATION-PLAN.md) (the owner, 2026-12-31), so
@@ -49,7 +49,8 @@ read a real email with a passkey on a phone and a Mac.
 ## Worth knowing before building
 
 - **The empty site comes first** because AWS gives a CDN its address only when it makes it. Core has to list that address,
-  for the login's return and for the calls that it allows.
+  for the login's return and for the calls that it allows. rdk v0.5.14 takes both only as text, so core 10.1 writes the
+  address into core's definitions. It stays the same until the CDN is deleted, which rdk's deletion protection prevents.
 - **Core 10.8 comes before the app,** as the deploy here fetches core's answer and stops without it. So does the check of a
   pull request.
 - **Until Web 6, each step is checked in a real browser with invented mail** by whoever builds it, and tried in `test` by
@@ -59,4 +60,4 @@ read a real email with a passkey on a phone and a Mac.
 - **Two test logins at once:** core's tests compare totals before and after, so the browser test needs a made-up account
   that core's own tests don't use.
 - **The CDN is on CloudFront's Free plan.** AWS allows three in an account, for all its projects, and each environment takes
-  one.
+  one. Another project had one of them on 2026-12-31.

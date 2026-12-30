@@ -20,7 +20,8 @@ again. An apply job also fails, before Terraform runs, when the roles are
 older than this repository needs (the stack's `RolesVersion` output is lower,
 or missing), or were deployed for another `RolePath`, `BoundaryPolicyName`,
 `ParameterPath`, `PublishedPath` or `ProjectPublishedPath`;
-a plan warns that it will.
+a plan warns that it will. Both only warn if the topic that alarms go to is not there, or if
+nobody gets what is sent to it.
 
 `bootstrap.sh` is one way to do that, not the only one. Deploy the stacks
 whichever way suits you, so long as you end up with the same stacks:
@@ -169,16 +170,18 @@ error. Then it checks every stack, in each region and for each environment:
   directory only you can read, and removes it when it ends; and
 - stops on a roles stack that is another repository's or cannot be updated,
   and asks about what the repository's own Terraform may do, if that is new or
-  no longer needed.
+  no longer needed; and
+- looks for `rdk-alarms`, a topic that older versions of rdk made, and asks whether to delete it if
+  nothing uses it any more: see [The topic that rdk made before](#the-topic-that-rdk-made-before).
 
-If it stops there, or an answer is no, nothing was changed. Only after the last
+If it stops there, or an answer about permissions is no, nothing was changed. Only after the last
 answer it deploys, region by region: the account stack, with termination protection,
 then each roles stack, all with `aws cloudformation deploy`. It deploys copies that it
 made of the files when it started, so what it showed. It stops first if someone else
 changed one of the stacks meanwhile. If a deployment fails, it says which stacks are
 done and which are not: correct the reason, and run it again.
 
-It is safe to run again, and never deletes anything.
+It is safe to run again. It deletes nothing but `rdk-alarms`, and that only after a yes.
 
 ## With the CloudFormation console
 
@@ -216,8 +219,10 @@ Roles stack `jmail-web-test-rdk-bootstrap`
 
 | Parameter | Value |
 | --- | --- |
+| `AlarmTopic` | from `environments.test.stack_parameters.AlarmTopic` in the deployment's JSON |
 | `ApplyRoleName` | `jmail-web-test-rdk-apply` |
 | `BoundaryPolicyName` | `jmail-web-test-rdk-boundary` |
+| `DeployPolicyName` | `jmail-web-test-rdk-deploy` |
 | `Environment` | `test` |
 | `ParameterPath` | `/jmail-web/test/` |
 | `PlanRoleName` | `jmail-web-test-rdk-plan` |
@@ -231,6 +236,7 @@ Roles stack `jmail-web-test-rdk-bootstrap`
 | `RepositoryOwnerId` | from `environments.test.stack_parameters.RepositoryOwnerId` in the deployment's JSON |
 | `RolePath` | `/rdk/jmail-web/test/` |
 | `StateBucket` | from `environments.test.stack_parameters.StateBucket` in the deployment's JSON |
+| `WebPolicyName` | `jmail-web-test-rdk-web` |
 
 ## With the AWS CLI
 
@@ -290,8 +296,8 @@ aws cloudformation deploy \
 
 ## From your own stacks or pipelines
 
-Nested stacks, StackSets or a platform pipeline can deploy `account.yaml` and
-`roles.yaml` as they are, with the parameters above. What rdk relies on, and
+Nested stacks, StackSets or a platform pipeline can deploy `account.yaml`
+and `roles.yaml` as they are, with the parameters above. What rdk relies on, and
 so what any other way of deploying must keep true:
 
 - **The account stack's name.** It is `StatePrefix` alone, shared by every rdk
@@ -352,9 +358,83 @@ One roles stack for each environment:
   - apply role: `jmail-web-test-rdk-apply`
   - permissions boundary (a managed policy): `jmail-web-test-rdk-boundary`
   - what both roles may read (a managed policy): `jmail-web-test-rdk-read`
+  - part of what the apply role may do (a managed policy): `jmail-web-test-rdk-deploy`
+  - what it may do for websites (a managed policy): `jmail-web-test-rdk-web`
   - path of its own SSM parameters: `/jmail-web/test/`
   - path of the addresses that projects publish for each other: `/published/test/`
   - path of those that this project publishes: `/published/test/jmail-web/`
+
+## Who gets the alarms
+
+rdk makes no topic for them. Each environment that sends alarms names an SNS topic, as `alarm_topic` in the
+deployment file, and one topic can be for many projects. It has to be in the environment's region. If you have one
+already, such as for the people on call, its policy has to let CloudWatch in this account publish to it, also
+if it is in another account. If it is encrypted, it needs a key of your own that CloudWatch may use: with
+`alias/aws/sns`, AWS's own key, no alarm arrives.
+
+To make one, once for each region. It does not change a topic of that name that is there already with other settings:
+
+```sh
+region=<a region of this account>
+name=on-call
+partition=$(aws sts get-caller-identity --query Arn --output text | cut -d: -f2)
+attributes=$(jq -n --arg account "$account" --arg topic "arn:$partition:sns:$region:$account:$name" '{Policy: ({Version: "2012-10-17",
+  Statement: [{Sid: "AlarmsOfThisAccount", Effect: "Allow", Principal: {Service: "cloudwatch.amazonaws.com"}, Action: "sns:Publish",
+    Resource: $topic, Condition: {StringEquals: {"aws:SourceAccount": $account}}}]} | tostring)}')
+topic=$(aws sns create-topic --region "$region" --name "$name" --attributes "$attributes" --query TopicArn --output text)
+echo "$topic"
+```
+
+The last line shows its ARN. Give that as `alarm_topic` to each environment that is to use it, run `rdk apply`, commit
+the result, and deploy this directory again, so that the pipeline may see whether anyone gets the alarms.
+
+Nobody does until you say so. A number above 0 is how many get them:
+
+```sh
+aws sns get-topic-attributes --region "$region" --topic-arn "$topic" \
+  --query Attributes.SubscriptionsConfirmed --output text
+```
+
+To get them by email, ask for it. Your address goes to AWS and into no file, so keep it out of this repository:
+
+```sh
+address='<your address>'
+aws sns subscribe --region "$region" --topic-arn "$topic" --protocol email --notification-endpoint "$address"
+```
+
+AWS sends an email with a link, **Confirm subscription**, which works for two days. Do not open it. Copy the link's
+address, and confirm here:
+
+```sh
+link='<the address of the link>'
+token=${link##*Token=}
+aws sns confirm-subscription --region "$region" --topic-arn "$topic" \
+  --token "${token%%&*}" --authenticate-on-unsubscribe true
+```
+
+The link confirms too. But then each alarm that you get has a link that ends your subscription without
+a question, for anyone that you forward it to, and for a mail filter that opens links. Confirmed
+like this, only someone with credentials of the account can end it.
+
+For something else than email, such as a chat or an on-call service, subscribe it instead: use
+`--protocol https` with the address that the service gives you, or `sqs` or `lambda` with an ARN. Those confirm by
+themselves.
+
+Neither deploy role can see who gets the alarms, or change it.
+
+### The topic that rdk made before
+
+Older versions of rdk made a topic, `rdk-alarms`, in a stack of the same name, in each account and region. All
+rdk repositories there shared it. rdk no longer uses it, and `bootstrap.sh` looks for it each time:
+
+- **While an alarm sends to it, it stays**, and the script says which alarms. Each project that has one names a
+  topic of its own, and deploys. Then run the script again.
+- **If nothing sends to it, the script asks** whether to delete it. That ends the subscriptions to it too. Without a
+  terminal it stays.
+- **If it is not as rdk made it, it stays**, and the script says so.
+- **To keep it**, give its ARN as `alarm_topic`. Then it is a topic like any other, and yours to look after.
+
+A project with an older rdk makes it again when someone runs that project's `bootstrap.sh`.
 
 ## What the roles can do
 
@@ -373,15 +453,30 @@ One roles stack for each environment:
     region, only with those tags. AWS gives them no name to hold them to;
   - create API Gateway HTTP APIs, only with those tags, and what is in them. AWS gives
     them no name to hold them to either. The stage of an API is made without tags, as AWS
-    would judge one that has them by those alone, on whichever API it is. A route is made
-    only with AWS's own check of who calls (`AWS_IAM`), so none is open by accident.
-    That does not hold for an API that is made together with a route (`target`, in
-    Terraform): AWS makes that route open, and lets the role make it;
+    would judge one that has them by those alone, on whichever API it is. A route can have
+    AWS's check of a role (`AWS_IAM`) or of a login token (`JWT`), or be open to anyone
+    (`NONE`), as `GET /openapi.json` of each API is, and each call that its document opens by
+    name. **AWS cannot limit that to a path, so this role can open any route of this
+    environment's APIs.** What keeps the others closed is `rdk apply`, which refuses a
+    document that opens a call in any other way, and rdk's module, which
+    stops the plan. Other Terraform has neither, so look for `NONE` in its pull requests. A
+    route that a function checks (`CUSTOM`) is refused. AWS does not show what a token has to
+    have: rdk's own always need a scope of the project's user pool, and other Terraform is
+    yours to check;
   - create Cognito user pools, only with those tags, and what is in them: apps, scopes,
     login pages and the address. AWS gives them no name to hold them to either. It
-    cannot add, change or log in a user;
+    cannot add, change or log in a user. It can add, list and delete the secrets of those
+    apps, to replace the first one of a test login. A list never shows a secret, and an app
+    that people use has none and cannot get one;
   - write, tag and delete the plain parameters in which this project publishes addresses for
     other projects, only with those tags, and only in its own path of them, listed above;
+  - create CloudWatch alarms, only under this environment's names (AWS does not show it the tags of
+    a new one), and only if all that an alarm does is send to SNS topics. It cannot send to a topic
+    itself, or change one, or who gets what is sent;
+  - create CloudFront distributions, only with those tags, as AWS gives them no name to hold them
+    to, and their functions and firewalls (AWS WAF, always in N. Virginia), with those tags and this
+    environment's names. It can also create and delete the origin access controls that let a
+    distribution read a bucket, and subscribe a distribution to CloudFront's Free plan, or end that;
   - ask AWS's Cloud Control API for any change, as that is how pools are made. AWS judges
     each change by what this role may do itself, so this adds nothing to this list;
   - make, change, delete and read the account's settings for where AWS sends logs, only
@@ -391,12 +486,12 @@ One roles stack for each environment:
     the environment's IAM path and with its permissions boundary:
     - `test`: path `/rdk/jmail-web/test/`, boundary `jmail-web-test-rdk-boundary`;
   - change and delete those that already carry both tags and, for roles, the
-    boundary. A queue can be deleted only if it also has the tag `rdk:deletable`, which rdk
+    boundary. A queue or a distribution can be deleted only if it also has the tag `rdk:deletable`, which rdk
     gives it when its definition has `deletion_protection: false`;
   - pass such roles to Lambda, and to nothing else.
 
   Every other service is refused. Whatever else it is given, it cannot change
-  its own two roles, the boundary, any CloudFormation stack, the GitHub OIDC
+  its own two roles, their policies, the boundary, any CloudFormation stack, the GitHub OIDC
   provider or the state bucket's settings, or remove or falsify those two tags,
   and the bucket stops it writing another project's or environment's state.
 - Both roles can read the settings of this environment's own functions, log
@@ -406,6 +501,12 @@ One roles stack for each environment:
   alone, so also of one with neither tag. Neither role can call a model or an API.
   They can read the settings of a user pool only if it has both tags, and the names
   and login addresses of every pool in the account and region.
+- Both roles can read the settings of this environment's alarms, and those of the topic that they go to:
+  how many get what is sent to it, but not who.
+- Both roles can read the settings of this environment's CloudFront distributions, functions and
+  firewalls. A distribution has no name, so they can read one with neither tag too, with any secret
+  header that it sends to its origin. They can also read every origin access control and pricing
+  plan of the account, as AWS has no tags for those.
 - Both roles can read every address that a project publishes for others in the same
   environment, in the path listed above. They can also list the names and descriptions of
   all parameters in the account and region, as AWS cannot narrow that, but not their values.
@@ -423,7 +524,9 @@ One roles stack for each environment:
   send X-Ray traces, ask for credentials that can do less than the role itself
   (only a function with `limits` does), list, read, write and delete objects in
   this environment's buckets, and get, query, write and delete rows in its tables,
-  but never scan one, send, receive and delete messages in its queues, and call HTTP APIs. It cannot use this environment's state bucket. The
+  but never scan one, send, receive and delete messages in its queues, call HTTP APIs, and add, list
+  and delete the secrets of the apps in its user pools, for the tests of a deployment to log
+  in (a list never shows a secret). It cannot use this environment's state bucket. The
   apply role cannot remove the boundary from a role, replace it, or change what
   it allows.
 
@@ -451,6 +554,18 @@ apply job runs can use everything it may do, on purpose, and these remain:
   type in the account, the apply role can use it.
 - The apply role can set the policy of a queue, and AWS cannot limit what that says. Merged
   Terraform could let someone else send to a queue or read it.
+- An alarm can send to any SNS topic, and AWS does not ask whether the one who makes it may. Merged
+  Terraform could point one at another topic of the account that lets CloudWatch publish.
+- An alarm that something else made, with a name that fits and none of rdk's tags, can be changed.
+- AWS cannot limit origin access controls and pricing plans to a project. The apply role could delete
+  another project's origin access control, but AWS refuses that while a distribution uses it, and the
+  role cannot change one. It could end another project's Free plan: that site keeps working, and is
+  then charged by use. Or it could put another project's distribution on the Free plan. It cannot
+  approve a paid plan, or change to one.
+- A CloudFront function can be created under any name that is free, as AWS's list of permissions has no
+  resource for that. Changing one needs this environment's name.
+- If a definition is allowed `cloudfront:DeleteDistribution`, the apply role can delete a
+  distribution with or without the tag `rdk:deletable`.
 - If a definition is allowed `sqs:DeleteQueue` on this environment's names, the apply role can
   delete every queue of it, with or without the tag `rdk:deletable`.
 - If a definition is allowed to change a table's rows, the apply role can have the
@@ -628,7 +743,7 @@ aws iam list-roles --output json | jq -r --arg a "${account:?}" '"\(.Roles | len
 
 It has to say how many roles there are: an error is not an answer. If one is described as an
 `rdk plan role` or `rdk apply role`, a project still uses the account, and it says which:
-stop here. Any other role needs only the provider, so then leave out step 3 at the end.
+stop here. Any other role needs only the provider, so then leave out step 4 at the end.
 
 Next, look for the state of other projects, in each region of this account's environments:
 
@@ -653,7 +768,7 @@ for r in $(jq -r --arg a jmail '[.environments[] | select(.account_name == $a) |
 done
 ```
 
-If it shows an ARN after a region, that stack made the provider: note the ARN for step 3. If it
+If it shows an ARN after a region, that stack made the provider: note the ARN for step 4. If it
 shows only the regions, the provider was there before, and stays. An error is not an answer.
 
 Then, in each of these regions:
@@ -681,7 +796,27 @@ Then, in each of these regions:
    It shows a line such as `12 my-project/dev` for each. An error is not an answer; if it shows
    nothing, and no error, the bucket is empty. If all of it is what you removed, choose **Empty** in
    the S3 console, which deletes old versions too, and then **Delete**. If not, ask whose it is first.
-3. **Delete the GitHub OIDC provider**, which its stack leaves behind too, after the last region.
+3. **Delete the topic for alarms.** Other things than rdk can use a topic of your own: delete it only if you
+   made it for this. An older rdk made one itself, `rdk-alarms`. This looks for alarms that still send to that:
+
+   ```sh
+   region=<the region>
+   topic="arn:aws:sns:${region:?}:${account:?}:rdk-alarms" &&
+     aws cloudwatch describe-alarms --region "${region:?}" --alarm-types MetricAlarm CompositeAlarm LogAlarm --output text \
+       --query "[MetricAlarms, CompositeAlarms, LogAlarms][] | [?contains([AlarmActions, OKActions, InsufficientDataActions][], '${topic:?}')].AlarmName"
+   ```
+
+   An error is not an answer. If it shows an alarm, something still uses the topic: leave it. If not, this deletes it, and ends every subscription to
+   it. Its stack leaves it behind, so it is two steps, and nothing happens if there is none:
+
+   ```sh
+   region=<the region>
+   topic="arn:aws:sns:${region:?}:${account:?}:rdk-alarms" &&
+     aws cloudformation delete-stack --region "${region:?}" --stack-name rdk-alarms &&
+     aws cloudformation wait stack-delete-complete --region "${region:?}" --stack-name rdk-alarms &&
+     aws sns delete-topic --region "${region:?}" --topic-arn "${topic:?}"
+   ```
+4. **Delete the GitHub OIDC provider**, which its stack leaves behind too, after the last region.
    Do it only if you have its ARN from above, and no role trusts GitHub any more:
 
    ```sh

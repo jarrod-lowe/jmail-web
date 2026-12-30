@@ -560,6 +560,41 @@ require_deployment() {
     die "the deployment $deployment_name has a missing or malformed state_profile: run rdk apply and commit the result"
 }
 
+# choose_deployment <wanted> is require_deployment for a laptop, where nothing says which
+# repository this is: the one deployment that there is, or the one that --deployment names.
+choose_deployment() {
+  local wanted=$1 root file found count=0 all=''
+  root=$(cd "$pipeline_dir/../deployments" 2>/dev/null && pwd) || stop "there is no deployment in rdk-managed/deployments: add a deployment file and run rdk apply"
+  while IFS= read -r file; do
+    [ -n "$file" ] || continue
+    file=${file#"$root"/}
+    file=${file%.json}
+    if [ -z "$wanted" ] || [ "$file" = "$wanted" ]; then
+      count=$((count + 1))
+      found=$file
+    fi
+    all="$all${all:+, }$file"
+  done < <(find "$root" -mindepth 3 -maxdepth 3 -type f -name '*.json' | LC_ALL=C sort)
+  case $count in
+    0) stop "there is no deployment${wanted:+ $wanted} in rdk-managed/deployments${all:+: there is $all}" ;;
+    1) ;;
+    *) stop "there is more than one deployment: name one with --deployment. There is $all" ;;
+  esac
+  deployment_json=$root/$found.json
+  deployment_name=$found
+  jq -e 'type == "object"' "$deployment_json" >/dev/null 2>&1 || stop "the deployment $found is not a JSON object: run rdk apply"
+}
+
+# require_own_login <environment> stops unless the AWS login that is active is for the
+# environment's account.
+require_own_login() {
+  local have
+  need aws
+  have=$(aws sts get-caller-identity --query Account --output text) ||
+    stop "there is no AWS login that works: log in to the environment's account, and set AWS_PROFILE if your tools need it"
+  [ "$have" = "$(deploy_get "$1" account)" ] || stop "your AWS login is for another account than the environment $1's: log in to that one, or set AWS_PROFILE"
+}
+
 # deployment_str <key> prints a top-level string of the deployment's JSON.
 deployment_str() {
   jq -er --arg k "$1" '.[$k] | select(type == "string")' "$deployment_json"
@@ -584,16 +619,18 @@ deploy_get() {
 
 # write_deployment_vars <environment> <file> writes the variables file that
 # fills terraform's `deployment` variable (the account and region the provider's
-# guard allows, and the repository that a role for tests trusts) from the selected
-# deployment's JSON, and from nothing else. Terraform drops the repository if nothing uses it. It
+# guard allows, the topic that alarms go to, and the repository that a role for tests
+# trusts) from the selected deployment's JSON, and from nothing else. Terraform drops the
+# repository if nothing uses it. It
 # is passed after the environment's own variables file. require_environment has
-# already checked the account is twelve digits and the region a region name; the
+# already checked the account is twelve digits, the region a region name and the topic an ARN or empty; the
 # variable's own validation refuses anything else again, in terraform.
 write_deployment_vars() {
   [ -n "$deployment_json" ] || return 1
   jq -e --arg e "$1" \
     '(.repository | split("/")) as $r
     | {deployment: {account: .environments[$e].account, region: .environments[$e].region,
+        alarm_topic: .environments[$e].alarm_topic,
         repository: {owner: $r[0], owner_id: .owner_id, name: $r[1], id: .repository_id}}}' \
     "$deployment_json" >"$2" ||
     die "could not write the deployment variables for environment $1 from the deployment $deployment_name"
@@ -645,6 +682,7 @@ deployment_shape_bad() {
       elif bad($x.account; "^[0-9]{12}\\z") then "account"
       elif bad($x.account_name; "^[a-z]([a-z0-9-]*[a-z0-9])?\\z") then "account_name"
       elif bad($x.region; "^[a-z0-9-]+\\z") then "region"
+      elif $x.alarm_topic != "" and bad($x.alarm_topic; "^arn:aws[a-z-]*:sns:[a-z0-9-]+:[0-9]{12}:[A-Za-z0-9_-]+\\z") then "alarm_topic"
       elif bad($x.state_bucket; "^[a-z0-9][a-z0-9.-]*\\z") then "state_bucket"
       elif bad($x.plan_role_arn; "^arn:aws[a-z-]*:iam::[0-9]{12}:role/[A-Za-z0-9+=,.@_/-]+\\z") then "plan_role_arn"
       elif bad($x.apply_role_arn; "^arn:aws[a-z-]*:iam::[0-9]{12}:role/[A-Za-z0-9+=,.@_/-]+\\z") then "apply_role_arn"
