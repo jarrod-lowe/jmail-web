@@ -1,3 +1,110 @@
+* {
+  box-sizing: border-box;
+}
+
 body {
-  font-family: system-ui, sans-serif;
+  margin: 0;
+  background: var(--page);
+  color: var(--ink);
+  font-family: var(--font);
+  font-size: var(--text);
+  line-height: var(--text-line);
+}
+
+h1,
+p {
+  margin: 0;
+}
+
+h1 {
+  font-size: var(--title);
+  line-height: var(--title-line);
+  letter-spacing: var(--title-spacing);
+  font-weight: var(--weight-title);
+  overflow-wrap: anywhere;
+}
+
+/* It gets the focus so that a screen reader starts there, and nobody can press it. */
+h1:focus {
+  outline: 0;
+}
+
+:focus-visible {
+  outline: var(--ring) solid var(--focus);
+  outline-offset: var(--ring-gap);
+  border-radius: var(--radius-small);
+}
+
+header {
+  background: var(--band);
+  color: var(--band-ink);
+}
+
+.brand {
+  display: flex;
+  align-items: center;
+  max-width: var(--page-width);
+  height: var(--band-height);
+  margin: auto;
+  padding: 0 var(--space-large);
+  font-size: var(--brand);
+  font-weight: var(--weight-brand);
+  letter-spacing: var(--brand-spacing);
+}
+
+main {
+  max-width: var(--card-width);
+  margin: auto;
+  padding: var(--space-top) var(--space);
+}
+
+.card {
+  display: grid;
+  gap: var(--space);
+  padding: var(--space-large);
+  border-radius: var(--radius);
+  background: var(--card);
+  box-shadow: var(--lift);
+}
+
+.notice {
+  padding: var(--space-small) var(--space);
+  border-radius: var(--radius-small);
+  background: var(--notice);
+  box-shadow: inset 0 0 0 var(--hairline) var(--edge);
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space);
+}
+
+button {
+  min-height: var(--touch);
+  border: 0;
+  font: inherit;
+  font-weight: var(--weight-strong);
+  cursor: pointer;
+}
+
+.btn {
+  padding: var(--space-small) var(--space-large);
+  border-radius: var(--radius);
+  background: var(--button);
+  color: var(--button-ink);
+}
+
+.btn:hover {
+  filter: var(--hover);
+}
+
+.link {
+  padding: 0;
+  background: none;
+  color: inherit;
+  text-decoration: underline;
+  text-decoration-color: var(--edge);
+  text-underline-offset: var(--underline-gap);
 }

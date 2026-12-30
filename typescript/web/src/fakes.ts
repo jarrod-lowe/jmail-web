@@ -1,0 +1,251 @@
+import type { Browser, LoginSettings } from "./login";
+
+/** Stand-ins for the browser, Cognito and core, for tests. All values are invented. */
+
+export const ORIGIN = "https://app.example.com";
+export const API = "https://api.example.com";
+export const PAGES = "https://login.example.com";
+export const LOGIN: LoginSettings = {
+  issuer: "https://issuer.example.com/pool",
+  pages: PAGES,
+  clientId: "madeup",
+  scopes: ["openid", "jmail-core/api"],
+};
+export const SAVED = "jmail.login";
+
+type Keep = Pick<Storage, "getItem" | "setItem" | "removeItem"> & { all: () => string };
+
+function storage(
+  changed: (key: string, before: string | null, after: string | null) => void,
+): Keep {
+  const values = new Map<string, string>();
+  return {
+    getItem: (key) => values.get(key) ?? null,
+    setItem: (key, value) => {
+      const before = values.get(key) ?? null;
+      values.set(key, value);
+      changed(key, before, value);
+    },
+    removeItem: (key) => {
+      const before = values.get(key) ?? null;
+      if (values.delete(key)) {
+        changed(key, before, null);
+      }
+    },
+    all: () => JSON.stringify([...values]),
+  };
+}
+
+/** Tells the other tabs of a change, as a browser does. */
+class StorageChange extends Event {
+  readonly key: string | null;
+  readonly oldValue: string | null;
+  readonly newValue: string | null;
+  constructor(key: string | null, oldValue: string | null, newValue: string | null) {
+    super("storage");
+    this.key = key;
+    this.oldValue = oldValue;
+    this.newValue = newValue;
+  }
+}
+
+export interface Tab extends Browser {
+  sessionStorage: Keep;
+  /** Where the browser was sent, in order. */
+  went: string[];
+  /** Puts the browser at this address, as a page that opens there. */
+  goTo: (address: string) => void;
+  /** The back button brings this page back from sleep. */
+  wake: () => void;
+}
+
+/** A device: its tabs share the saved login, the locks and the network. */
+export function device(network: typeof fetch) {
+  const tabs: { tab: Tab; events: EventTarget }[] = [];
+  let writer: EventTarget | undefined;
+  const shared = storage((key, before, after) => {
+    if (before === after) {
+      return;
+    }
+    for (const { events } of tabs) {
+      if (events !== writer) {
+        events.dispatchEvent(new StorageChange(key, before, after));
+      }
+    }
+  });
+  let last: Promise<unknown> = Promise.resolve();
+  const lockNames = new Set<string>();
+
+  function request<T>(name: string, work: () => Promise<T>): Promise<T> {
+    lockNames.add(name);
+    const mine = last.then(work);
+    last = mine.catch(() => undefined);
+    return mine;
+  }
+
+  function openTab(address = `${ORIGIN}/`): Tab {
+    const events = new EventTarget();
+    let at = new URL(address);
+    const went: string[] = [];
+    const go = (to: string | URL) => void went.push(String(to));
+    const asWriter = <T>(change: () => T): T => {
+      writer = events;
+      try {
+        return change();
+      } finally {
+        writer = undefined;
+      }
+    };
+    const tab: Tab = {
+      fetch: network,
+      localStorage: {
+        getItem: shared.getItem,
+        setItem: (key, value) => asWriter(() => shared.setItem(key, value)),
+        removeItem: (key) => asWriter(() => shared.removeItem(key)),
+      },
+      sessionStorage: storage(() => undefined),
+      locks: { request },
+      location: {
+        get href() {
+          return at.href;
+        },
+        get origin() {
+          return at.origin;
+        },
+        get pathname() {
+          return at.pathname;
+        },
+        assign: go,
+        replace: go,
+      },
+      history: {
+        replaceState: (_state, _unused, to) => {
+          at = new URL(to ?? "", at);
+        },
+      },
+      events: {
+        addEventListener: events.addEventListener.bind(events) as Window["addEventListener"],
+      },
+      went,
+      goTo: (to) => {
+        at = new URL(to);
+      },
+      wake: () => {
+        events.dispatchEvent(Object.assign(new Event("pageshow"), { persisted: true }));
+      },
+    };
+    tabs.push({ tab, events });
+    return tab;
+  }
+
+  return { openTab, saved: () => shared.getItem(SAVED), all: shared.all, lockNames };
+}
+
+function base64url(value: unknown): string {
+  return btoa(JSON.stringify(value)).replaceAll("+", "-").replaceAll("/", "_").replaceAll("=", "");
+}
+
+function json(body: unknown, status = 200): Response {
+  return new Response(JSON.stringify(body), {
+    status,
+    headers: { "content-type": "application/json" },
+  });
+}
+
+interface Call {
+  address: string;
+  form: URLSearchParams;
+  authorization: string | null;
+}
+
+/**
+ * Cognito and core. Each refresh token works once. `tokens` has every access and ID token that was
+ * given out. A test can put an answer of its own in `next`, for the next call to that path.
+ */
+export function services() {
+  const calls: Call[] = [];
+  const tokens: string[] = [];
+  const next = new Map<string, () => Response | Promise<Response>>();
+  let count = 0;
+  let good: string | undefined;
+  const world = {
+    calls,
+    tokens,
+    next,
+    nonce: "",
+    lifetime: 900,
+    name: "Sam Sample",
+    /** Changes what the ID token says. */
+    claims: {} as Record<string, unknown>,
+    paths: () => calls.map((call) => new URL(call.address).pathname),
+    /** The refresh token that works now. */
+    good: () => good,
+    give: () => {
+      const { refresh_token } = grant();
+      return refresh_token;
+    },
+    fetch: async (input: RequestInfo | URL, init?: RequestInit): Promise<Response> => {
+      const address = input instanceof Request ? input.url : String(input);
+      const path = new URL(address, ORIGIN).pathname;
+      const form = new URLSearchParams(
+        init?.body instanceof URLSearchParams ? init.body : undefined,
+      );
+      const authorization = new Headers(init?.headers).get("authorization");
+      calls.push({ address, form, authorization });
+      const own = next.get(path);
+      if (own) {
+        next.delete(path);
+        return own();
+      }
+      switch (path) {
+        case "/settings.madeup.json":
+          return json({ api: API, login: LOGIN });
+        case "/oauth2/token":
+          return exchange(form);
+        case "/oauth2/revoke":
+          good = undefined;
+          return new Response(null, { status: 200 });
+        case "/v1/startup":
+          return authorization === `Bearer ${tokens.at(-2)}`
+            ? json({ user: { id: "madeup", name: world.name }, accounts: [], types: [] })
+            : json({ message: "Unauthorized" }, 401);
+        default:
+          return json({}, 404);
+      }
+    },
+  };
+
+  function exchange(form: URLSearchParams): Response {
+    if (form.get("grant_type") === "refresh_token" && form.get("refresh_token") !== good) {
+      return json({ error: "invalid_grant" }, 400);
+    }
+    return json(grant());
+  }
+
+  function grant() {
+    count += 1;
+    good = `refresh-${count}`;
+    const now = Math.floor(Date.now() / 1000);
+    const claims = {
+      iss: LOGIN.issuer,
+      aud: LOGIN.clientId,
+      sub: "madeup",
+      iat: now,
+      exp: now + 900,
+      nonce: world.nonce,
+      ...world.claims,
+    };
+    const id = `${base64url({ alg: "RS256" })}.${base64url(claims)}.c2lnbmF0dXJl`;
+    const access = `secret-access-${count}`;
+    tokens.push(access, id);
+    return {
+      access_token: access,
+      id_token: id,
+      refresh_token: good,
+      token_type: "Bearer",
+      expires_in: world.lifetime,
+    };
+  }
+
+  return world;
+}
