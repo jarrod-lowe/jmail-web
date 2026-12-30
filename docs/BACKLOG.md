@@ -22,5 +22,5 @@ page that is already open, with nobody touching the page.
   send email, and an address that comes to the browser test's account.
 - **Set the limit from what is measured,** so that a slow creep is noticed.
 - **Seen on 2026-12-31, from the logs of one email:** about 5 seconds from when `ses-mail` first handled it until core had
-  it. The page then waits up to 30 seconds more, until its next check.
-- **Measure it again** when live updates replace that check.
+  it. The page then waited up to 30 seconds more, until its next check.
+- **Measure it again** once live updates, which replace that check, are in `test`.

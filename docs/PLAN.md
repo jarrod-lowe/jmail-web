@@ -39,7 +39,7 @@ and AWS login (the owner, 2026-12-31).
 | Web 3 | web | The inbox | Web 2 | The owner's real inbox shows on both |
 | Web 4 | web | Opens a thread, with each email in its [frame](ARCHITECTURE.md#showing-an-email) | Web 3, and core 4.1 | A set of attack emails does nothing in a real browser, and a real email reads well |
 | Core 10.3 🔑 | core | [Live updates](https://github.com/jarrod-lowe/jmail-core/blob/main/docs/design/architecture/PROTOCOL.md#live-updates), through AppSync Events: tells an open page which threads changed | Web 4, and an rdk release with W15 | A change reaches a page that is open within seconds, and nobody else's |
-| Web 7 | web | Listens to them, and **removes the check every 30 seconds**: `CHECK_EVERY` in `src/session.ts` and its tests, and what [ARCHITECTURE.md](ARCHITECTURE.md#inside-the-app) and the [backlog](BACKLOG.md#check-how-long-an-email-takes-to-show) say of it. Coming back to the page or reconnecting still fetches the inbox, as a message can be lost | Core 10.3 | A new email shows within seconds with nobody touching the page, and a page left open asks core for nothing by itself |
+| Web 7 | web | [Listens to them](ARCHITECTURE.md#live-updates), and **removes the check every 30 seconds**. Coming back to the page or reconnecting still fetches the inbox, as a message can be lost | Core 10.3 | A new email shows within seconds with nobody touching the page, and a page left open asks core for nothing by itself |
 | Web 5 | web | "Show pictures", attached pictures, and opening attachments | Web 4 | Nothing remote loads before the button is pressed |
 | Web 6 🔑 | core, web | The [browser test after a deploy](ARCHITECTURE.md#tests), with a test login and a made-up email of its own to open. One PR in each repo, core's first | Web 5, and an rdk release with W6 | A page that breaks on purpose fails the deployment |
 
@@ -53,6 +53,10 @@ once the owner is still logged in the next day.
 
 **Web 4 is built, and not yet proved** (2026-12-31). A [set of attack emails](../tools/attack-emails/README.md) did nothing
 in Chromium. The owner tries real email on a phone and a Mac, which also tries Safari, once it is in `test`.
+
+**Web 7 is built, and not yet proved** (2026-12-31). It was tried in Chromium with stand-ins for core and AppSync. **It must
+not be merged before core 10.3 is in `test`,** as the deploy stops without the address for live updates in core's answer. That
+address also has to be in `settings_allowed_addresses`, in `rdk/web.yaml`.
 
 **Live updates moved up to straight after Web 4** (the owner, 2026-12-31). Web 7 has its number because it was added last.
 
