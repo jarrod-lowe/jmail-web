@@ -57,8 +57,7 @@ emails](../tools/attack-emails/README.md) did nothing in Chromium.
 the button was pressed. Opening a PDF, and saving another file, still have to be tried in Safari.
 
 **Web 7 is built, and not yet proved in `test`** (2026-12-31). It was tried in Chromium with stand-ins for core and AppSync.
-**The deploy needs core 10.3 in `test` first,** as it stops without the address for live updates in core's answer. That
-address also has to be in `settings_allowed_addresses`, in `rdk/web.yaml`.
+**The deploy needs core 10.3 in `test` first,** as it stops without the address for live updates in core's answer.
 
 **Live updates moved up to straight after Web 4** (the owner, 2026-12-31). Web 7 has its number because it was added last.
 
