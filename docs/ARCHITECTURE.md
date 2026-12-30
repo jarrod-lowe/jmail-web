@@ -1,7 +1,8 @@
 # Architecture
 
 How the web app is built, delivered and connected to `jmail-core`. **Agreed with the owner on 2026-12-30.** Nothing is
-built yet. Still open are the toolkit, which waits for the [device test](DEVICE-TEST.md), and which domain names to use.
+built yet. **[The first version](PLAN.md) has only part of it:** no local store, sync, service worker or offline use. Which
+domain names to use is still open, and until then the app is at the address that AWS gives it.
 [RDK-REQUIREMENTS.md](RDK-REQUIREMENTS.md) has what this needs from rdk.
 
 ## The shape
@@ -69,7 +70,32 @@ on core's API, which needs no login. `web` is this client's name there. Any othe
 | **Email frame** | A sealed frame for each email, where no script can run |
 
 - **The types for each call are generated from core's OpenAPI document,** so a mismatch fails the build.
-- **React,** unless the [device test](DEVICE-TEST.md) rules it out.
+- **React** (the owner, 2026-12-31).
+
+### The look
+
+**All styling is kept together** (the owner, 2026-12-31), as people may later choose a scheme of their own.
+
+- **One theme file gives every colour, font, size and space a name,** as CSS custom properties. The rest of the app uses
+  only the names, and a check fails on a colour written anywhere else.
+- **Another scheme is another set of values** for the same names.
+- An email brings its own styles, inside its frame.
+
+### Showing an email
+
+Core gives [HTML that is safe by itself](https://github.com/jarrod-lowe/jmail-core/blob/main/docs/design/architecture/EMAIL.md#parsing).
+The frame is a second defence. The owner agreed on 2026-12-31 that:
+
+- **An email shows at its full height,** so a thread scrolls as one page. For that, the app has to measure what is in the
+  frame, so the sandbox has `allow-same-origin`. **It never has `allow-scripts`,** as the two together would be no sandbox.
+  Tried in Chromium: the page got the height, and scripts in the email didn't run. To be tried in Safari.
+- **The frame has limits of its own,** in a policy that allows styles in the email and pictures from core's files, and nothing
+  else.
+- **Nothing remote loads until the user presses "Show pictures",** which is for that email only. It tells the sender that
+  the email was opened.
+- **So the page itself has to allow pictures from any `https` address,** as a frame can't be given more than its page has. A
+  script that got into the page could send data out that way. It could do that anyway, by opening another page.
+- **Links open in a new tab,** which gets no hold on the app and isn't told where it came from.
 
 ## Offline
 

@@ -1,7 +1,9 @@
 # The device test: plan
 
-**Planned on 2026-12-27. Nothing is built, and other design work comes first** (the owner). It answers one question before the real app is started: is
-[one installable web app](PLATFORMS.md) good enough on an iPhone, an Android phone and a Mac?
+**Planned on 2026-12-27. Nothing is built.** [A first, simple app](PLAN.md) now comes before it (the owner, 2026-12-31). So it
+no longer chooses the toolkit, which is React, but its question is still open: is [one installable web app](PLATFORMS.md) good
+enough on an iPhone, an Android phone and a Mac? The simple app runs in a browser tab, and tries logging in there. **It
+doesn't answer part 2,** which is about the installed app.
 
 It is a throwaway, in `spikes/device-test/`. **All its mail is invented**, and none of its code goes into the
 real app.

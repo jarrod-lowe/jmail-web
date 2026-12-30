@@ -28,7 +28,8 @@ and any other client may do all of this differently. Nothing here is decided unl
   message, and show which parts came from it.
 - **Private messages:** give them a different look from what is sent, with different words on the button, and never
   put one in a reply as a source.
-- **HTML mail:** draw it in a frame that allows neither scripts nor same-origin, with a policy that blocks remote loads.
+- **HTML mail:** draw it in a frame that never allows scripts, with a policy that blocks remote loads.
+  [Decided](ARCHITECTURE.md#showing-an-email).
 - **Logging out:** wipe what is on the device.
 
 ## Turning a starting rule off, deleting it or moving it down
