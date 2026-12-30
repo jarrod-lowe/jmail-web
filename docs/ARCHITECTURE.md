@@ -48,7 +48,9 @@ on core's API, which needs no login. `web` is this client's name there. Any othe
    one could send people to a false login page. The log shows what changed.
 3. **It writes a settings file, and the page's limits on what it may connect to,** and puts both in S3 with the
    JavaScript. The build knows none of this, so the same build goes to test and then prod.
-4. **The app reads the file when it starts.** The service worker keeps a copy, so it is quick and works offline.
+4. **The app reads the file when it starts.** The page says which one, as the file has a new name each time that what is
+   in it changes. So a page and its settings always belong together. The service worker keeps a copy, so it is quick and
+   works offline.
 
 - **Core and this app can be in different AWS accounts,** as nothing but a web address joins them.
 - **Core is deployed first.** If the call or the check fails, the deploy stops and the live site stays as it was.
@@ -108,8 +110,8 @@ end the rule that this repo has none.
 
 - **One build goes to test, and the same files to prod** once the tests pass.
 - **An open app goes on working.** Each version's files have names of their own, and the old ones stay for at least 30
-  days. The page itself, the service worker and the settings file keep their names, and are always checked for a newer
-  one. The page is put in place last.
+  days. That includes the settings file. The page itself and the service worker keep their names, and are always checked
+  for a newer one. The page is put in place last.
 - **A new version starts the next time the app is opened.** It never reloads by itself, as someone may be writing.
 - **Going back** means deploying the earlier build again.
 - **When the form of the local store changes,** the app fetches the mail again and doesn't convert it. What waits to be
