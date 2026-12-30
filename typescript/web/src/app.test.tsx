@@ -17,7 +17,15 @@ beforeEach(() => {
   phone = device(world.fetch);
 });
 
-afterEach(cleanup);
+// Only the clock of the checks for new mail, as the tests wait with the other one.
+beforeEach(() => {
+  vi.useFakeTimers({ toFake: ["setInterval", "clearInterval"] });
+});
+
+afterEach(() => {
+  cleanup();
+  vi.useRealTimers();
+});
 
 const noNetwork = () => {
   throw new TypeError("no network");
@@ -184,13 +192,15 @@ test("a tab follows a login and a logout in another", async () => {
 
 const newer = () => [account({ threads: [thread({ subject: "Ata mārie" })] })];
 const noAnswer = () => new Response(null, { status: 500 });
-const comeBack = (tab: Tab) =>
+const after = (what: () => void) =>
   act(async () => {
-    tab.comeBack();
+    what();
     await new Promise((done) => {
       setTimeout(done, 20);
     });
   });
+const comeBack = (tab: Tab) => after(tab.comeBack);
+const halfAMinute = () => after(() => vi.advanceTimersByTime(30_000));
 
 /** An answer that the test gives when it wants to. */
 function later() {
@@ -213,6 +223,8 @@ const asked = () => world.paths().filter((path) => path === "/v1/startup").lengt
 test.each([
   ["the button", () => press("Refresh")],
   ["coming back to the tab", (tab: Tab) => comeBack(tab)],
+  ["coming back from a window beside it", (tab: Tab) => after(tab.focus)],
+  ["half a minute", () => halfAMinute()],
 ])("%s shows what is new, and leaves the focus alone", async (_name, refresh) => {
   logInOnDevice();
   const tab = phone.openTab();
@@ -225,12 +237,13 @@ test.each([
   expect(document.activeElement?.textContent).toBe("Refresh");
 });
 
-test("leaving the tab refreshes nothing", async () => {
+test("nothing is asked for in a tab that nobody can see", async () => {
   logInOnDevice();
   const tab = phone.openTab();
   await show(tab);
   const away = vi.spyOn(page, "visibilityState", "get").mockReturnValue("hidden");
   await comeBack(tab);
+  await halfAMinute();
   away.mockRestore();
   expect(asked()).toBe(1);
 });
@@ -239,6 +252,7 @@ test("a tab with nobody logged in asks core for nothing when it comes back", asy
   const tab = phone.openTab();
   await show(tab);
   await comeBack(tab);
+  await halfAMinute();
   expect(asked()).toBe(0);
 });
 
@@ -265,6 +279,36 @@ test("a refresh that fails keeps the list and says so, until one works", async (
   expect(screen.getByText("Kia ora")).toBeTruthy();
   expect(screen.getByRole("alert").textContent).toContain("Couldn’t refresh.");
   await press("Refresh");
+  expect(screen.queryByRole("alert")).toBeNull();
+});
+
+test("a check by itself is quiet, one at a time, and gives way to the button", async () => {
+  logInOnDevice();
+  const tab = phone.openTab();
+  await show(tab);
+  const slow = later();
+  await halfAMinute();
+  await after(tab.focus);
+  await halfAMinute();
+  expect(asked()).toBe(2);
+  expect(buttons()).toEqual(["Refresh", "Log out"]);
+  await press("Refresh");
+  expect(asked()).toBe(3);
+  await slow();
+  expect(screen.getByText("Kia ora")).toBeTruthy();
+  world.accounts = newer();
+  await halfAMinute();
+  expect(screen.getByText("Ata mārie")).toBeTruthy();
+});
+
+test("a check by itself that fails says so, until one works", async () => {
+  logInOnDevice();
+  await show(phone.openTab());
+  world.next.set("/v1/startup", noAnswer);
+  await halfAMinute();
+  expect(screen.getByText("Kia ora")).toBeTruthy();
+  expect(screen.getByRole("alert").textContent).toContain("Couldn’t refresh.");
+  await halfAMinute();
   expect(screen.queryByRole("alert")).toBeNull();
 });
 

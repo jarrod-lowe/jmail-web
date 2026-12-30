@@ -95,6 +95,8 @@ export interface Tab extends Browser {
   goTo: (address: string) => void;
   /** The user comes back to this tab. */
   comeBack: () => void;
+  /** Its window gets the focus, after another that was beside it. */
+  focus: () => void;
   /** The back button brings this page back from sleep. */
   wake: () => void;
 }
@@ -172,6 +174,9 @@ export function device(network: typeof fetch) {
       },
       comeBack: () => {
         events.dispatchEvent(new Event("visibilitychange"));
+      },
+      focus: () => {
+        events.dispatchEvent(new Event("focus"));
       },
       wake: () => {
         events.dispatchEvent(Object.assign(new Event("pageshow"), { persisted: true }));
