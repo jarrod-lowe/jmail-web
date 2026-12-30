@@ -35,9 +35,11 @@ const letter = message("news", { text: "", html }, {
   files: [file("logo", "inline", 900), file("timetable", "attachment", 240_000), file("prices", "attachment", 18_000)],
   fileCount: 3,
 });
+/** Its margins must not be cut off. */
+const plain = message("plain", { text: "", html: "<p>Hi</p>" });
 const mail = {
   accounts: [account()],
-  reads: { news: { thread: listed("news", "Sunday edition"), messages: [letter], more: false } },
+  reads: { news: { thread: listed("news", "Sunday edition"), messages: [letter], more: false }, plain: { thread: listed("plain", "Hello"), messages: [plain], more: false } },
 };
 
 const proofs = [];
@@ -122,6 +124,15 @@ async function tryOne(name, browser) {
   await page.getByRole("button", { name: /^The Morning Tide/ }).click();
   await until(page, "Ferry at the wharf");
   prove("the pictures still show when the email is closed and opened again", (await pictures(page)).map(([, wide]) => wide), [260, 600]);
+
+  await page.goto(`${APP}/threads/home/plain`);
+  await page.frameLocator("iframe").getByText("Hi").waitFor();
+  await page.waitForTimeout(300);
+  const [frame, whole] = await page.evaluate(() => {
+    const one = document.querySelector("iframe");
+    return [one.clientHeight, one.contentDocument.documentElement.scrollHeight];
+  });
+  prove("the margins of an email aren't cut off", [frame, frame > 50], [whole, true]);
   await app.stop();
 }
 

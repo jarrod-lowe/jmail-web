@@ -54,6 +54,8 @@ test("the frame of an email may load nothing, and opens links in a new tab that 
   expect(inFrame('name="referrer"')?.getAttribute("content")).toBe("no-referrer");
   expect(frame.querySelector("base")?.getAttribute("target")).toBe("_blank");
   expect(frame.doctype?.name).toBe("html");
+  // Without it the app would measure an email without its margins, and cut it off.
+  expect(frame.querySelector("style")?.textContent).toContain("display: flow-root;");
   expect(frame.querySelectorAll("script, link, [src], [href]")).toHaveLength(0);
 });
 
