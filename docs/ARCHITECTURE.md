@@ -128,8 +128,6 @@ exactly 1.3.0. Its code is in Cloudflare's PartyKit repository, npm lists one pu
 from. It has only types, so none of it reaches the browser. It is made by hand when core's document has something the app
 needs, and the pipeline only compiles it.
 
-- **The fields for live updates were written in by hand** (2026-12-31), as core has yet to release them. Making the file again
-  replaces them.
 - **It never runs in a pipeline step that has a token** (the owner, 2026-12-31). It isn't among the app's packages, so
   it runs in none.
 - **The project has ended, and gets no more fixes** ([September
