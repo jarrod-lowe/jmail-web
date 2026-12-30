@@ -53,11 +53,11 @@ once the owner is still logged in the next day.
 **Web 4 is done** (2026-12-31): the owner read real email in `test`, on a phone and a Mac. A [set of attack
 emails](../tools/attack-emails/README.md) did nothing in Chromium.
 
-**Web 5 is built, and not yet proved in `test`** (2026-12-31). In Chromium, with invented mail, nothing remote loaded before
-the button was pressed. Opening a PDF, and saving another file, still have to be tried in Safari.
+**Web 5 is done** (2026-12-31): in `test`, the owner showed the pictures of a real email, and opened and saved attached files.
+In Chromium, with invented mail, nothing remote loaded before the button was pressed.
 
-**Web 7 works in `test`** (2026-12-31): when the owner moved a thread on one device, the other followed at once. How long a
-new email takes is still [to be measured](BACKLOG.md#check-how-long-an-email-takes-to-show).
+**Web 7 works in `test`** (2026-12-31): when the owner moved a thread on one device, the other followed at once. A new
+email showed by itself [22 seconds](BACKLOG.md#check-how-long-an-email-takes-to-show) after the owner pressed send in Gmail.
 
 **A new message shows in a [thread that is open](ARCHITECTURE.md#a-thread-that-is-open)** (built 2026-12-31, and not yet
 proved in `test`). In Chromium it was added at the bottom of a thread longer than the screen, with nothing above it moved

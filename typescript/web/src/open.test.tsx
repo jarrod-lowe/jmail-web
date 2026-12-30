@@ -289,6 +289,29 @@ test("a new message is marked read once the user has scrolled to it", async () =
   expect(world.changes).toHaveLength(1);
 });
 
+test("a new message is marked read too, while core hasn't answered an older mark", async () => {
+  let give: (() => void) | undefined;
+  const wanted = new Promise<void>((resolve) => {
+    give = resolve;
+  });
+  const older = thread({ id: "kiaora", unread: false, lastAt: BEFORE });
+  world.next.set("/v1/accounts/madeup1/threads:modify", async () => {
+    await wanted;
+    return Response.json({ threads: [{ id: "kiaora", thread: older }] });
+  });
+  await show([saying("The second", { read: false }), first], { unread: true });
+  comes();
+  await says("kiaora");
+  await scrollToIt();
+  const marked = { id: "kiaora", read: true };
+  expect(world.changes).toEqual([{ ...marked, seen: BEFORE }]);
+  await after(() => give?.());
+  expect(world.changes).toEqual([
+    { ...marked, seen: BEFORE },
+    { ...marked, seen: LATER },
+  ]);
+});
+
 test("a new message in a tab that nobody sees is seen only once they come back and it is in sight", async () => {
   await show();
   const tab = vi.spyOn(document, "visibilityState", "get").mockReturnValue("hidden");

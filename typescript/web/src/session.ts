@@ -472,11 +472,11 @@ export function createSession(page: Document, browser: Browser): Session {
     }
   }
 
-  /** The user can see all of the thread, so it is to be marked read. */
-  function sawNewest(thread: ShownThread): void {
+  /** The user can see all of the thread, so it is to be marked read if it is unread. */
+  function sawNewest(thread: ShownThread, unread = asOpened(thread).unread): void {
     const message = newestIn(thread.read);
     // Without it, it is older than what core gave, so the user hasn't seen it, nor been warned if it is suspect.
-    if (message && asOpened(thread).unread) {
+    if (message && unread) {
       unmarked = { thread, held: message.suspect };
       markRead();
     }
@@ -491,7 +491,8 @@ export function createSession(page: Document, browser: Browser): Session {
     put({ ...screen, thread });
     // If nothing else came in, it is unread because the user said so on another device.
     if (newestIn(shown.seen) !== newestIn(shown.read)) {
-      sawNewest(thread);
+      // A mark that core hasn't answered yet covers only what the user had seen by then, so what core gave counts too.
+      sawNewest(thread, asOpened(thread).unread || thread.read.thread.unread);
     }
   }
 

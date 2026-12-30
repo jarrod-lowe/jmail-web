@@ -6,9 +6,8 @@ The user interface for jmail, a personal messaging service. It talks only to the
 ## Status (2026-12-31)
 
 **The app can log in and out, show the newest mail, open a thread to read it, and mark it read or unread,** which are steps
-Web 2 to 4, and 8, of [the plan](docs/PLAN.md). So do Web 7, live updates, and Web 9, moving threads. They work in `test`, on
-the owner's devices. Web 5, an email's pictures and attachments, is built and tried with invented mail, but **not yet
-proved in `test`**. The app's code is in
+Web 2 to 4, and 8, of [the plan](docs/PLAN.md). It also shows an email's pictures and attachments (Web 5), follows changes
+live (Web 7), and moves threads (Web 9). All of these work in `test`, on the owner's devices. The app's code is in
 [typescript/web/](typescript/web/), and [rdk](https://github.com/jarrod-lowe/rdk) builds and publishes it.
 
 - **Proposed:** [one installable web app for every system](docs/PLATFORMS.md).
