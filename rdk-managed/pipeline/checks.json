@@ -4,6 +4,14 @@
     "markdown",
     "secrets",
     "shell",
+    "ts-lint",
+    "ts-test",
+    "ts-vuln",
     "workflows"
+  ],
+  "typescript": [
+    {
+      "name": "web"
+    }
   ]
 }

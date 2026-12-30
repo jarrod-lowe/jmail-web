@@ -1,8 +1,8 @@
 # Architecture
 
-How the web app is built, delivered and connected to `jmail-core`. **Agreed with the owner on 2026-12-30.** Nothing is
-built yet. **[The first version](PLAN.md) has only part of it:** no local store, sync, service worker or offline use. Which
-domain names to use is still open, and until then the app is at the address that AWS gives it.
+How the web app is built, delivered and connected to `jmail-core`. **Agreed with the owner on 2026-12-30.** Only a
+placeholder page is built. **[The first version](PLAN.md) has only part of it:** no local store, sync, service worker or
+offline use. Which domain names to use is still open, and until then the app is at the address that AWS gives it.
 [RDK-REQUIREMENTS.md](RDK-REQUIREMENTS.md) has what this needs from rdk.
 
 ## The shape

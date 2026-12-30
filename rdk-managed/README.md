@@ -111,6 +111,10 @@ policy.
 
 ## Physical names
 
+`{account}` stands for the deployment's account number, and `{region}` for its region. Terraform fills them in when it runs, so these names hold neither.
+
+A bucket name ending `-{account}-{region}-an` is reserved by S3 for that account and region: no other account can ever take it. It is the default; `account_local: false` in the bucket's definition gives a name in S3's global namespace instead, and changing that on a deployed bucket replaces the bucket.
+
 The project's name is in all of them, and AWS cannot rename anything. So `rdk apply` refuses
 to change it, or an environment's account, region or state prefix, after the first apply. If
 nothing is deployed yet, run `rdk apply --allow-renames`.
@@ -122,11 +126,25 @@ nothing is deployed yet, run `rdk apply --allow-renames`.
   - apply role: `jmail-web-test-rdk-apply`
   - permissions boundary: `jmail-web-test-rdk-boundary`
   - read policy: `jmail-web-test-rdk-read`
+  - deploy policy: `jmail-web-test-rdk-deploy`
+  - web policy: `jmail-web-test-rdk-web`
   - bootstrap stack: `jmail-web-test-rdk-bootstrap`
   - path of the roles it deploys: `/rdk/jmail-web/test/`
   - path of its SSM parameters: `/jmail-web/test/`
   - path of the addresses that projects publish for each other: `/published/test/`
   - path of the addresses that it publishes: `/published/test/jmail-web/`
+
+### site
+
+- test
+  - CloudFront function: `jmail-web-test-site`
+  - origin access control: `jmail-web-test-site`
+  - firewall: `jmail-web-test-site`
+
+### site-files
+
+- test
+  - bucket: `jmail-web-test-site-files-{account}-{region}-an`
 
 ## Bootstrap
 
@@ -236,6 +254,63 @@ The run says what went wrong, and in which definition. What was already made sta
 production is not started if an earlier environment failed. Correct it in a new pull
 request, and merge that: the deployment carries on from there.
 
+## TypeScript apps
+
+The pipeline checks these, and builds each once, for all environments:
+
+- `typescript/web/`, of the definition `web`, published to the bucket `site-files`. `keep_old_files_days` is 30
+
+Their files are yours: `src/`, `public/`, `index.html`, `package.json` and `pnpm-lock.yaml`.
+Nothing else in the directory is part of the app. If there is a `src/service-worker.ts`, it
+becomes `/service-worker.js`, one file whose name stays. All other scripts and styles have a
+hash in their names. `tsconfig.json` is for your editor, and the checks do not read it. The
+tools and their settings are rdk's, in `rdk-managed/typescript/`: Vite, Vitest and happy-dom
+come from there, and are not in your `package.json`.
+
+Use this for everything, and not npm or pnpm themselves, which run the code of packages:
+
+```sh
+rdk-managed/pipeline/typescript.sh add web react react-dom
+rdk-managed/pipeline/typescript.sh add web --dev @types/react @types/react-dom
+rdk-managed/pipeline/typescript.sh remove web react-dom
+rdk-managed/pipeline/typescript.sh update web   # to the newest versions
+rdk-managed/pipeline/typescript.sh install      # the packages, for your editor to read
+rdk-managed/pipeline/typescript.sh format
+rdk-managed/pipeline/typescript.sh test
+rdk-managed/pipeline/typescript.sh build        # into .rdk/typescript/
+```
+
+It needs `git`, `jq` and `curl`. `test` and `build` also need Docker Desktop, Colima or Podman,
+running. What they download is in `~/.cache/rdk`, which you can delete at any time.
+
+### How an app is published
+
+Each deployment runs `rdk-managed/pipeline/publish.sh` straight after Terraform. It uploads
+`index.html` last, which makes the new version live. If something fails before that, visitors keep
+the version that they had.
+
+- **The bucket is the app's alone.** Whatever else is there is deleted in time. The first deployment
+  stops if there are files already. Somebody may have put them there on purpose: find out what they are.
+- **Files of older versions stay for a while**, for pages that are still open. A later deployment
+  deletes them. rdk's own marks for this are empty files in `.rdk/` in the bucket.
+- **To go back to an earlier version**, revert its commit in a pull request, and merge that.
+
+### What packages can do
+
+- **Only packages of the npm registry are used**, each at one version, with the hash that is in
+  `pnpm-lock.yaml`. One from git, an address or a directory is refused, and so is a lock file
+  that somebody changed by hand. Settings for npm or pnpm of your own are refused too.
+- **A version has to be 7 days old**, as most bad ones are found within days. If you need one
+  sooner, name it in `new_packages` of the definition, with the reason.
+- **Their code runs only in a container**, on your computer as in the pipeline: with no network,
+  no variables and no files but a copy of the app's, which it cannot change. The scripts that
+  packages have for when they are installed never run. Only plain files are copied out.
+
+This does not protect the app itself: a bad package that gets past the checks is in what you
+publish. Nor does it protect your editor: `install` runs nothing, but an extension of the
+editor may run code that it finds in `node_modules`. Leave those off for Vite, Vitest and the
+like, and use the ones for TypeScript and oxc. No tool here reports `innerHTML =`.
+
 ## Code checks
 
 The pipeline checks the code on every pull request, and again on `main`, where
@@ -248,6 +323,9 @@ Those of Go also run whenever git tracks a `go.mod` outside `rdk-managed/`, and
 - `markdown`: rumdl finds no mistakes in the Markdown files, or in the links in them to files and headings here. Your settings: `.rumdl.toml`. To accept a finding: `<!-- rumdl-disable-next-line MD000 -->` on the line before, and the reason in a comment above that.
 - `secrets`: betterleaks finds no passwords, tokens or private keys in any commit that led to this one. What was removed later counts, as the history still has it. On your computer it also looks in what is not committed. Your settings: `.betterleaks.toml`. To accept a finding: its fingerprint on a line in `.betterleaksignore`, and the reason on the line before, after a `#`.
 - `shell`: shellcheck finds no mistakes in the shell scripts, and shfmt nothing to format. Your settings: `.shellcheckrc` and `.editorconfig`. To accept a finding: `# shellcheck disable=SC0000 # <reason>` on the line before.
+- `ts-lint`: the TypeScript apps in `typescript/` are formatted, oxlint finds no usual mistakes in them, and TypeScript no wrong types. The settings are always rdk's. `rdk-managed/pipeline/typescript.sh format` corrects the format. To accept a finding: `// oxlint-disable-next-line <rule> -- <reason>` on the line before. Without a reason, that is a finding too.
+- `ts-test`: the tests of the TypeScript apps, `src/**/*.test.ts` and `.test.tsx`, pass, with Vitest and a simulated page. An app with no test fails. It needs Docker or Podman.
+- `ts-vuln`: no npm package that a TypeScript app uses has a known vulnerability or is known to be malicious, says osv-scanner. It sends the names and versions of the packages to Google's osv.dev, and nothing else. To accept a vulnerability for now: a line in `.osv-accept`, below.
 - `workflows`: actionlint finds no mistakes in the workflows in `.github`, and zizmor no danger. Your settings: `.github/actionlint.yaml` and `.github/zizmor.yml`. To accept what zizmor finds: `# zizmor: ignore[<rule>] <reason>` at the end of the line.
 
 To run them all on your computer (Linux or macOS), at the same time, use
@@ -267,15 +345,33 @@ GitHub and HashiCorp, with `curl`, `tar`, `xz` and `unzip`. A download is used o
 has the hash that is there. On your computer they are kept in `~/.cache/rdk/tools`, which
 you can delete at any time. A tool of yours, of another version, is not used, so that the
 results are the same everywhere.
+Those for the TypeScript apps get pnpm, TypeScript and tsgolint from the npm registry, in the
+same way.
+
+### Vulnerabilities in npm packages
+
+`ts-vuln` can also fail with no change to the code. `rdk-managed/pipeline/typescript.sh update
+<app>` raises the versions. If no version has the fix yet, accept it with a line in
+`.osv-accept`, a file of yours in the root: its id, the last day that you accept it, and the
+reason.
+
+```text
+GHSA-29mw-wpgm-hmr9 2026-12-31 we do not use this part of it
+```
+
+One in a package that only the development uses is a warning, as it is not published. A
+package that is known to be malicious always fails, and cannot be accepted.
 
 ### The weekly run
 
 `.github/workflows/rdk-security.yml` runs every week, early on Tuesday in New Zealand, and
-when you start it in the **Actions** tab. rdk owns the file, like `rdk.yml`. It has three
+when you start it in the **Actions** tab. rdk owns the file, like `rdk.yml`. It has four
 jobs:
 
 - `go-vuln` is the check of that name. Vulnerabilities become known with no change to the
   code. With no Go code it passes.
+- `ts-vuln` is the check of that name, for the npm packages of TypeScript apps. With none it
+  passes.
 - `vulnerable-actions` fails if an action that a workflow uses has a known vulnerability,
   which Dependabot's alerts do not see when a hash is pinned. If the action is in a workflow
   of yours, raise it. If it is in one of rdk's files, upgrade rdk. It cannot tell for a hash
@@ -492,7 +588,7 @@ env=<environment>
 
 cd "$(git rev-parse --show-toplevel)/rdk-managed/terraform"
 vars=$(mktemp -d)/deployment.tfvars.json
-jq -e --arg e "$env" '(.repository | split("/")) as $r | {deployment: {account: .environments[$e].account, region: .environments[$e].region, repository: {owner: $r[0], owner_id: .owner_id, name: $r[1], id: .repository_id}}}' "$deployment" >"$vars"
+jq -e --arg e "$env" '(.repository | split("/")) as $r | {deployment: {account: .environments[$e].account, region: .environments[$e].region, alarm_topic: .environments[$e].alarm_topic, repository: {owner: $r[0], owner_id: .owner_id, name: $r[1], id: .repository_id}}}' "$deployment" >"$vars"
 terraform init -lockfile=readonly -reconfigure -backend-config=backend.s3.tfbackend \
   "-backend-config=bucket=$(jq -er --arg e "$env" '.environments[$e].state_bucket' "$deployment")" \
   "-backend-config=region=$(jq -er --arg e "$env" '.environments[$e].region' "$deployment")"
@@ -505,3 +601,66 @@ When it is done, go back to where you were:
 ```sh
 cd -
 ```
+
+Then build the web apps and publish them, as the pipeline does. Leave this out if the apply
+failed, as a new version may need what is not there yet:
+
+```sh
+"$(git rev-parse --show-toplevel)/rdk-managed/pipeline/typescript.sh" build
+"$(git rev-parse --show-toplevel)/rdk-managed/pipeline/publish.sh" "$env"
+```
+
+## CDNs
+
+Each CDN serves the files of one bucket to everyone, over HTTPS. Its address ends in `cloudfront.net`. To
+find it, open **Distributions** in the CloudFront console, and look for the description.
+
+A file is kept in the CDN's cache for as long as its `Cache-Control` says, and for a day if it says nothing.
+The pipeline marks the files of a `typescript` app that names the bucket. If you upload files yourself, give
+`index.html`, and whatever else changes under the same name, `Cache-Control: no-cache`.
+
+AWS allows three Free plans in an account, for all its projects together, and none in an account that is on the
+AWS Free Tier. Beyond that a deployment fails, and nobody can reach the files of a new CDN. But the CDN and its
+firewall are then there, and are charged by use, about US$6 a month or more. So choose `plan: pay-as-you-go`
+for that environment, in a `policy/cdn`, or delete the CDN. That plan is charged by use, with no hard limit. A
+change of plan keeps the address. If AWS refuses the Free plan to a CDN that was on `pay-as-you-go`, its files
+stay open to everyone.
+
+A deployment cannot delete a CDN while it has deletion protection. To delete one, set
+`deletion_protection: false` and deploy, and then remove the definition, and the bucket's `served_by`, and
+deploy again. Its address is then gone for good.
+
+### site CDN
+
+- Description: Serves the web app over HTTPS
+- Bucket: `site-files`
+- A path that is not a file: index.html, unless the last part has a dot in it: that is a 404
+
+## Connections
+
+### site (cdn)
+
+Uses values of:
+
+- site-files (s3-bucket): `name`, to serve its files
+
+Values used by:
+
+- site-files (s3-bucket): `arn`, to let that CDN, and no other, read the files
+
+### site-files (s3-bucket)
+
+Uses values of:
+
+- site (cdn): `arn`, to let that CDN, and no other, read the files
+
+Values used by:
+
+- site (cdn): `name`, to serve its files
+- web (typescript): `name`, for the pipeline to publish the app there
+
+### web (typescript)
+
+Uses values of:
+
+- site-files (s3-bucket): `name`, for the pipeline to publish the app there

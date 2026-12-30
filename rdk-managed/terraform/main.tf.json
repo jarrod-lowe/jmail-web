@@ -22,5 +22,23 @@
         }
       }
     }
+  },
+  "module": {
+    "site": {
+      "access_name": "${replace(replace(var.names[\"site\"][\"access_name\"], \"{account}\", var.deployment.account), \"{region}\", var.deployment.region)}",
+      "bucket_domain_name": "${module.site-files.regional_domain_name}",
+      "description": "Serves the web app over HTTPS",
+      "firewall_name": "${replace(replace(var.names[\"site\"][\"firewall_name\"], \"{account}\", var.deployment.account), \"{region}\", var.deployment.region)}",
+      "function_name": "${replace(replace(var.names[\"site\"][\"function_name\"], \"{account}\", var.deployment.account), \"{region}\", var.deployment.region)}",
+      "source": "./modules/cdn",
+      "unknown_paths": "start-page"
+    },
+    "site-files": {
+      "account_local": true,
+      "cdn_arn": "${module.site.arn}",
+      "description": "The web app's files",
+      "name": "${replace(replace(var.names[\"site-files\"][\"name\"], \"{account}\", var.deployment.account), \"{region}\", var.deployment.region)}",
+      "source": "./modules/s3-bucket"
+    }
   }
 }

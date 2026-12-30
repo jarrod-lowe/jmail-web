@@ -7,8 +7,8 @@
       "account_name": "jmail",
       "state_key": "jmail-web/test/terraform.tfstate",
       "stack": "jmail-web-test-rdk-bootstrap",
-      "roles_template_sha256": "3ba868a318e030ee45bb3b0130d8a3999840c1aecb22983395b7b1ce9694d74a",
-      "roles_version": 11,
+      "roles_template_sha256": "5c744c54a4bb6b78ad9b649748d14e7a692e03b9b043829a1aa20a48e43fbd6f",
+      "roles_version": 17,
       "plan_role": "jmail-web-test-rdk-plan",
       "apply_role": "jmail-web-test-rdk-apply",
       "role_path": "/rdk/jmail-web/test/",
@@ -24,5 +24,12 @@
   "first_wave": [
     "test"
   ],
-  "production": []
+  "production": [],
+  "published_apps": [
+    {
+      "name": "web",
+      "bucket": "site-files",
+      "keep_old_files_days": 30
+    }
+  ]
 }
