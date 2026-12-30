@@ -95,6 +95,7 @@ function Mail({
       onInbox={session.goToInbox}
       onAgain={() => void session.again()}
       onBody={session.body}
+      onLinks={session.links}
       onTrust={session.trust}
       onUnread={() => void session.markUnread()}
       onLogOut={onLogOut}

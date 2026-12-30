@@ -29,6 +29,18 @@ export function Button({
   );
 }
 
+/** Says that something didn't come, with a way to ask again. */
+export function Failed({ what, onAgain }: { what: string; onAgain: () => void }) {
+  return (
+    <div className="notice" role="alert">
+      <p>{what}</p>
+      <Button onPress={onAgain} quiet>
+        Try again
+      </Button>
+    </div>
+  );
+}
+
 /** A row of buttons. */
 export function Actions({ children }: { children: ReactNode }) {
   return <div className="actions">{children}</div>;

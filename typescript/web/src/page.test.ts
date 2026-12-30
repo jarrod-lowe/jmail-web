@@ -36,13 +36,9 @@ test("the page has no script or style in itself, which those limits would stop",
 
 const { readFileSync } =
   await vi.importActual<Record<"readFileSync", (file: string, as: "utf8") => string>>("node:fs");
-const frame = new DOMParser().parseFromString(
-  readFileSync(
-    `${new URL(import.meta.url).pathname.replace(/src\/[^/]*$/, "")}public/email.html`,
-    "utf8",
-  ),
-  "text/html",
-);
+const shared = `${new URL(import.meta.url).pathname.replace(/src\/[^/]*$/, "")}public/`;
+const sealed = readFileSync(`${shared}email.html`, "utf8");
+const frame = new DOMParser().parseFromString(sealed, "text/html");
 
 test("the frame of an email may load nothing, and opens links in a new tab that isn't told from where", () => {
   const inFrame = (selector: string) => frame.querySelector(`meta[${selector}]`);
@@ -58,5 +54,14 @@ test("the frame of an email may load nothing, and opens links in a new tab that 
   expect(inFrame('name="referrer"')?.getAttribute("content")).toBe("no-referrer");
   expect(frame.querySelector("base")?.getAttribute("target")).toBe("_blank");
   expect(frame.doctype?.name).toBe("html");
+  // Without it the app would measure an email without its margins, and cut it off.
+  expect(frame.querySelector("style")?.textContent).toContain("display: flow-root;");
   expect(frame.querySelectorAll("script, link, [src], [href]")).toHaveLength(0);
+});
+
+test("the frame for an email with pictures is the same, but for the pictures", () => {
+  expect(readFileSync(`${shared}email-pictures.html`, "utf8")).toBe(
+    sealed.replace("; img-src data:; ", "; img-src https: data:; "),
+  );
+  expect(sealed).toContain("; img-src data:; ");
 });
