@@ -58,6 +58,8 @@ async function show(html: string, id = "one") {
       onAgain={nothing}
       onBody={onBody}
       onLinks={onLinks}
+      onTrust={nothing}
+      onUnread={nothing}
       onLogOut={nothing}
     />,
   );
