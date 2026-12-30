@@ -1,4 +1,4 @@
-import { type ThreadAddress, threadAt } from "./address";
+import { type ThreadAddress, threadAt, threadPath } from "./address";
 import {
   type Account,
   type Body,
@@ -8,19 +8,25 @@ import {
   NotThere,
   openCore,
   type ReadThread,
+  type Thread,
+  type ThreadChange,
 } from "./core";
 import { type Browser, type Login, LoginEnded, openLogin } from "./login";
 import { loadSettings } from "./settings";
 
 export interface LoggedIn {
   name: "loggedIn";
-  /** Each with its inbox. */
+  /** Each with its inbox, as core last gave it. */
+  given: Account[];
+  /** The same as the user sees it, with the changes that core hasn't answered yet. */
   accounts: Account[];
   /** When this screen began, as the times of the threads depend on it. */
   now: Date;
   refreshing: boolean;
   /** The last refresh didn't work. */
   failed: boolean;
+  /** Says what the user asked for that didn't happen. */
+  problem: string | undefined;
   /** The thread that shows in place of the inbox. */
   thread: OpenThread | undefined;
 }
@@ -31,6 +37,7 @@ export type OpenThread = ThreadAddress &
     /** `now` is when it came, as the times of its messages depend on it. */
     | { state: "shown"; read: ReadThread; now: Date }
   );
+type ShownThread = Extract<OpenThread, { state: "shown" }>;
 
 /** What the page shows. */
 export type Screen =
@@ -56,6 +63,10 @@ export interface Session {
   again: () => Promise<void>;
   /** Gets what a message of an account says. */
   body: (account: string, message: Message) => Promise<Body>;
+  /** The user chose to see a suspect message of the open thread. */
+  trust: (message: Message) => void;
+  /** Marks the open thread unread, and leaves it. */
+  markUnread: () => Promise<void>;
   logIn: () => Promise<void>;
   logOut: () => Promise<void>;
 }
@@ -69,6 +80,12 @@ const CHECK_EVERY = 30_000;
 const FROM_INBOX = "from the inbox";
 const LOGIN_FAILED = "Logging in didn't work. Try again.";
 
+/** What can be changed of a thread. */
+type Change = Omit<ThreadChange, "id" | "seen">;
+
+/** Tells core which messages the user knew of, from the thread as it is on the screen. */
+const seen = ({ lastAt }: Thread): Pick<ThreadChange, "seen"> => ({ seen: lastAt });
+
 /** Decides which screen to show, from the login and what core says. */
 export function createSession(page: Document, browser: Browser): Session {
   const listeners = new Set<() => void>();
@@ -77,16 +94,50 @@ export function createSession(page: Document, browser: Browser): Session {
   let checking = false;
   /** Counts what began, for the whole screen and for each part of the mail. */
   const turns = { screen: 0, inbox: 0, thread: 0 };
+  /** The changes that core hasn't answered, the oldest first. */
+  let waiting: { path: string; change: Change; sent: Promise<unknown> }[] = [];
+  /** What core last answered for each thread that was changed, by its path. The answers are numbered. */
+  const answers = new Map<string, { thread: Thread; nth: number }>();
+  let answered = 0;
+  /** The open thread, until it is marked read. It is held back while its newest message hides behind a warning. */
+  let unmarked: { thread: ShownThread; held: boolean } | undefined;
 
   function put(next: Screen): void {
-    screen = next;
+    screen =
+      next.name === "loggedIn"
+        ? { ...next, accounts: eachThread(next.given, (path, thread) => asAsked(path, thread)) }
+        : next;
     if (next.name === "loggedOut") {
+      answers.clear();
       // The next person here has no use for the address of a thread.
       browser.history.replaceState(null, "", "/");
     }
     for (const listener of listeners) {
       listener();
     }
+  }
+
+  /** A thread with what the user has asked for since. */
+  function asAsked(path: string, thread: Thread): Thread {
+    return waiting
+      .filter((one) => one.path === path)
+      .reduce((now, { change }) => ({ ...now, unread: !change.read }), thread);
+  }
+
+  /**
+   * A thread that core gave, corrected by an answer that came after it was asked for, as it may be from before that
+   * change. `since` is how many answers there were then. If it has a newer message than the answer, it is newer.
+   */
+  function corrected(path: string, thread: Thread, since: number): Thread {
+    const answer = answers.get(path);
+    return answer && answer.nth > since ? newest(thread, answer.thread) : thread;
+  }
+
+  /** Gets the inbox. An answer that comes on the way counts for more than what it says. */
+  async function getInbox(core: Core): Promise<Account[]> {
+    const since = answered;
+    const accounts = await core.startup();
+    return eachThread(accounts, (path, thread) => corrected(path, thread, since));
   }
 
   /**
@@ -112,14 +163,16 @@ export function createSession(page: Document, browser: Browser): Session {
   function beginPart(part: "inbox" | "thread") {
     turns[part] += 1;
     const mine = { ...turns };
-    const show = (change: Partial<LoggedIn>) => {
+    const show = (change: Partial<LoggedIn>): boolean => {
       if (
         mine.screen === turns.screen &&
         mine[part] === turns[part] &&
         screen.name === "loggedIn"
       ) {
         put({ ...screen, ...change });
+        return true;
       }
+      return false;
     };
     const fail = (error: unknown, change: Partial<LoggedIn>) => {
       endIfRefused(error, mine.screen);
@@ -152,8 +205,9 @@ export function createSession(page: Document, browser: Browser): Session {
         return;
       }
       if (jmail.login.loggedIn()) {
-        const accounts = await jmail.core.startup();
-        if (show({ name: "loggedIn", ...fresh(accounts), thread: undefined })) {
+        const given = await getInbox(jmail.core);
+        const mail = { given, accounts: given, problem: undefined, thread: undefined };
+        if (show({ name: "loggedIn", ...fresh(), ...mail })) {
           await arrive();
         }
       } else if (arrival === "none") {
@@ -172,15 +226,14 @@ export function createSession(page: Document, browser: Browser): Session {
     if (screen.name !== "loggedIn" || screen.refreshing || !jmail) {
       return;
     }
-    const { accounts } = screen;
     const { show, fail } = beginPart("inbox");
     if (!quietly) {
-      show({ ...fresh(accounts), refreshing: true });
+      show({ ...fresh(), refreshing: true, problem: undefined });
     }
     try {
-      show(fresh(await jmail.core.startup()));
+      show({ ...fresh(), given: await getInbox(jmail.core) });
     } catch (error) {
-      fail(error, { ...fresh(accounts), failed: true });
+      fail(error, { ...fresh(), failed: true });
     }
   }
 
@@ -201,16 +254,105 @@ export function createSession(page: Document, browser: Browser): Session {
     }
     const at = threadAt(browser.location.pathname);
     const { show, fail } = beginPart("thread");
+    unmarked = undefined;
     if (!at) {
       show({ thread: undefined });
       return;
     }
-    show({ thread: { ...at, state: "loading" } });
+    show({ thread: { ...at, state: "loading" }, problem: undefined });
+    const since = answered;
     try {
       const read = await jmail.core.thread(at.account, at.thread);
-      show({ thread: { ...at, state: "shown", read, now: new Date() } });
+      const thread: ShownThread = { ...at, state: "shown", read, now: new Date() };
+      if (show({ thread })) {
+        const path = threadPath(at);
+        if (asAsked(path, corrected(path, read.thread, since)).unread) {
+          unmarked = { thread, held: newestIn(read)?.suspect ?? false };
+          markRead();
+        }
+      }
     } catch (error) {
       fail(error, { thread: { ...at, state: error instanceof NotThere ? "gone" : "failed" } });
+    }
+  }
+
+  /**
+   * Changes a thread, and shows it at once. Then it shows what core answers, or if that is nothing, the thread as it
+   * was. Changes to one thread go to core one after the other. It gives whether core did it.
+   */
+  async function changeThread(at: ThreadAddress, shown: Thread, what: Change): Promise<boolean> {
+    if (!jmail) {
+      return false;
+    }
+    const { core } = jmail;
+    const turn = turns.screen;
+    const path = threadPath(at);
+    const before = waiting.findLast((one) => one.path === path)?.sent;
+    const send = () => core.modify(at.account, { id: at.thread, ...what, ...seen(shown) });
+    const sent = before ? before.then(send, send) : send();
+    const mine = { path, change: what, sent };
+    waiting = [...waiting, mine];
+    redraw();
+    try {
+      const { thread, problem } = await sent;
+      settle(mine, thread);
+      return problem === undefined;
+    } catch (error) {
+      settle(mine);
+      endIfRefused(error, turn);
+      return false;
+    }
+  }
+
+  /** Core has answered a change, or can't be asked. */
+  function settle(change: (typeof waiting)[number], thread?: Thread): void {
+    waiting = waiting.filter((one) => one !== change);
+    if (thread && screen.name !== "loggedOut") {
+      answered += 1;
+      answers.set(change.path, { thread, nth: answered });
+    }
+    if (thread && screen.name === "loggedIn") {
+      const given = eachThread(screen.given, (path, before) =>
+        path === change.path ? newest(before, thread) : before,
+      );
+      put({ ...screen, given });
+    } else {
+      redraw();
+    }
+  }
+
+  function redraw(): void {
+    if (screen.name === "loggedIn") {
+      put(screen);
+    }
+  }
+
+  /** Marks the open thread read, if it isn't yet. In a tab that nobody can see, that waits until somebody does. */
+  function markRead(): void {
+    if (unmarked && !unmarked.held && page.visibilityState === "visible") {
+      const { thread } = unmarked;
+      unmarked = undefined;
+      void changeThread(thread, thread.read.thread, { read: true });
+    }
+  }
+
+  function trust(message: Message): void {
+    if (unmarked && newestIn(unmarked.thread.read) === message) {
+      unmarked.held = false;
+      markRead();
+    }
+  }
+
+  async function markUnread(): Promise<void> {
+    if (screen.name !== "loggedIn" || screen.thread?.state !== "shown") {
+      return;
+    }
+    const turn = turns.screen;
+    const { thread } = screen;
+    const done = changeThread(thread, thread.read.thread, { read: false });
+    goToInbox();
+    if (!(await done) && turn === turns.screen && screen.name === "loggedIn") {
+      put({ ...screen, problem: "Couldn’t mark that conversation as unread." });
     }
   }
 
@@ -271,6 +413,7 @@ export function createSession(page: Document, browser: Browser): Session {
     }
   }
 
+  browser.events.addEventListener("visibilitychange", markRead);
   const checkNow = () => void check();
   browser.events.addEventListener("visibilitychange", checkNow);
   // Coming back from another window beside this one, which hid nothing.
@@ -290,14 +433,47 @@ export function createSession(page: Document, browser: Browser): Session {
     goToInbox,
     again: arrive,
     body,
+    trust,
+    markUnread,
     logIn,
     logOut,
   };
 }
 
-/** An inbox that has just come. */
-function fresh(accounts: Account[]): Omit<LoggedIn, "name" | "thread"> {
-  return { accounts, now: new Date(), refreshing: false, failed: false };
+/** For an inbox that has just come. */
+function fresh(): Pick<LoggedIn, "now" | "refreshing" | "failed"> {
+  return { now: new Date(), refreshing: false, failed: false };
+}
+
+/** Changes the threads in the inboxes, and how many are unread to match. */
+function eachThread(
+  accounts: Account[],
+  change: (path: string, thread: Thread) => Thread,
+): Account[] {
+  return accounts.map((account) => {
+    const { totals, inbox } = account;
+    let { unread } = totals.inbox;
+    const threads = inbox.threads.map((before) => {
+      const after = change(threadPath({ account: account.id, thread: before.id }), before);
+      unread += Number(after.unread) - Number(before.unread);
+      return after;
+    });
+    return {
+      ...account,
+      totals: { ...totals, inbox: { ...totals.inbox, unread } },
+      inbox: { ...inbox, threads },
+    };
+  });
+}
+
+/** Core's answer to a change, unless what it gave of the thread elsewhere has a message that came in later. */
+function newest(given: Thread, answer: Thread): Thread {
+  return Date.parse(given.lastAt) > Date.parse(answer.lastAt) ? given : answer;
+}
+
+/** The message that says whether a thread is read. */
+function newestIn({ messages }: ReadThread): Message | undefined {
+  return messages.find(({ direction }) => direction === "in");
 }
 
 /** The screen for a login that can't go on, or nothing if trying again may work. */

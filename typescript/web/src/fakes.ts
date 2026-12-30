@@ -1,4 +1,4 @@
-import type { Account, Body, Message, ReadThread, Thread } from "./core";
+import type { Account, Body, Message, ReadThread, Thread, ThreadChange } from "./core";
 import type { Browser, LoginSettings } from "./login";
 
 /** Stand-ins for the browser, Cognito and core, for tests. All values are invented. */
@@ -78,6 +78,15 @@ export function message(changes: Partial<Message> = {}): Message {
     content: { version: "0".repeat(64), body: { text: "This is made up." } },
     ...changes,
   };
+}
+
+function changesIn(body: unknown): ThreadChange[] {
+  const sent: unknown = typeof body === "string" ? JSON.parse(body) : undefined;
+  return isChanges(sent) ? sent.threads : [];
+}
+
+function isChanges(value: unknown): value is { threads: ThreadChange[] } {
+  return typeof value === "object" && value !== null && "threads" in value;
 }
 
 type Keep = Pick<Storage, "getItem" | "setItem" | "removeItem"> & { all: () => string };
@@ -270,6 +279,8 @@ export function services() {
     /** What there is to read, by the IDs. */
     reads: new Map<string, ReadThread>(),
     bodies: new Map<string, Body>(),
+    /** Each change that core was asked for, as it came. */
+    changes: [] as ThreadChange[],
     /** Changes what the ID token says. */
     claims: {} as Record<string, unknown>,
     paths: () => calls.map((call) => new URL(call.address, ORIGIN).pathname),
@@ -287,12 +298,20 @@ export function services() {
       );
       const authorization = new Headers(init?.headers).get("authorization");
       calls.push({ address, form, authorization });
+      const [, changed] = /^\/v1\/accounts\/(\w+)\/threads:modify$/.exec(path) ?? [];
+      const asked = changed === undefined ? [] : changesIn(init?.body);
+      world.changes.push(...asked);
       const own = next.get(path);
       if (own) {
         next.delete(path);
         return own();
       }
       const signedIn = authorization === `Bearer ${tokens.at(-2)}`;
+      if (changed !== undefined) {
+        return signedIn
+          ? json({ threads: asked.map((change) => modify(changed, change)) })
+          : json({}, 401);
+      }
       const [, what, id] = /^\/v1\/accounts\/\w+\/(threads|messages)\/(\w+)/.exec(path) ?? [];
       if (what !== undefined && id !== undefined) {
         const found = what === "threads" ? world.reads.get(id) : world.bodies.get(id);
@@ -320,6 +339,32 @@ export function services() {
       }
     },
   };
+
+  /** Marks a thread wherever it is, as core does. */
+  function modify(at: string, { id, read }: ThreadChange) {
+    const known = world.reads.get(id);
+    if (known) {
+      world.reads.set(id, { ...known, thread: { ...known.thread, unread: !read } });
+    }
+    let now = world.reads.get(id)?.thread;
+    world.accounts = world.accounts.map((one) => {
+      const listed = one.inbox.threads.find((each) => each.id === id);
+      if (one.id !== at || !listed) {
+        return one;
+      }
+      now = { ...listed, unread: !read };
+      const list = one.inbox.threads.map((each) =>
+        each === listed ? { ...each, unread: !read } : each,
+      );
+      const unread = list.filter((each) => each.unread).length;
+      return {
+        ...one,
+        totals: { inbox: { total: list.length, unread } },
+        inbox: { threads: list, more: false },
+      };
+    });
+    return now ? { id, thread: now } : { id, problem: "notFound" };
+  }
 
   function exchange(form: URLSearchParams): Response {
     if (form.get("grant_type") === "refresh_token" && form.get("refresh_token") !== good) {
