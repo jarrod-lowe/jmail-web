@@ -2,7 +2,7 @@ import { type ReactNode, useEffect, useMemo, useRef, useState, useSyncExternalSt
 import { threadPath } from "./address";
 import { MailBand } from "./band";
 import { keepLeft, ListPage } from "./list";
-import { MovedLine } from "./move";
+import { MovedLine, ProblemLine } from "./move";
 import { Actions, Band, Button, Subject } from "./parts";
 import type { LoggedIn, Session } from "./session";
 import { ThreadPage } from "./thread";
@@ -70,7 +70,7 @@ function Mail({
   onLogOut: () => void;
 }) {
   const [leftOf] = useState(keepLeft);
-  const { accounts, thread, list, places, moved, refreshing } = screen;
+  const { accounts, thread, list, places, moved, problem, refreshing } = screen;
   const left = useMemo(() => leftOf(list.id), [leftOf, list]);
   const canMoveTo = useMemo(
     () => new Set(places.filter((place) => place.canMoveTo).map(({ id }) => id)),
@@ -126,7 +126,6 @@ function Mail({
           now={screen.now}
           refreshing={refreshing}
           failed={screen.failed === list.id}
-          problem={screen.problem}
           canMoveTo={canMoveTo}
           left={left}
           onGo={session.go}
@@ -143,7 +142,14 @@ function Mail({
           </>
         )}
       </output>
-      {moved && <MovedLine key={moved.nth} moved={moved} onUndo={undo} onEnd={session.forget} />}
+      {(moved || problem) && (
+        <div className="moved">
+          {problem && <ProblemLine problem={problem} onClose={session.dismiss} />}
+          {moved && (
+            <MovedLine key={moved.nth} moved={moved} onUndo={undo} onEnd={session.forget} />
+          )}
+        </div>
+      )}
     </>
   );
 }

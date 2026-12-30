@@ -121,7 +121,7 @@ export function openChanges(): Changes {
       }
       for (const { was, now } of others(account, page)) {
         // Core counted it only if it is one of those that it left off the page.
-        unread += counts(now) - (isTooOld(was, page) ? counts(was) : 0);
+        unread += counts(now) - (isTooOld(was, page, true) ? counts(was) : 0);
       }
       return Math.max(0, unread);
     },
@@ -153,8 +153,9 @@ function newest(given: Thread, answer: Thread): Thread {
 
 const counts = ({ place, unread }: Thread) => Number(place === SWEEP.id && unread);
 
-/** Whether a thread is older than all of a page that isn't the whole list. */
-function isTooOld({ lastAt }: Thread, { threads, more }: Page): boolean {
+/** Whether a thread is older than all of a page that isn't the whole list, or with `orAsOld`, as old as its oldest. */
+function isTooOld({ lastAt }: Thread, { threads, more }: Page, orAsOld = false): boolean {
   const oldest = threads.at(-1);
-  return more && oldest !== undefined && Date.parse(lastAt) < Date.parse(oldest.lastAt);
+  const age = oldest ? Date.parse(oldest.lastAt) - Date.parse(lastAt) : 0;
+  return more && oldest !== undefined && (age > 0 || (orAsOld && age === 0));
 }

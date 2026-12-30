@@ -97,7 +97,7 @@ const cards = () =>
     .queryAllByRole("button", { name: /^Move: / })
     .map((one) => one.getAttribute("aria-label")?.slice(6));
 const count = () => screen.getByRole("link", { name: /^Sweep/ }).textContent;
-const line = () => document.querySelector(".moved p")?.textContent;
+const line = () => document.querySelector(".moved p:not([role])")?.textContent;
 const alert = () => screen.queryByRole("alert")?.textContent;
 const where = () => new URL(tab.location.href).pathname;
 const focused = () => document.activeElement?.querySelector(".subject bdi")?.textContent;
@@ -306,6 +306,19 @@ test("Undo of a move that core refused sends nothing, and says why", async () =>
   expect(cards()).toEqual([]);
   await follow(/^Sweep/);
   expect(cards()).toEqual(["Bill"]);
+});
+
+test("a failed Undo says so in another thread that is open, until it is closed", async () => {
+  await open([bill(), tent()]);
+  await move("Bill", "Desk");
+  await follow(/Tent/);
+  world.next.set(MODIFY, () => new Response(null, { status: 409 }));
+  await press("Undo");
+  expect(title()).toBe("Tent");
+  expect([alert(), line()]).toEqual(["Couldn’t move this: Bill", undefined]);
+  await press("Close");
+  expect(alert()).toBeUndefined();
+  expect(document.activeElement?.textContent).toBe("Tent");
 });
 
 test.each<[string, () => Response, string]>([

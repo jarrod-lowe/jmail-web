@@ -106,7 +106,7 @@ order](https://github.com/jarrod-lowe/jmail-core/blob/main/docs/design/IMPLEMENT
 - **A move and its undo are ordinary moves.** Core decides on them with its rules, so the app shows the place that core
   answers with.
 - **If core puts it somewhere else,** the line says where, and why: something new came in, or a rule said so. If core
-  refuses, or can't be reached, the card comes back with a notice.
+  refuses, or can't be reached, the card comes back, and a line at the bottom says why until the user closes it.
 - **An undo waits for core's answer to the move,** though it shows at once. If core refused the move, no undo is sent.
 - **The line stays** when the user goes to another list or opens a thread. An undo has no undo of its own.
 - **"Refresh" in an open thread** gets that thread again too.
