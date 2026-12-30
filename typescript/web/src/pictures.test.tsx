@@ -57,7 +57,7 @@ async function show(html: string, id = "one") {
       }}
       subject={undefined}
       list={SWEEP}
-      here={undefined}
+      here="inbox"
       canMoveTo={new Set()}
       onList={nothing}
       onAgain={nothing}
