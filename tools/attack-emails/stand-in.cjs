@@ -39,6 +39,7 @@ const message = (id, body, more = {}) => ({
   files: [], fileCount: 0, content: { version: "1", ...(body && { body }) }, ...more,
 });
 
+const places = ["inbox", "now", "archive", "trash", "spam"].map((id) => ({ id, canMoveTo: true }));
 const account = (threads = [], more = false) => ({
   id: "home", name: "Home", language: "en", totals: { inbox: { total: threads.length, unread: 0 } }, inbox: { threads, more },
   liveChannel: "/madeup-live/changes/home",
@@ -77,7 +78,7 @@ async function start({ mail, change = (_name, text) => text, browser: options = 
     if (at.origin === API) {
       if (request.method === "OPTIONS") return json({});
       const [, , , account, kind, id] = at.pathname.split("/");
-      if (!account) return json({ accounts: mail.accounts });
+      if (!account) return json({ accounts: mail.accounts, places });
       return json(kind === "threads" ? mail.reads[id] : mail.bodies?.[id]);
     }
     // There are no live updates here, and the app goes on without them.

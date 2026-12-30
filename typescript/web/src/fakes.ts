@@ -1,4 +1,5 @@
-import type { Account, Body, Message, ReadThread, Thread, ThreadChange } from "./core";
+import type { Account, Body, Message, Place, ReadThread, Thread, ThreadChange } from "./core";
+import { belongs } from "./lists";
 import type { LiveSettings } from "./live";
 import type { Browser, LoginSettings } from "./login";
 
@@ -35,6 +36,7 @@ export function thread(changes: Partial<Thread> = {}): Thread {
     count: 1,
     types: [{ type: "email", count: 1 }],
     place: "inbox",
+    labels: [],
     ...changes,
   };
 }
@@ -56,6 +58,19 @@ export function account({
     liveChannel: `/madeup-live/changes/${id}`,
   };
 }
+
+/** The places as core gives them. Nothing can be moved to `day` yet. */
+export const places: Place[] = [
+  "inbox",
+  "now",
+  "listen",
+  "desk",
+  "think",
+  "day",
+  "archive",
+  "trash",
+  "spam",
+].map((id) => ({ id, canMoveTo: id !== "day" }));
 
 let messages = 0;
 
@@ -398,6 +413,8 @@ export function services() {
     /** What there is to read, by the IDs. */
     reads: new Map<string, ReadThread>(),
     bodies: new Map<string, Body>(),
+    /** The threads that aren't in Sweep, by the account. */
+    elsewhere: new Map<string, Thread[]>(),
     /** Each change that core was asked for, as it came. */
     changes: [] as ThreadChange[],
     /** Changes what the ID token says. */
@@ -431,6 +448,11 @@ export function services() {
           ? json({ threads: asked.map((change) => modify(changed, change)) })
           : json({}, 401);
       }
+      const [, lister] = /^\/v1\/accounts\/(\w+)\/threads$/.exec(path) ?? [];
+      if (lister !== undefined) {
+        const list = new URL(address).searchParams.get("list") ?? "";
+        return signedIn ? json({ threads: listOf(lister, list), more: false }) : json({}, 401);
+      }
       const [, what, id] = /^\/v1\/accounts\/\w+\/(threads|messages)\/(\w+)/.exec(path) ?? [];
       if (what !== undefined && id !== undefined) {
         const found = what === "threads" ? world.reads.get(id) : world.bodies.get(id);
@@ -450,6 +472,7 @@ export function services() {
             ? json({
                 user: { id: "madeup", name: "Sam Sample" },
                 accounts: world.accounts,
+                places,
                 types: [],
               })
             : json({ message: "Unauthorized" }, 401);
@@ -459,30 +482,49 @@ export function services() {
     },
   };
 
-  /** Marks a thread wherever it is, as core does. */
-  function modify(at: string, { id, read }: ThreadChange) {
+  const sweepOf = (at: string) => world.accounts.find(({ id }) => id === at)?.inbox.threads ?? [];
+
+  /** The newest is first. */
+  function listOf(at: string, list: string): Thread[] {
+    return [...sweepOf(at), ...(world.elsewhere.get(at) ?? [])]
+      .filter((one) => belongs(one, list))
+      .toSorted((a, b) => Date.parse(b.lastAt) - Date.parse(a.lastAt));
+  }
+
+  /** Changes a thread wherever it is, as core does. */
+  function modify(at: string, change: ThreadChange) {
+    const { id, place, read, seen = "" } = change;
     const known = world.reads.get(id);
-    if (known) {
-      world.reads.set(id, { ...known, thread: { ...known.thread, unread: !read } });
+    const all = [...sweepOf(at), ...(world.elsewhere.get(at) ?? [])];
+    const before = all.find((each) => each.id === id) ?? known?.thread;
+    if (!before) {
+      return { id, problem: "notFound" };
     }
-    let now = world.reads.get(id)?.thread;
-    world.accounts = world.accounts.map((one) => {
-      const listed = one.inbox.threads.find((each) => each.id === id);
-      if (one.id !== at || !listed) {
-        return one;
-      }
-      now = { ...listed, unread: !read };
-      const list = one.inbox.threads.map((each) =>
-        each === listed ? { ...each, unread: !read } : each,
-      );
-      const unread = list.filter((each) => each.unread).length;
-      return {
-        ...one,
-        totals: { inbox: { total: list.length, unread } },
-        inbox: { threads: list, more: false },
-      };
-    });
-    return now ? { id, thread: now } : { id, problem: "notFound" };
+    // Without `seen` it isn't moved either.
+    if (place !== undefined && !(Date.parse(before.lastAt) <= Date.parse(seen))) {
+      return { id, thread: before, problem: "conflict" };
+    }
+    const now = {
+      ...before,
+      place: place ?? before.place,
+      unread: read === undefined ? before.unread : !read,
+    };
+    if (known) {
+      world.reads.set(id, { ...known, thread: now });
+    }
+    const after = all.map((each) => (each.id === id ? now : each));
+    world.elsewhere.set(
+      at,
+      after.filter((one) => one.place !== "inbox"),
+    );
+    const sweep = after
+      .filter((one) => one.place === "inbox")
+      .toSorted((a, b) => Date.parse(b.lastAt) - Date.parse(a.lastAt));
+    const unread = sweep.filter((each) => each.unread).length;
+    world.accounts = world.accounts.map((one) =>
+      one.id === at ? account({ ...one, unread, threads: sweep }) : one,
+    );
+    return { id, thread: now };
   }
 
   function exchange(form: URLSearchParams): Response {

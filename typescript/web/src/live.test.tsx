@@ -1,7 +1,7 @@
 import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { App } from "./app";
-import { account, device, LIVE, SAVED, services, type Tab, thread } from "./fakes";
+import { account, device, LIVE, places, SAVED, services, type Tab, thread } from "./fakes";
 import { createSession } from "./session";
 
 /** Live updates, through the real screens, with a stand-in for AppSync Events. */
@@ -62,6 +62,10 @@ const press = (name: string) =>
   after(() => {
     fireEvent.click(screen.getByRole("button", { name }));
   });
+const logOut = async () => {
+  await press("Menu");
+  await press("Log out");
+};
 const says = (event: unknown = '{"threads":["kiaora"]}', channel = HOME) =>
   after(() => world.live.publish(channel, event));
 const drop = () => after(() => world.live.open().at(-1)?.drop());
@@ -80,7 +84,9 @@ function later(subject: string) {
   });
   world.next.set("/v1/startup", () => answer);
   return () =>
-    after(() => give?.(Response.json({ accounts: [account({ threads: [thread({ subject })] })] })));
+    after(() =>
+      give?.(Response.json({ places, accounts: [account({ threads: [thread({ subject })] })] })),
+    );
 }
 
 test("it connects with the token, listens to core's channel, and then fetches what it missed", async () => {
@@ -160,6 +166,50 @@ test("many messages are few fetches, and the last one counts", async () => {
   expect(screen.getByText("Ata mārie")).toBeTruthy();
   await wait(MINUTE);
   expect(asked()).toBe(4);
+});
+
+test("the user's own move comes back as a message, which undoes nothing on the screen", async () => {
+  const [bike, bill] = [
+    thread({ id: "bike", subject: "Bike" }),
+    thread({ id: "bill", subject: "Bill" }),
+  ];
+  world.accounts = [account({ threads: [bike, bill] })];
+  await show();
+  let answer: (() => void) | undefined;
+  world.next.set("/v1/accounts/madeup1/threads:modify", async () => {
+    await new Promise<void>((done) => {
+      answer = done;
+    });
+    return Response.json({ threads: [{ id: "bill", thread: { ...bill, place: "desk" } }] });
+  });
+  await press("Move: Bill");
+  await press("Desk");
+  const seen: string[] = [];
+  const cards = () => screen.getAllByRole("button", { name: /^Move: / }).length;
+  const watcher = new MutationObserver(() => seen.push(String(cards())));
+  watcher.observe(document.body, { subtree: true, childList: true, attributes: true });
+  // The message comes before the answer, and what is fetched for it is from before the change.
+  let old: (() => void) | undefined;
+  world.next.set("/v1/startup", async () => {
+    await new Promise<void>((done) => {
+      old = done;
+    });
+    return Response.json({ places, accounts: [account({ threads: [bike, bill] })] });
+  });
+  await says('{"threads":["bill"]}');
+  expect(asked()).toBe(3);
+  await after(() => answer?.());
+  await after(() => old?.());
+  expect(cards()).toBe(1);
+  expect(seen.filter((one) => one !== "1")).toEqual([]);
+  // Now core has it, and nothing more is asked for.
+  world.accounts = [account({ threads: [bike] })];
+  await says('{"threads":["bill"]}');
+  await wait(3_000);
+  expect(cards()).toBe(1);
+  expect(seen.filter((one) => one !== "1")).toEqual([]);
+  expect(asked()).toBe(4);
+  watcher.disconnect();
 });
 
 test("a message during a fetch makes one more after it", async () => {
@@ -386,7 +436,7 @@ test("a fetch from before a logout holds up nothing for the next login", async (
   await show();
   later("Too old");
   await says();
-  await press("Log out");
+  await logOut();
   await after(() => phone.openTab().localStorage.setItem(SAVED, world.give()));
   const before = asked();
   await wait(3_000);
@@ -396,7 +446,7 @@ test("a fetch from before a logout holds up nothing for the next login", async (
 test("logging out closes the connection at once, before Cognito answers", async () => {
   await show();
   world.next.set("/oauth2/revoke", () => new Promise<Response>(() => undefined));
-  await press("Log out");
+  await logOut();
   expect(world.live.open()).toEqual([]);
   await wait(5 * MINUTE);
   expect(connections()).toBe(1);
@@ -416,7 +466,7 @@ test("a logout in another tab closes it, and a login there opens another", async
 test("a logout while it waits to connect again ends that too", async () => {
   await show();
   await drop();
-  await press("Log out");
+  await logOut();
   await wait(5 * MINUTE);
   expect(connections()).toBe(1);
 });
@@ -440,7 +490,7 @@ test("a new channel can find that the login has ended", async () => {
     world.next.set("/oauth2/token", () =>
       Response.json({ error: "invalid_grant" }, { status: 400 }),
     );
-    return Response.json({ accounts: two() });
+    return Response.json({ places, accounts: two() });
   });
   await press("Refresh");
   expect(asked()).toBe(3);
@@ -457,7 +507,7 @@ test("no token is in the page or the logs, whatever goes wrong", async () => {
   await show();
   await drop();
   await wait(MINUTE);
-  await press("Log out");
+  await logOut();
   const seen = JSON.stringify(logs.flatMap((log) => log.mock.calls)) + phone.all();
   expect(world.tokens.length).toBeGreaterThan(2);
   for (const token of world.tokens) {

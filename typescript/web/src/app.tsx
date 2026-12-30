@@ -1,7 +1,9 @@
-import { type ReactNode, useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { type ReactNode, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { threadPath } from "./address";
-import { Inbox, keepLeft } from "./inbox";
-import { Actions, Band, Button } from "./parts";
+import { MailBand } from "./band";
+import { keepLeft, ListPage } from "./list";
+import { MovedLine } from "./move";
+import { Actions, Band, Button, Subject } from "./parts";
 import type { LoggedIn, Session } from "./session";
 import { ThreadPage } from "./thread";
 
@@ -57,7 +59,7 @@ export function App({ session }: { session: Session }) {
   }
 }
 
-/** The inbox, or the thread that is open. */
+/** A list, or the thread that is open. */
 function Mail({
   screen,
   session,
@@ -67,39 +69,83 @@ function Mail({
   session: Session;
   onLogOut: () => void;
 }) {
-  const [left] = useState(keepLeft);
-  const { accounts, thread } = screen;
-  if (!thread) {
-    return (
-      <Inbox
-        accounts={accounts}
-        now={screen.now}
-        refreshing={screen.refreshing}
-        failed={screen.failed}
+  const [leftOf] = useState(keepLeft);
+  const { accounts, thread, list, places, moved, refreshing } = screen;
+  const left = useMemo(() => leftOf(list.id), [leftOf, list]);
+  const canMoveTo = useMemo(
+    () => new Set(places.filter((place) => place.canMoveTo).map(({ id }) => id)),
+    [places],
+  );
+  const refresh = () => {
+    void session.refresh();
+    if (thread) {
+      void session.again();
+    }
+  };
+  const undo = () => {
+    if (moved) {
+      left.set({ path: threadPath(moved.change.at), wanted: !thread });
+    }
+    void session.undo();
+  };
+  const listed = accounts
+    .find(({ id }) => id === thread?.account)
+    ?.page?.threads.find(({ id }) => id === thread?.thread);
+  return (
+    <>
+      <MailBand
+        list={list}
+        waiting={screen.waiting}
+        isList={!thread}
+        unread={accounts.reduce((sum, { unread }) => sum + unread, 0)}
+        refreshing={refreshing}
         updating={screen.updating}
-        problem={screen.problem}
-        left={left}
-        onOpen={session.go}
-        onRefresh={() => void session.refresh()}
+        onGo={session.go}
+        onRefresh={refresh}
         onLogOut={onLogOut}
       />
-    );
-  }
-  const listed = accounts
-    .find(({ id }) => id === thread.account)
-    ?.inbox.threads.find(({ id }) => id === thread.thread);
-  return (
-    <ThreadPage
-      key={threadPath(thread)}
-      open={thread}
-      subject={listed?.subject}
-      onInbox={session.goToInbox}
-      onAgain={() => void session.again()}
-      onBody={session.body}
-      onTrust={session.trust}
-      onUnread={() => void session.markUnread()}
-      onLogOut={onLogOut}
-    />
+      {thread ? (
+        <ThreadPage
+          key={threadPath(thread)}
+          open={thread}
+          subject={listed?.subject}
+          list={list}
+          here={screen.here}
+          canMoveTo={canMoveTo}
+          onList={session.goToList}
+          onAgain={() => void session.again()}
+          onBody={session.body}
+          onTrust={session.trust}
+          onUnread={() => void session.markUnread()}
+          onMove={(place) => void session.moveOpen(place)}
+        />
+      ) : (
+        <ListPage
+          key={list.id}
+          list={list}
+          accounts={accounts}
+          now={screen.now}
+          refreshing={refreshing}
+          failed={screen.failed === list.id}
+          problem={screen.problem}
+          canMoveTo={canMoveTo}
+          left={left}
+          onGo={session.go}
+          onMove={(at, one, place) => void session.move(at, one, place)}
+          onAgain={refresh}
+        />
+      )}
+      {/* It is always there, as a screen reader says only what changes in it. */}
+      <output className="unseen">
+        {refreshing && "Refreshing…"}
+        {!refreshing && moved && (
+          <>
+            {moved.says}: <Subject text={moved.subject} />
+          </>
+        )}
+      </output>
+      {moved && <MovedLine key={moved.nth} moved={moved} onUndo={undo} onEnd={session.forget} />}
+    </>
   );
 }
 

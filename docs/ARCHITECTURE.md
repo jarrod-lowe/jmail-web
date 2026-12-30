@@ -1,8 +1,8 @@
 # Architecture
 
 How the web app is built, delivered and connected to `jmail-core`. **Agreed with the owner on 2026-12-30.** Only
-the login, the inbox, live updates, reading a thread, and marking it read or unread are built. **[The first version](PLAN.md) has only part of it:** no local
-store, sync, service worker or offline use. Which domain names to use is still open, and until then the app is at the
+the login, the lists, live updates, reading a thread, marking it read or unread, and moving it are built. **[The first
+version](PLAN.md) has only part of it:** no local store, sync, service worker or offline use. Which domain names to use is still open, and until then the app is at the
 address that AWS gives it.
 [RDK-REQUIREMENTS.md](RDK-REQUIREMENTS.md) has what this needs from rdk.
 
@@ -72,18 +72,23 @@ on core's API, which needs no login. `web` is this client's name there. Any othe
 
 - **The types for each call are generated from core's OpenAPI document,** so a mismatch fails the build.
 - **React** (the owner, 2026-12-31).
-- **So far the inbox is kept only in memory,** and nothing of it is saved on the device. It comes with
+- **So far the lists are kept only in memory,** and nothing of them is saved on the device. Sweep comes with
   `GET /v1/startup`, when the app opens, when the user comes back to it, and when they press "Refresh" (the owner,
-  2026-12-31).
+  2026-12-31). Each other list is fetched when it shows, and at those same times while it does. `refresh` in
+  `src/session.ts` is the one way to fetch what shows again.
 - **It is fetched again when core says that something changed** ([below](#live-updates)). This supersedes "every 30 seconds
   too, while its tab can be seen" (the owner, 2026-12-31).
 - **None of these touches a thread that is open:** it is fetched once, when it opens.
 - **A change to a thread shows at once, and then as core answers it.** If core refuses or can't be reached, the thread goes
   back to how it was. Until there is a [queue that is kept](#offline), a change is tried twice and not saved.
 - **Changes to one thread go to core in order,** each after the answer to the one before.
-- **An inbox that was asked for before core answered a change may be older than it,** so there the answer counts, unless the
-  inbox has a newer message. An inbox asked for after that is believed in full.
-- **A thread has an address of its own,** `/threads/<account>/<thread>`, with only IDs in it (the owner, 2026-12-31). So
+- **A list that was asked for before core answered a change may be older than it,** so there the answer counts, unless the
+  list has a newer message. A list asked for after that is believed in full. So the app keeps each list as core gave it,
+  and works out what shows from that and the changes since, in `src/changes.ts`. That also puts a moved thread in its new
+  list, and keeps Sweep's count right.
+- **Each list has an address of its own,** with only fixed words in it, such as `/waiting/desk`. The browser's history
+  remembers which list a thread was opened from, by that address.
+- **A thread has one too,** `/threads/<account>/<thread>`, with only IDs in it (the owner, 2026-12-31). So
   Back, a reload and a new tab work as on any site. The page's title stays "jmail", as the browser saves titles in its
   history.
 
@@ -92,9 +97,12 @@ on core's API, which needs no login. `web` is this client's name there. Any othe
 [Core tells the page which threads changed](https://github.com/jarrod-lowe/jmail-core/blob/main/docs/design/architecture/PROTOCOL.md#live-updates),
 over a WebSocket to AWS AppSync Events. The owner agreed on 2026-12-31 how the page uses that:
 
-- **A message is only a reason to fetch.** For now any message fetches the whole inbox, whichever threads it names.
-- **It fetches each time that it begins to listen,** as a message may have been lost before that. So the inbox is fetched
-  twice when the app opens: startup is what names the channels, and something may change before the page listens to them.
+- **A message is only a reason to fetch.** For now any message fetches the list that shows, and what is
+  unread in Sweep, whichever threads it names.
+- **It fetches each time that it begins to listen,** as a message may have been lost before that. So what shows is
+  fetched twice when the app opens: startup is what names the channels, and something may change before the page listens to them.
+- **The user's own change comes back as a message too.** It costs one more quiet fetch, and [what core answered
+  counts](#inside-the-app) if that fetch is older.
 - **One fetch at a time, and they start at least 2 seconds apart.** A message during a fetch makes one more after it. The
   page doesn't say that it is refreshing.
 - **A tab that nobody can see stays connected, and fetches nothing** until the user comes back.

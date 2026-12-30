@@ -1,0 +1,309 @@
+import { useCallback, useId, useLayoutEffect, useRef, useState } from "react";
+import { type ThreadAddress, threadPath } from "./address";
+import type { Thread } from "./core";
+import { shortTime } from "./dates";
+import { Icon } from "./icons";
+import { EVERYTHING, type List, placeName, SWEEP, TABS, WAITING } from "./lists";
+import { Boxes } from "./move";
+import { shownName, visible } from "./names";
+import { Failed, Link, Listing, Mark, Subject, useDismiss } from "./parts";
+import type { Listed, Told } from "./session";
+
+/** Where the user left a list. */
+interface Spot {
+  /** How far down. */
+  top: number;
+  /** The thread that they did something with, and which it was from the top. */
+  path?: string;
+  nth?: number;
+  /** Whether what had the focus went away, so that this list has to put it somewhere. */
+  wanted?: boolean;
+}
+
+export interface Left {
+  get: () => Spot;
+  set: (change: Partial<Spot>) => void;
+}
+
+/** Keeps where the user left each list, by its ID. */
+export function keepLeft(): (list: string) => Left {
+  const spots = new Map<string, Spot>();
+  return (list) => {
+    const get = () => spots.get(list) ?? { top: 0 };
+    return { get, set: (change) => void spots.set(list, { ...get(), ...change }) };
+  };
+}
+
+export function ListPage({
+  list,
+  accounts,
+  now,
+  refreshing,
+  failed,
+  problem,
+  canMoveTo,
+  left,
+  onGo,
+  onMove,
+  onAgain,
+}: {
+  list: List;
+  accounts: Listed[];
+  /** The times are shown as they are from here. */
+  now: Date;
+  refreshing: boolean;
+  /** It couldn't be got again, so this is what there was before that. */
+  failed: boolean;
+  /** What the user asked for, and didn't happen. */
+  problem: Told | undefined;
+  /** The places that core can move a thread to. */
+  canMoveTo: ReadonlySet<string>;
+  left: Left;
+  onGo: (path: string) => void;
+  onMove: (at: ThreadAddress, thread: Thread, place: string) => void;
+  onAgain: () => void;
+}) {
+  const main = useRef<HTMLElement>(null);
+  const heading = useRef<HTMLHeadingElement>(null);
+  /** The path of the thread whose row of places is open. */
+  const [moving, setMoving] = useState<string>();
+  const close = useCallback(() => setMoving(undefined), []);
+
+  /** The thread that the user was at, or if it is gone, the one that is in its spot now. */
+  const refocus = useCallback(
+    (options?: FocusOptions) => {
+      const { path, nth } = left.get();
+      left.set({ wanted: false });
+      const links = threadLinks(main.current);
+      const own = links.find((link) => link.getAttribute("href") === path);
+      const next = nth === undefined ? undefined : links[Math.min(nth, links.length - 1)];
+      (own ?? next ?? heading.current)?.focus(options);
+    },
+    [left],
+  );
+  useLayoutEffect(() => {
+    refocus({ preventScroll: true });
+    window.scrollTo(0, left.get().top);
+    const keep = () => {
+      left.set({ top: window.scrollY });
+    };
+    window.addEventListener("scroll", keep, { passive: true });
+    return () => window.removeEventListener("scroll", keep);
+  }, [left, refocus]);
+  useLayoutEffect(() => {
+    if (left.get().wanted) {
+      refocus();
+    }
+  });
+  const leaveAt = (path: string, wanted: boolean) => {
+    const nth = threadLinks(main.current).findIndex((link) => link.getAttribute("href") === path);
+    left.set({ path, nth, wanted });
+  };
+
+  const isEverything = EVERYTHING.lists.includes(list);
+  const row = {
+    now,
+    moving,
+    canMoveTo,
+    saysWhere: isEverything,
+    onToggle: (path: string) => setMoving(moving === path ? undefined : path),
+    onClose: close,
+    onOpen: (path: string) => {
+      leaveAt(path, false);
+      onGo(path);
+    },
+    onMove: (at: ThreadAddress, thread: Thread, place: string) => {
+      leaveAt(threadPath(at), true);
+      close();
+      onMove(at, thread, place);
+    },
+  };
+  const tab = TABS.find(({ lists }) => lists.includes(list));
+  const isHere = accounts.some(({ page }) => page);
+  return (
+    <main className={isEverything ? "page everything" : "page"} ref={main}>
+      <h1 className="unseen" ref={heading} tabIndex={-1}>
+        {list.name}
+      </h1>
+      {tab && tab.lists.length > 1 && (
+        <nav className={tab === WAITING ? "parts" : "places"} aria-label={tab.name}>
+          {tab.lists.map((one) => (
+            <Link
+              key={one.id}
+              to={one.path}
+              current={one === list ? "page" : undefined}
+              onPress={() => onGo(one.path)}
+            >
+              {/* The tab has its name already. */}
+              {one.name === tab.name ? "All" : one.name}
+            </Link>
+          ))}
+        </nav>
+      )}
+      {problem && (
+        <p className="notice" role="alert">
+          {problem.says}
+          {problem.subject !== undefined && (
+            <>
+              : <Subject text={problem.subject} />
+            </>
+          )}
+        </p>
+      )}
+      {failed && isHere && (
+        <p className="notice" role="alert">
+          Couldn’t refresh. This is the list as it was.
+        </p>
+      )}
+      {!isHere &&
+        (failed && !refreshing ? (
+          <Failed what="Couldn’t get this list." onAgain={onAgain} />
+        ) : (
+          <output>Loading…</output>
+        ))}
+      {isHere &&
+        (accounts.length === 1
+          ? accounts.map((account) => <Threads key={account.id} account={account} {...row} />)
+          : accounts.map((account) => (
+              <Named key={account.id} account={account} isSweep={list === SWEEP} {...row} />
+            )))}
+    </main>
+  );
+}
+
+const threadLinks = (main: HTMLElement | null) => [
+  ...(main?.querySelectorAll<HTMLElement>("a.thread") ?? []),
+];
+
+/** What each row needs, whichever thread it has. */
+interface RowNeeds {
+  now: Date;
+  moving: string | undefined;
+  canMoveTo: ReadonlySet<string>;
+  /** Whether each thread says which place it is in. */
+  saysWhere: boolean;
+  onToggle: (path: string) => void;
+  onClose: () => void;
+  onOpen: (path: string) => void;
+  onMove: (at: ThreadAddress, thread: Thread, place: string) => void;
+}
+
+/** One of several accounts, under its name. */
+function Named({
+  account,
+  isSweep,
+  ...row
+}: RowNeeds & {
+  account: Listed;
+  isSweep: boolean;
+}) {
+  const id = useId();
+  return (
+    <section aria-labelledby={id}>
+      <h2 id={id}>
+        <bdi>{account.name}</bdi>
+        {isSweep && account.unread > 0 && <small> {account.unread} unread</small>}
+      </h2>
+      <Threads account={account} {...row} />
+    </section>
+  );
+}
+
+function Threads({ account: { id, page }, ...row }: RowNeeds & { account: Listed }) {
+  // An account that is new here comes with the next answer.
+  const { threads, more } = page ?? { threads: [], more: false };
+  return (
+    <>
+      {threads.length === 0 ? (
+        <p className="aside">There’s nothing here.</p>
+      ) : (
+        <ul>
+          {threads.map((thread) => (
+            <Row key={thread.id} at={{ account: id, thread: thread.id }} thread={thread} {...row} />
+          ))}
+        </ul>
+      )}
+      {more && (
+        <p className="aside">These are the newest {threads.length}. Older ones aren’t shown yet.</p>
+      )}
+    </>
+  );
+}
+
+/** One thread. All its text comes from outside, so each part is kept to its own direction. */
+function Row({
+  at,
+  thread,
+  now,
+  moving,
+  canMoveTo,
+  saysWhere,
+  onToggle,
+  onClose,
+  onOpen,
+  onMove,
+}: RowNeeds & {
+  at: ThreadAddress;
+  thread: Thread;
+}) {
+  const { subject, preview, count, unread, lastAt } = thread;
+  const names = thread.people.map(shownName);
+  const [first = "Unknown sender"] = names;
+  const path = threadPath(at);
+  const place = saysWhere ? placeName(thread.place) : undefined;
+  const isMoving = moving === path;
+  const box = useRef<HTMLLIElement>(null);
+  useDismiss(box, isMoving, onClose);
+  return (
+    <li ref={box} className={isMoving ? "row moving" : "row"}>
+      <div className="face">
+        <Link
+          to={path}
+          className={unread ? "thread unread" : "thread"}
+          onPress={() => onOpen(path)}
+        >
+          <Mark name={first} />
+          <div className="who">
+            <span className="names">
+              <Listing texts={names.length === 0 ? [first] : names} />
+            </span>
+            {count > 1 && (
+              <span className="count">
+                <span aria-hidden="true">{count}</span>
+                <span className="unseen">{count} messages</span>
+              </span>
+            )}
+          </div>
+          <time dateTime={lastAt}>{shortTime(lastAt, now)}</time>
+          <p className="subject">
+            {unread && (
+              <>
+                <span className="new">New</span>{" "}
+              </>
+            )}
+            <Subject text={subject} />
+          </p>
+          {visible(preview) && (
+            <p className="preview">
+              <bdi>{preview}</bdi>
+            </p>
+          )}
+          {place !== undefined && <p className="where">In {place}</p>}
+        </Link>
+        <button
+          type="button"
+          className="move"
+          aria-expanded={isMoving}
+          aria-label={`Move: ${visible(subject) ? subject : "(no subject)"}`}
+          onClick={() => onToggle(path)}
+        >
+          <Icon name="move" />
+          Move
+        </button>
+      </div>
+      {isMoving && (
+        <Boxes here={thread.place} canMoveTo={canMoveTo} onMove={(to) => onMove(at, thread, to)} />
+      )}
+    </li>
+  );
+}

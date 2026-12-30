@@ -1,5 +1,5 @@
-import { Fragment, type MouseEvent, type ReactNode } from "react";
-import { hue, initial } from "./names";
+import { Fragment, type MouseEvent, type ReactNode, type RefObject, useEffect } from "react";
+import { hue, initial, visible } from "./names";
 
 /** The band at the top of the page, with the app's name, and perhaps buttons. */
 export function Band({ children }: { children?: ReactNode }) {
@@ -39,11 +39,14 @@ export function Link({
   to,
   onPress,
   className,
+  current,
   children,
 }: {
   to: string;
   onPress: () => void;
-  className: string;
+  className?: string;
+  /** This is the page that shows, or one that is part of it. */
+  current?: "page" | "true" | undefined;
   children: ReactNode;
 }) {
   const press = (event: MouseEvent) => {
@@ -54,7 +57,7 @@ export function Link({
     onPress();
   };
   return (
-    <a href={to} className={className} onClick={press}>
+    <a href={to} className={className} aria-current={current} onClick={press}>
       {children}
     </a>
   );
@@ -83,4 +86,54 @@ export function Listing({ texts, more = 0 }: { texts: string[]; more?: number })
       {more > 0 && ` and ${more} more`}
     </>
   );
+}
+
+/** What a thread is about. */
+export function Subject({ text }: { text: string }) {
+  return visible(text) ? <bdi>{text}</bdi> : "(no subject)";
+}
+
+/** Something that didn't come, and a way to ask for it again. */
+export function Failed({ what, onAgain }: { what: string; onAgain: () => void }) {
+  return (
+    <div className="notice" role="alert">
+      <p>{what}</p>
+      <Button onPress={onAgain} quiet>
+        Try again
+      </Button>
+    </div>
+  );
+}
+
+/** Closes what a button in `box` opened, on Escape or a press anywhere else. Escape puts the focus on the button. */
+export function useDismiss(
+  box: RefObject<HTMLElement | null>,
+  isOpen: boolean,
+  close: () => void,
+): void {
+  useEffect(() => {
+    if (!isOpen) {
+      return undefined;
+    }
+    const press = ({ target }: Event) => {
+      if (!(target instanceof Node && box.current?.contains(target))) {
+        close();
+      }
+    };
+    const key = (event: KeyboardEvent) => {
+      if (event.key === "Escape") {
+        close();
+        box.current?.querySelector<HTMLElement>("[aria-expanded]")?.focus();
+      }
+    };
+    document.addEventListener("pointerdown", press);
+    document.addEventListener("keydown", key);
+    // A press inside an email's frame says nothing here, but the page loses the focus.
+    window.addEventListener("blur", close);
+    return () => {
+      document.removeEventListener("pointerdown", press);
+      document.removeEventListener("keydown", key);
+      window.removeEventListener("blur", close);
+    };
+  }, [box, isOpen, close]);
 }

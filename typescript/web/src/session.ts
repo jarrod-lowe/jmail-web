@@ -1,4 +1,5 @@
-import { type ThreadAddress, threadAt, threadPath } from "./address";
+import { type ThreadAddress, threadAt } from "./address";
+import { type Change, openChanges, type Page, toSend, type What } from "./changes";
 import {
   type Account,
   type Body,
@@ -7,39 +8,78 @@ import {
   NoAccount,
   NotThere,
   openCore,
+  type Place,
   type ReadThread,
   type Thread,
-  type ThreadChange,
+  type ThreadPage,
+  Unsure,
 } from "./core";
+import { type List, listAt, placeName, SWEEP, WAITING } from "./lists";
 import { type Live, openLive } from "./live";
 import { type Browser, type Login, LoginEnded, openLogin } from "./login";
 import { createPace } from "./pace";
 import { loadSettings } from "./settings";
 
+/** An account as the user sees it, with the changes that core hasn't answered yet. */
+export interface Listed {
+  id: string;
+  name: string;
+  /** How many threads are unread in Sweep. */
+  unread: number;
+  /** Its threads in the list that shows, or nothing if core hasn't given them yet. */
+  page: ThreadPage | undefined;
+}
+
 export interface LoggedIn {
   name: "loggedIn";
-  /** Each with its inbox, as core last gave it. */
+  /** The accounts as core last gave them, each with its Sweep. The changes since aren't in it. */
   given: Account[];
-  /** The same as the user sees it, with the changes that core hasn't answered yet. */
-  accounts: Account[];
+  /** When they were asked for, by the count of the changes. */
+  asked: number;
+  /** The other lists that were looked at, by their IDs, also as core gave them. Each has a page for each account. */
+  lists: Record<string, { asked: number; pages: Record<string, Page> }>;
+  places: Place[];
+  /** The list that shows, or that the open thread goes back to. */
+  list: List;
+  /** The part of Waiting that was looked at last. */
+  waiting: List;
+  accounts: Listed[];
   /** When this screen began, as the times of the threads depend on it. */
   now: Date;
   refreshing: boolean;
-  /** The last refresh didn't work. */
-  failed: boolean;
+  /** The ID of a list that couldn't be got again. */
+  failed: string | undefined;
   /** Core tells the page of changes. False only once that has been missing for a while. */
   updating: boolean;
-  /** Says what the user asked for that didn't happen. */
-  problem: string | undefined;
-  /** The thread that shows in place of the inbox. */
+  /** What the user asked for that didn't happen. */
+  problem: Told | undefined;
+  /** The last move, for as long as it can be undone. */
+  moved: Moved | undefined;
+  /** The thread that shows in place of the list. */
   thread: OpenThread | undefined;
+  /** The place that the open thread is in. */
+  here: string | undefined;
+}
+
+/** Something to tell the user, perhaps about a thread. */
+export interface Told {
+  says: string;
+  subject?: string;
+}
+
+export interface Moved extends Told {
+  /** Each line has another. */
+  nth: number;
+  change: Change;
+  subject: string;
+  canUndo: boolean;
 }
 
 export type OpenThread = ThreadAddress &
   (
     | { state: "loading" | "failed" | "gone" }
-    /** `now` is when it came, as the times of its messages depend on it. */
-    | { state: "shown"; read: ReadThread; now: Date }
+    /** `now` is when it came, as the times of its messages depend on it, and `asked` when it was asked for. */
+    | { state: "shown"; read: ReadThread; now: Date; asked: number }
   );
 type ShownThread = Extract<OpenThread, { state: "shown" }>;
 
@@ -57,12 +97,12 @@ export interface Session {
   subscribe: (listener: () => void) => () => void;
   /** Finds out what to show. Also for trying again. */
   open: () => Promise<void>;
-  /** Gets the inbox again, with the one there is still showing. */
+  /** Gets the list that shows again, and what is unread in Sweep. What there is still shows. */
   refresh: () => Promise<void>;
   /** Goes to a page of the app. */
   go: (path: string) => void;
-  /** Goes to the inbox: back to it, if the user came from there. */
-  goToInbox: () => void;
+  /** Leaves the open thread: back to the list that it was opened from, or to Sweep. */
+  goToList: () => void;
   /** Gets the thread that is open again. */
   again: () => Promise<void>;
   /** Gets what a message of an account says. */
@@ -71,21 +111,28 @@ export interface Session {
   trust: (message: Message) => void;
   /** Marks the open thread unread, and leaves it. */
   markUnread: () => Promise<void>;
+  /** Moves a thread of the list that shows. */
+  move: (at: ThreadAddress, thread: Thread, place: string) => Promise<void>;
+  /** Moves the open thread, and leaves it. */
+  moveOpen: (place: string) => Promise<void>;
+  /** Moves the thread of the last move back to where it was. */
+  undo: () => Promise<void>;
+  /** The time to undo the last move is over. */
+  forget: () => void;
   logIn: () => Promise<void>;
   logOut: () => Promise<void>;
 }
 
 /** How long the page may hear nothing of changes before it says so. Most breaks are over sooner. */
 const PATIENCE = 60_000;
-/** Marks a page in the browser's history that has the inbox before it. */
-const FROM_INBOX = "from the inbox";
 const LOGIN_FAILED = "Logging in didn't work. Try again.";
 
-/** What can be changed of a thread. */
-type Change = Omit<ThreadChange, "id" | "seen">;
-
-/** Tells core which messages the user knew of, from the thread as it is on the screen. */
-const seen = ({ lastAt }: Thread): Pick<ThreadChange, "seen"> => ({ seen: lastAt });
+/** Why a move didn't happen, by what core or the app calls it. */
+const NOT_MOVED: Record<string, string> = {
+  conflict: "Something new came in, so this wasn’t moved",
+  notFound: "This isn’t there any more, so it wasn’t moved",
+  unsure: "Couldn’t reach jmail to move this",
+};
 
 /** Decides which screen to show, from the login and what core says. */
 export function createSession(page: Document, browser: Browser): Session {
@@ -97,26 +144,19 @@ export function createSession(page: Document, browser: Browser): Session {
   const visible = () => page.visibilityState === "visible";
   /** What the page fetches by itself. */
   const pace = createPace(
-    () => fetchInbox(true),
+    () => refresh(true),
     () => visible() && screen.name === "loggedIn",
   );
   /** Counts what began, for the whole screen and for each part of the mail. */
-  const turns = { screen: 0, inbox: 0, thread: 0 };
-  /** The changes that core hasn't answered, the oldest first. */
-  let waiting: { path: string; change: Change; sent: Promise<unknown> }[] = [];
-  /** What core last answered for each thread that was changed, by its path. The answers are numbered. */
-  const answers = new Map<string, { thread: Thread; nth: number }>();
-  let answered = 0;
+  const turns = { screen: 0, again: 0, address: 0 };
+  const changes = openChanges();
   /** The open thread, until it is marked read. It is held back while its newest message hides behind a warning. */
   let unmarked: { thread: ShownThread; held: boolean } | undefined;
 
   function put(next: Screen): void {
-    screen =
-      next.name === "loggedIn"
-        ? { ...next, accounts: eachThread(next.given, (path, thread) => asAsked(path, thread)) }
-        : next;
+    screen = next.name === "loggedIn" ? asSeen(next) : next;
     if (next.name === "loggedOut") {
-      answers.clear();
+      changes.clear();
       // The next person here has no use for the address of a thread.
       browser.history.replaceState(null, "", "/");
     }
@@ -132,27 +172,57 @@ export function createSession(page: Document, browser: Browser): Session {
     }
   }
 
-  /** A thread with what the user has asked for since. */
-  function asAsked(path: string, thread: Thread): Thread {
-    return waiting
-      .filter((one) => one.path === path)
-      .reduce((now, { change }) => ({ ...now, unread: !change.read }), thread);
+  /** Works out what the user sees, from what core gave and the changes since. */
+  function asSeen(next: LoggedIn): LoggedIn {
+    const { given, asked, lists, list, thread } = next;
+    return {
+      ...next,
+      accounts: given.map(({ id, name, totals, inbox }) => {
+        const sweep = { ...inbox, asked };
+        const held = list === SWEEP ? sweep : lists[list.id]?.pages[id];
+        return {
+          id,
+          name,
+          unread: changes.unread(id, totals.inbox.unread, sweep),
+          page: held && changes.list(id, list.id, held),
+        };
+      }),
+      here: thread?.state === "shown" ? asOpened(thread).place : undefined,
+    };
   }
 
-  /**
-   * A thread that core gave, corrected by an answer that came after it was asked for, as it may be from before that
-   * change. `since` is how many answers there were then. If it has a newer message than the answer, it is newer.
-   */
-  function corrected(path: string, thread: Thread, since: number): Thread {
-    const answer = answers.get(path);
-    return answer && answer.nth > since ? newest(thread, answer.thread) : thread;
+  /** The open thread as it is now, but with only the messages that the user can see. */
+  function asOpened(shown: ShownThread): Thread {
+    const { thread } = shown.read;
+    return { ...changes.thread(shown, thread, shown.asked), lastAt: thread.lastAt };
   }
 
-  /** Gets the inbox. An answer that comes on the way counts for more than what it says. */
-  async function getInbox(core: Core): Promise<Account[]> {
-    const since = answered;
-    const accounts = await core.startup();
-    return eachThread(accounts, (path, thread) => corrected(path, thread, since));
+  /** Gets the accounts with their Sweep, and the places. */
+  async function getStartup(core: Core): Promise<Pick<LoggedIn, "given" | "asked" | "places">> {
+    const asked = changes.tick();
+    const { accounts, places } = await core.startup();
+    return { given: accounts, asked, places };
+  }
+
+  /** Gets one of the other lists for each account, and keeps it, unless a newer one is there. */
+  async function getList(core: Core, list: List): Promise<void> {
+    if (screen.name !== "loggedIn") {
+      return;
+    }
+    const turn = turns.screen;
+    const asked = changes.tick();
+    const pages: Record<string, Page> = {};
+    await Promise.all(
+      screen.given.map(async ({ id }) => {
+        pages[id] = { ...(await core.list(id, list.id)), asked };
+      }),
+    );
+    if (turn !== turns.screen || screen.name !== "loggedIn") {
+      return;
+    }
+    if (asked > (screen.lists[list.id]?.asked ?? 0)) {
+      put({ ...screen, lists: { ...screen.lists, [list.id]: { asked, pages } } });
+    }
   }
 
   /**
@@ -172,10 +242,10 @@ export function createSession(page: Document, browser: Browser): Session {
   }
 
   /**
-   * The same for one part of the mail. The inbox and a thread come without a care for each other, and each changes
-   * only what is its own.
+   * The same for one part of the mail: getting again what there is, or what the address is for. They come without a
+   * care for each other, and each changes only what is its own.
    */
-  function beginPart(part: "inbox" | "thread") {
+  function beginPart(part: "again" | "address") {
     turns[part] += 1;
     const mine = { ...turns };
     const show = (change: Partial<LoggedIn>): boolean => {
@@ -229,15 +299,21 @@ export function createSession(page: Document, browser: Browser): Session {
         return;
       }
       if (jmail.login.loggedIn()) {
-        const given = await getInbox(jmail.core);
-        const mail = {
-          given,
-          accounts: given,
+        const mail: LoggedIn = {
+          name: "loggedIn",
+          ...fresh(),
+          ...(await getStartup(jmail.core)),
+          lists: {},
+          list: SWEEP,
+          waiting: WAITING.lists[0],
+          accounts: [],
           updating: true,
           problem: undefined,
+          moved: undefined,
           thread: undefined,
+          here: undefined,
         };
-        if (show({ name: "loggedIn", ...fresh(), ...mail })) {
+        if (show(mail)) {
           await arrive();
         }
       } else if (arrival === "none") {
@@ -252,25 +328,35 @@ export function createSession(page: Document, browser: Browser): Session {
   }
 
   /** For the button. */
-  async function refresh(): Promise<void> {
+  async function refreshNow(): Promise<void> {
     if (screen.name === "loggedIn" && !screen.refreshing) {
-      await pace.now(() => fetchInbox(false));
+      await pace.now(() => refresh());
     }
   }
 
-  /** The page says that it is refreshing, unless nobody asked for it. */
-  async function fetchInbox(quietly: boolean): Promise<void> {
+  /**
+   * Gets what shows again. This is the only way to do so, whatever the reason, and `pace` says when. The page says
+   * that it is refreshing, unless nobody asked for it.
+   */
+  async function refresh(quietly = false): Promise<void> {
     if (screen.name !== "loggedIn" || !jmail) {
       return;
     }
-    const { show, fail } = beginPart("inbox");
+    const { core } = jmail;
+    const { list, thread } = screen;
+    const { show, fail } = beginPart("again");
     if (!quietly) {
       show({ ...fresh(), refreshing: true, problem: undefined });
     }
     try {
-      show({ ...fresh(), given: await getInbox(jmail.core) });
+      await Promise.all([
+        getStartup(core).then(show),
+        // Sweep came with the accounts. Behind an open thread, a list is got when the user comes back to it.
+        !thread && list !== SWEEP && getList(core, list),
+      ]);
+      show(fresh());
     } catch (error) {
-      fail(error, { ...fresh(), failed: true });
+      fail(error, { ...fresh(), failed: list.id });
     }
   }
 
@@ -306,23 +392,35 @@ export function createSession(page: Document, browser: Browser): Session {
     if (screen.name !== "loggedIn" || !jmail) {
       return;
     }
-    const at = threadAt(browser.location.pathname);
-    const { show, fail } = beginPart("thread");
+    const { core } = jmail;
+    const { pathname } = browser.location;
+    const at = threadAt(pathname);
+    const { show, fail } = beginPart("address");
     unmarked = undefined;
+    const list = listAt(at ? browser.history.state : pathname) ?? SWEEP;
+    const waiting = WAITING.lists.includes(list) ? list : screen.waiting;
     if (!at) {
-      show({ thread: undefined });
+      show({ thread: undefined, list, waiting });
+      // Sweep comes with the accounts, so it is here already.
+      if (list !== SWEEP) {
+        try {
+          await getList(core, list);
+          show({ now: new Date(), failed: undefined });
+        } catch (error) {
+          fail(error, { failed: list.id });
+        }
+      }
       return;
     }
-    show({ thread: { ...at, state: "loading" }, problem: undefined });
-    const since = answered;
+    show({ thread: { ...at, state: "loading" }, list, waiting, problem: undefined });
+    const asked = changes.tick();
     try {
-      const read = await jmail.core.thread(at.account, at.thread);
-      const thread: ShownThread = { ...at, state: "shown", read, now: new Date() };
+      const read = await core.thread(at.account, at.thread);
+      const thread: ShownThread = { ...at, state: "shown", read, now: new Date(), asked };
       if (show({ thread })) {
-        const path = threadPath(at);
         const message = newestIn(read);
         // Without it, it is older than what core gave, so the user hasn't seen it, nor been warned if it is suspect.
-        if (message && asAsked(path, corrected(path, read.thread, since)).unread) {
+        if (message && asOpened(thread).unread) {
           unmarked = { thread, held: message.suspect };
           markRead();
         }
@@ -334,46 +432,108 @@ export function createSession(page: Document, browser: Browser): Session {
 
   /**
    * Changes a thread, and shows it at once. Then it shows what core answers, or if that is nothing, the thread as it
-   * was. Changes to one thread go to core one after the other. It gives whether core did it.
+   * was. Changes to one thread go to core one after the other. It gives why core didn't do it, if so.
    */
-  async function changeThread(at: ThreadAddress, shown: Thread, what: Change): Promise<boolean> {
+  async function changeThread(change: Change, undone?: Change): Promise<string | undefined> {
     if (!jmail) {
-      return false;
+      return "failed";
     }
     const { core } = jmail;
+    const { at, shown } = change;
     const turn = turns.screen;
-    const path = threadPath(at);
-    const before = waiting.findLast((one) => one.path === path)?.sent;
-    const send = () => core.modify(at.account, { id: at.thread, ...what, ...seen(shown) });
-    const sent = before ? before.then(send, send) : send();
-    const mine = { path, change: what, sent };
-    waiting = [...waiting, mine];
+    const before = changes.before(at)?.sent;
+    const send = async () => {
+      // The user knows of no more than core's answer to the move that this undoes. If it didn't happen, there is
+      // nothing to undo.
+      const known = undone ? (changes.answered(at) ?? shown) : shown;
+      change.result = undone?.result?.problem
+        ? undone.result
+        : await core.modify(at.account, toSend(change, known));
+      return change.result;
+    };
+    change.sent = before ? before.then(send, send) : send();
+    changes.begin(change);
     redraw();
+    let why: string | undefined;
     try {
-      const { thread, problem } = await sent;
-      settle(mine, thread);
-      return problem === undefined;
+      ({ problem: why } = await change.sent);
     } catch (error) {
-      settle(mine);
+      why = error instanceof Unsure ? "unsure" : "failed";
       endIfRefused(error, turn);
-      return false;
+    }
+    if (screen.name !== "loggedOut") {
+      changes.end(change);
+    }
+    redraw();
+    return why;
+  }
+
+  /** Moves a thread, and says so. With `undone`, that is the move that this takes back. */
+  async function move(
+    at: ThreadAddress,
+    shown: Thread,
+    place: string,
+    undone?: Change,
+  ): Promise<void> {
+    if (screen.name !== "loggedIn") {
+      return;
+    }
+    const turn = turns.screen;
+    const change: Change = { at, what: { place }, shown };
+    const { places } = screen;
+    const line = (now: Thread): Moved => ({
+      nth: changes.tick(),
+      change,
+      says: whereTo(shown, place, now, undone !== undefined),
+      subject: shown.subject,
+      canUndo:
+        !undone &&
+        now.place !== shown.place &&
+        places.some(({ id, canMoveTo }) => id === shown.place && canMoveTo),
+    });
+    const done = changeThread(change, undone);
+    put({ ...screen, moved: line({ ...shown, place }), problem: undefined });
+    const why = await done;
+    if (turn !== turns.screen || screen.name !== "loggedIn") {
+      return;
+    }
+    const isLast = screen.moved?.change === change;
+    if (why === undefined) {
+      if (isLast && change.result?.thread) {
+        put({ ...screen, moved: line(change.result.thread) });
+      }
+      return;
+    }
+    put({
+      ...screen,
+      moved: isLast ? undefined : screen.moved,
+      // If the user has changed it again, that counts, and what becomes of it is still to come.
+      problem: changes.before(at)
+        ? screen.problem
+        : { says: NOT_MOVED[why] ?? "Couldn’t move this", subject: shown.subject },
+    });
+  }
+
+  async function moveOpen(place: string): Promise<void> {
+    if (screen.name === "loggedIn" && screen.thread?.state === "shown") {
+      const { account, thread } = screen.thread;
+      const done = move({ account, thread }, asOpened(screen.thread), place);
+      goToList();
+      await done;
     }
   }
 
-  /** Core has answered a change, or can't be asked. */
-  function settle(change: (typeof waiting)[number], thread?: Thread): void {
-    waiting = waiting.filter((one) => one !== change);
-    if (thread && screen.name !== "loggedOut") {
-      answered += 1;
-      answers.set(change.path, { thread, nth: answered });
+  async function undo(): Promise<void> {
+    if (screen.name === "loggedIn" && screen.moved?.canUndo) {
+      const { change } = screen.moved;
+      const now = changes.thread(change.at, change.shown, 0);
+      await move(change.at, now, change.shown.place, change);
     }
-    if (thread && screen.name === "loggedIn") {
-      const given = eachThread(screen.given, (path, before) =>
-        path === change.path ? newest(before, thread) : before,
-      );
-      put({ ...screen, given });
-    } else {
-      redraw();
+  }
+
+  function forget(): void {
+    if (screen.name === "loggedIn") {
+      put({ ...screen, moved: undefined });
     }
   }
 
@@ -388,8 +548,13 @@ export function createSession(page: Document, browser: Browser): Session {
     if (unmarked && !unmarked.held && page.visibilityState === "visible") {
       const { thread } = unmarked;
       unmarked = undefined;
-      void changeThread(thread, thread.read.thread, { read: true });
+      void changeOpen(thread, { read: true });
     }
+  }
+
+  function changeOpen(shown: ShownThread, what: What): Promise<string | undefined> {
+    const { account, thread } = shown;
+    return changeThread({ at: { account, thread }, what, shown: asOpened(shown) });
   }
 
   function trust(message: Message): void {
@@ -404,24 +569,31 @@ export function createSession(page: Document, browser: Browser): Session {
       return;
     }
     const turn = turns.screen;
-    const { thread } = screen;
-    const done = changeThread(thread, thread.read.thread, { read: false });
-    goToInbox();
-    if (!(await done) && turn === turns.screen && screen.name === "loggedIn") {
-      put({ ...screen, problem: "Couldn’t mark that conversation as unread." });
+    const done = changeOpen(screen.thread, { read: false });
+    goToList();
+    if ((await done) !== undefined && turn === turns.screen && screen.name === "loggedIn") {
+      put({ ...screen, problem: { says: "Couldn’t mark that conversation as unread." } });
     }
   }
 
   function go(path: string): void {
-    browser.history.pushState(FROM_INBOX, "", path);
+    const isNew = path !== browser.location.pathname;
+    if (screen.name === "loggedIn") {
+      const { list, thread } = screen;
+      if (isNew) {
+        // A thread's page remembers the list before it in the browser's history, as its address.
+        browser.history.pushState(!thread && threadAt(path) ? list.path : null, "", path);
+      }
+      put({ ...screen, problem: undefined });
+    }
     void arrive();
   }
 
-  function goToInbox(): void {
-    if (browser.history.state === FROM_INBOX) {
+  function goToList(): void {
+    if (listAt(browser.history.state)) {
       browser.history.back();
     } else {
-      browser.history.pushState(null, "", "/");
+      browser.history.pushState(null, "", SWEEP.path);
       void arrive();
     }
   }
@@ -489,47 +661,36 @@ export function createSession(page: Document, browser: Browser): Session {
       return () => listeners.delete(listener);
     },
     open,
-    refresh,
+    refresh: refreshNow,
     go,
-    goToInbox,
+    goToList,
     again: arrive,
     body,
     trust,
     markUnread,
+    move: (at, thread, place) => move(at, thread, place),
+    moveOpen,
+    undo,
+    forget,
     logIn,
     logOut,
   };
 }
 
-/** For an inbox that has just come. */
+/** For lists that have just come. */
 function fresh(): Pick<LoggedIn, "now" | "refreshing" | "failed"> {
-  return { now: new Date(), refreshing: false, failed: false };
+  return { now: new Date(), refreshing: false, failed: undefined };
 }
 
-/** Changes the threads in the inboxes, and how many are unread to match. */
-function eachThread(
-  accounts: Account[],
-  change: (path: string, thread: Thread) => Thread,
-): Account[] {
-  return accounts.map((account) => {
-    const { totals, inbox } = account;
-    let { unread } = totals.inbox;
-    const threads = inbox.threads.map((before) => {
-      const after = change(threadPath({ account: account.id, thread: before.id }), before);
-      unread += Number(after.unread) - Number(before.unread);
-      return after;
-    });
-    return {
-      ...account,
-      totals: { ...totals, inbox: { ...totals.inbox, unread } },
-      inbox: { ...inbox, threads },
-    };
-  });
-}
-
-/** Core's answer to a change, unless what it gave of the thread elsewhere has a message that came in later. */
-function newest(given: Thread, answer: Thread): Thread {
-  return Date.parse(given.lastAt) > Date.parse(answer.lastAt) ? given : answer;
+/** Says where a thread went that was to go to `asked`. Core's rules decide that, and it may be elsewhere. */
+function whereTo(before: Thread, asked: string, now: Thread, back: boolean): string {
+  const name = placeName(now.place) ?? "another place";
+  if (now.place === asked) {
+    return `Moved ${back ? "back " : ""}to ${name}`;
+  }
+  const isNewer = Date.parse(now.lastAt) > Date.parse(before.lastAt);
+  const why = isNewer ? "as something new came in" : "as your rules say";
+  return `${now.place === before.place ? "Still in" : "Moved to"} ${name}, ${why}`;
 }
 
 /** The message that says whether a thread is read. */
