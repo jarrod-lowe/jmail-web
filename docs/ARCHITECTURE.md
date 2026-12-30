@@ -1,7 +1,7 @@
 # Architecture
 
 How the web app is built, delivered and connected to `jmail-core`. **Agreed with the owner on 2026-12-30.** Only
-the login is built, and it isn't proved in `test` yet. **[The first version](PLAN.md) has only part of it:** no local
+the login and the inbox are built, and they aren't proved in `test` yet. **[The first version](PLAN.md) has only part of it:** no local
 store, sync, service worker or offline use. Which domain names to use is still open, and until then the app is at the
 address that AWS gives it.
 [RDK-REQUIREMENTS.md](RDK-REQUIREMENTS.md) has what this needs from rdk.
@@ -72,6 +72,38 @@ on core's API, which needs no login. `web` is this client's name there. Any othe
 
 - **The types for each call are generated from core's OpenAPI document,** so a mismatch fails the build.
 - **React** (the owner, 2026-12-31).
+- **So far the inbox is kept only in memory,** and nothing of it is saved on the device. It comes with
+  `GET /v1/startup`, when the app opens, when the user comes back to its tab, and when they press "Refresh" (the owner,
+  2026-12-31).
+
+### The types from core
+
+`typescript/web/src/core-api.ts` is made by
+[openapi-typescript](https://github.com/openapi-ts/openapi-typescript), and names the commit of jmail-core that it came
+from. It has only types, so none of it reaches the browser. It is made by hand when core's document has something the app
+needs, and the pipeline only compiles it.
+
+- **It never runs in a pipeline step that has a token** (the owner, 2026-12-31). It isn't among the app's packages, so
+  it runs in none.
+- **The project has ended, and gets no more fixes** ([September
+  2026](https://github.com/openapi-ts/openapi-typescript/issues/2874)). It was chosen all the same, as it reads only our own
+  document. If it stops working, `openapi-typesafe` made the same types from it.
+
+To make it again, in an empty directory on a computer with no tokens that matter, with jmail-core and jmail-web beside each
+other in `$repos`:
+
+```sh
+commit=$(git -C "$repos/jmail-core" rev-parse origin/main)
+git -C "$repos/jmail-core" show "$commit:api/openapi.yaml" >openapi.yaml
+npm_config_before=2026-09-01 npm_config_ignore_scripts=true npx --yes -p openapi-typescript@7.13.0 -p typescript@5.9.3 \
+  openapi-typescript openapi.yaml -o types.ts
+{ printf '// Made by openapi-typescript 7.13.0 from api/openapi.yaml in jmail-core, at commit\n// %s.\n' "$commit"
+  printf '// docs/ARCHITECTURE.md says how to make it again.\n\n'
+  cat types.ts; } >"$repos/jmail-web/typescript/web/src/core-api.ts"
+"$repos/jmail-web/rdk-managed/pipeline/typescript.sh" format
+```
+
+`npm_config_before` keeps every package it brings to a version from before that day.
 
 ### The look
 

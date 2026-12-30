@@ -1,7 +1,7 @@
 import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { App } from "./app";
-import { device, ORIGIN, PAGES, SAVED, services, type Tab } from "./fakes";
+import { account, device, ORIGIN, PAGES, SAVED, services, type Tab, thread } from "./fakes";
 import { createSession } from "./session";
 
 const page = new DOMParser().parseFromString(
@@ -62,7 +62,7 @@ test("logged out: only the name and the button, which goes to the login page", a
   expect(tab.went[0]).toContain(`${PAGES}/oauth2/authorize?`);
 });
 
-test("the whole way: log in, see your name, log out, with no token anywhere it can be read", async () => {
+test("the whole way: log in, see the inbox, log out, with no token anywhere it can be read", async () => {
   const logs = (["log", "info", "warn", "error", "debug"] as const).map((level) =>
     vi.spyOn(console, level),
   );
@@ -93,8 +93,9 @@ test("the whole way: log in, see your name, log out, with no token anywhere it c
 
   await show(tab);
   look();
-  expect(title()).toBe("Sam Sample");
-  expect(buttons()).toEqual(["Log out"]);
+  expect(title()).toBe("Inbox");
+  expect(screen.getByText("Kia ora")).toBeTruthy();
+  expect(buttons()).toEqual(["Refresh", "Log out"]);
 
   await press("Log out");
   look();
@@ -120,7 +121,7 @@ test("a login that didn't finish shows the login page, and why", async () => {
 test("a link to a false login does nothing to somebody who is logged in", async () => {
   logInOnDevice();
   await show(phone.openTab(`${ORIGIN}/callback?code=abc&state=xyz`));
-  expect(title()).toBe("Sam Sample");
+  expect(title()).toBe("Inbox");
 });
 
 test("a login that has ended says so", async () => {
@@ -137,7 +138,7 @@ test("no network: still logged in, and trying again can work", async () => {
   expect(buttons()).toEqual(["Try again", "Log out"]);
   expect(phone.saved()).toBe("refresh-1");
   await press("Try again");
-  expect(title()).toBe("Sam Sample");
+  expect(title()).toBe("Inbox");
 });
 
 test("no settings: there is no way to log out yet, and trying again can work", async () => {
@@ -174,9 +175,124 @@ test("a tab follows a login and a logout in another", async () => {
   await act(async () => {
     other.setItem(SAVED, world.give());
   });
-  expect(await screen.findByRole("heading", { name: "Sam Sample" })).toBeTruthy();
+  expect(await screen.findByRole("heading", { name: "Inbox" })).toBeTruthy();
   await act(async () => {
     other.removeItem(SAVED);
   });
   expect(await screen.findByRole("button", { name: "Log in" })).toBeTruthy();
+});
+
+const newer = () => [account({ threads: [thread({ subject: "Ata mārie" })] })];
+const noAnswer = () => new Response(null, { status: 500 });
+const comeBack = (tab: Tab) =>
+  act(async () => {
+    tab.comeBack();
+    await new Promise((done) => {
+      setTimeout(done, 20);
+    });
+  });
+
+/** An answer that the test gives when it wants to. */
+function later() {
+  let give: ((answer: Response) => void) | undefined;
+  const answer = new Promise<Response>((resolve) => {
+    give = resolve;
+  });
+  world.next.set("/v1/startup", () => answer);
+  return () =>
+    act(async () => {
+      give?.(Response.json({ accounts: newer() }));
+      await new Promise((done) => {
+        setTimeout(done, 20);
+      });
+    });
+}
+
+const asked = () => world.paths().filter((path) => path === "/v1/startup").length;
+
+test.each([
+  ["the button", () => press("Refresh")],
+  ["coming back to the tab", (tab: Tab) => comeBack(tab)],
+])("%s shows what is new, and leaves the focus alone", async (_name, refresh) => {
+  logInOnDevice();
+  const tab = phone.openTab();
+  await show(tab);
+  screen.getByRole("button", { name: "Refresh" }).focus();
+  world.accounts = newer();
+  await refresh(tab);
+  expect(screen.getByText("Ata mārie")).toBeTruthy();
+  expect(screen.queryByText("Kia ora")).toBeNull();
+  expect(document.activeElement?.textContent).toBe("Refresh");
+});
+
+test("leaving the tab refreshes nothing", async () => {
+  logInOnDevice();
+  const tab = phone.openTab();
+  await show(tab);
+  const away = vi.spyOn(page, "visibilityState", "get").mockReturnValue("hidden");
+  await comeBack(tab);
+  away.mockRestore();
+  expect(asked()).toBe(1);
+});
+
+test("a tab with nobody logged in asks core for nothing when it comes back", async () => {
+  const tab = phone.openTab();
+  await show(tab);
+  await comeBack(tab);
+  expect(asked()).toBe(0);
+});
+
+test("there is one refresh at a time, and the old list shows until it is done", async () => {
+  logInOnDevice();
+  const tab = phone.openTab();
+  await show(tab);
+  const answer = later();
+  await press("Refresh");
+  await press("Refreshing…");
+  await comeBack(tab);
+  expect(asked()).toBe(2);
+  expect(screen.getByText("Kia ora")).toBeTruthy();
+  await answer();
+  expect(screen.getByText("Ata mārie")).toBeTruthy();
+  expect(buttons()).toEqual(["Refresh", "Log out"]);
+});
+
+test("a refresh that fails keeps the list and says so, until one works", async () => {
+  logInOnDevice();
+  await show(phone.openTab());
+  world.next.set("/v1/startup", noAnswer);
+  await press("Refresh");
+  expect(screen.getByText("Kia ora")).toBeTruthy();
+  expect(screen.getByRole("alert").textContent).toContain("Couldn’t refresh.");
+  await press("Refresh");
+  expect(screen.queryByRole("alert")).toBeNull();
+});
+
+test("a refresh finds that the login has ended, and the mail goes", async () => {
+  logInOnDevice();
+  world.lifetime = 0;
+  await show(phone.openTab());
+  world.next.set("/oauth2/token", () => Response.json({ error: "invalid_grant" }, { status: 400 }));
+  await press("Refresh");
+  expect(screen.getByRole("alert").textContent).toBe("Your login has ended. Log in again.");
+  expect(screen.queryByText("Kia ora")).toBeNull();
+});
+
+test("an answer that comes after logging out shows nothing", async () => {
+  logInOnDevice();
+  await show(phone.openTab());
+  const answer = later();
+  await press("Refresh");
+  await press("Log out");
+  await answer();
+  expect(title()).toBe("jmail");
+  expect(screen.queryByText("Ata mārie")).toBeNull();
+});
+
+test("mail is never saved on the device", async () => {
+  logInOnDevice();
+  const tab = phone.openTab();
+  await show(tab);
+  await press("Refresh");
+  expect(phone.all() + tab.sessionStorage.all()).not.toContain("Kia ora");
 });

@@ -1,3 +1,4 @@
+import type { Account, Thread } from "./core";
 import type { Browser, LoginSettings } from "./login";
 
 /** Stand-ins for the browser, Cognito and core, for tests. All values are invented. */
@@ -12,6 +13,43 @@ export const LOGIN: LoginSettings = {
   scopes: ["openid", "jmail-core/api"],
 };
 export const SAVED = "jmail.login";
+
+let threads = 0;
+
+/** An invented thread, read, unless the test says otherwise. */
+export function thread(changes: Partial<Thread> = {}): Thread {
+  threads += 1;
+  return {
+    id: `madeup${threads}`,
+    rev: "MADEUP",
+    subject: `Made up ${threads}`,
+    people: [{ kind: "email", value: "someone@example.com", name: "Someone" }],
+    preview: "This is made up.",
+    unread: false,
+    lastAt: "2026-12-30T00:15:00.123Z",
+    count: 1,
+    types: [{ type: "email", count: 1 }],
+    place: "inbox",
+    ...changes,
+  };
+}
+
+/** An invented account, with an empty inbox unless the test gives threads. */
+export function account({
+  id = "madeup1",
+  name = "Made up",
+  unread = 0,
+  threads: list = [] as Thread[],
+  more = false,
+} = {}): Account {
+  return {
+    id,
+    name,
+    language: "en",
+    totals: { inbox: { total: list.length, unread } },
+    inbox: { threads: list, more },
+  };
+}
 
 type Keep = Pick<Storage, "getItem" | "setItem" | "removeItem"> & { all: () => string };
 
@@ -55,6 +93,8 @@ export interface Tab extends Browser {
   went: string[];
   /** Puts the browser at this address, as a page that opens there. */
   goTo: (address: string) => void;
+  /** The user comes back to this tab. */
+  comeBack: () => void;
   /** The back button brings this page back from sleep. */
   wake: () => void;
 }
@@ -130,6 +170,9 @@ export function device(network: typeof fetch) {
       goTo: (to) => {
         at = new URL(to);
       },
+      comeBack: () => {
+        events.dispatchEvent(new Event("visibilitychange"));
+      },
       wake: () => {
         events.dispatchEvent(Object.assign(new Event("pageshow"), { persisted: true }));
       },
@@ -174,10 +217,10 @@ export function services() {
     next,
     nonce: "",
     lifetime: 900,
-    name: "Sam Sample",
+    accounts: [account({ threads: [thread({ subject: "Kia ora" })] })],
     /** Changes what the ID token says. */
     claims: {} as Record<string, unknown>,
-    paths: () => calls.map((call) => new URL(call.address).pathname),
+    paths: () => calls.map((call) => new URL(call.address, ORIGIN).pathname),
     /** The refresh token that works now. */
     good: () => good,
     give: () => {
@@ -207,7 +250,11 @@ export function services() {
           return new Response(null, { status: 200 });
         case "/v1/startup":
           return authorization === `Bearer ${tokens.at(-2)}`
-            ? json({ user: { id: "madeup", name: world.name }, accounts: [], types: [] })
+            ? json({
+                user: { id: "madeup", name: "Sam Sample" },
+                accounts: world.accounts,
+                types: [],
+              })
             : json({ message: "Unauthorized" }, 401);
         default:
           return json({}, 404);

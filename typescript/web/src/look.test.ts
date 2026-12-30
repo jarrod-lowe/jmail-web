@@ -33,7 +33,8 @@ function colours(file: string, source: string): string[] {
   ];
 }
 
-const isCode = (file: string) => !/\.test\.tsx?$/.test(file);
+/** The tests aren't, nor are the types made from core's document, which draw nothing. */
+const isCode = (file: string) => !/\.test\.tsx?$/.test(file) && file !== "./core-api.ts";
 
 test("only the theme file has colours in it", () => {
   const files = Object.entries(all).filter(([file]) => isCode(file));
