@@ -9,7 +9,9 @@ import {
   openCore,
   type ReadThread,
 } from "./core";
+import { type Live, openLive } from "./live";
 import { type Browser, type Login, LoginEnded, openLogin } from "./login";
+import { createPace } from "./pace";
 import { loadSettings } from "./settings";
 
 export interface LoggedIn {
@@ -21,6 +23,8 @@ export interface LoggedIn {
   refreshing: boolean;
   /** The last refresh didn't work. */
   failed: boolean;
+  /** Core tells the page of changes. False only once that has been missing for a while. */
+  updating: boolean;
   /** The thread that shows in place of the inbox. */
   thread: OpenThread | undefined;
 }
@@ -60,11 +64,8 @@ export interface Session {
   logOut: () => Promise<void>;
 }
 
-/**
- * How often an inbox that somebody is looking at is asked for again.
- * REMOVE IN WEB 7, when core tells the page of changes. Coming back to the page still asks.
- */
-const CHECK_EVERY = 30_000;
+/** How long the page may hear nothing of changes before it says so. Most breaks are over sooner. */
+const PATIENCE = 60_000;
 /** Marks a page in the browser's history that has the inbox before it. */
 const FROM_INBOX = "from the inbox";
 const LOGIN_FAILED = "Logging in didn't work. Try again.";
@@ -73,8 +74,15 @@ const LOGIN_FAILED = "Logging in didn't work. Try again.";
 export function createSession(page: Document, browser: Browser): Session {
   const listeners = new Set<() => void>();
   let screen: Screen = { name: "loading" };
-  let jmail: { login: Login; core: Core } | undefined;
-  let checking = false;
+  let jmail: { login: Login; core: Core; live: Live } | undefined;
+  let listening = false;
+  let patience: ReturnType<typeof setTimeout> | undefined;
+  const visible = () => page.visibilityState === "visible";
+  /** What the page fetches by itself. */
+  const pace = createPace(
+    () => fetchInbox(true),
+    () => visible() && screen.name === "loggedIn",
+  );
   /** Counts what began, for the whole screen and for each part of the mail. */
   const turns = { screen: 0, inbox: 0, thread: 0 };
 
@@ -83,6 +91,13 @@ export function createSession(page: Document, browser: Browser): Session {
     if (next.name === "loggedOut") {
       // The next person here has no use for the address of a thread.
       browser.history.replaceState(null, "", "/");
+    }
+    // The one place that opens and closes the connection, so that it never outlives the login.
+    if (next.name === "loggedIn") {
+      jmail?.live.listen(next.accounts.map(({ liveChannel }) => liveChannel));
+    } else {
+      jmail?.live.listen([]);
+      pace.stop();
     }
     for (const listener of listeners) {
       listener();
@@ -139,7 +154,16 @@ export function createSession(page: Document, browser: Browser): Session {
   async function connect(): Promise<NonNullable<typeof jmail>> {
     const settings = await loadSettings(page, browser.fetch);
     const login = openLogin(settings.login, browser, () => void open());
-    return { login, core: openCore(settings.api, login.token, browser.fetch) };
+    const core = openCore(settings.api, login.token, browser.fetch);
+    const live = openLive(settings.live, login.token, browser.WebSocket, {
+      changed: pace.changed,
+      listening: (all) => {
+        listening = all;
+        waitForUpdates();
+      },
+      ended: (error) => endIfRefused(error, turns.screen),
+    });
+    return { login, core, live };
   }
 
   async function open(): Promise<void> {
@@ -153,7 +177,7 @@ export function createSession(page: Document, browser: Browser): Session {
       }
       if (jmail.login.loggedIn()) {
         const accounts = await jmail.core.startup();
-        if (show({ name: "loggedIn", ...fresh(accounts), thread: undefined })) {
+        if (show({ name: "loggedIn", ...fresh(accounts), updating: true, thread: undefined })) {
           await arrive();
         }
       } else if (arrival === "none") {
@@ -167,9 +191,16 @@ export function createSession(page: Document, browser: Browser): Session {
     }
   }
 
+  /** For the button. */
+  async function refresh(): Promise<void> {
+    if (screen.name === "loggedIn" && !screen.refreshing) {
+      await pace.now(() => fetchInbox(false));
+    }
+  }
+
   /** The page says that it is refreshing, unless nobody asked for it. */
-  async function refresh(quietly = false): Promise<void> {
-    if (screen.name !== "loggedIn" || screen.refreshing || !jmail) {
+  async function fetchInbox(quietly: boolean): Promise<void> {
+    if (screen.name !== "loggedIn" || !jmail) {
       return;
     }
     const { accounts } = screen;
@@ -184,14 +215,31 @@ export function createSession(page: Document, browser: Browser): Session {
     }
   }
 
-  /** Looks for new mail by itself, one at a time. */
-  async function check(): Promise<void> {
-    if (page.visibilityState !== "visible" || checking) {
-      return;
+  /** Says so if the page doesn't hear of changes, but only after a while. */
+  function waitForUpdates(): void {
+    clearTimeout(patience);
+    if (listening) {
+      sayUpdating(true);
+    } else {
+      patience = setTimeout(() => {
+        // Coming back begins another wait.
+        if (visible() && !listening) {
+          sayUpdating(false);
+        }
+      }, PATIENCE);
     }
-    checking = true;
-    await refresh(true);
-    checking = false;
+  }
+
+  function sayUpdating(updating: boolean): void {
+    if (screen.name === "loggedIn" && screen.updating !== updating) {
+      put({ ...screen, updating });
+    }
+  }
+
+  /** Somebody looks at the page again. */
+  function look(): void {
+    jmail?.live.hurry();
+    pace.look();
   }
 
   /** Shows the page that the address is for, once somebody is logged in. */
@@ -271,11 +319,16 @@ export function createSession(page: Document, browser: Browser): Session {
     }
   }
 
-  const checkNow = () => void check();
-  browser.events.addEventListener("visibilitychange", checkNow);
+  browser.events.addEventListener("visibilitychange", () => {
+    if (visible()) {
+      waitForUpdates();
+      look();
+    }
+  });
   // Coming back from another window beside this one, which hid nothing.
-  browser.events.addEventListener("focus", checkNow);
-  setInterval(checkNow, CHECK_EVERY);
+  browser.events.addEventListener("focus", look);
+  // The network is back. A connection from before it went may be dead without a word.
+  browser.events.addEventListener("online", () => jmail?.live.restart());
   browser.events.addEventListener("popstate", () => void arrive());
 
   return {
@@ -285,7 +338,7 @@ export function createSession(page: Document, browser: Browser): Session {
       return () => listeners.delete(listener);
     },
     open,
-    refresh: () => refresh(),
+    refresh,
     go,
     goToInbox,
     again: arrive,
@@ -296,7 +349,7 @@ export function createSession(page: Document, browser: Browser): Session {
 }
 
 /** An inbox that has just come. */
-function fresh(accounts: Account[]): Omit<LoggedIn, "name" | "thread"> {
+function fresh(accounts: Account[]): Omit<LoggedIn, "name" | "updating" | "thread"> {
   return { accounts, now: new Date(), refreshing: false, failed: false };
 }
 

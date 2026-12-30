@@ -1,4 +1,5 @@
 import type { Account, Body, Message, ReadThread, Thread } from "./core";
+import type { LiveSettings } from "./live";
 import type { Browser, LoginSettings } from "./login";
 
 /** Stand-ins for the browser, Cognito and core, for tests. All values are invented. */
@@ -11,6 +12,10 @@ export const LOGIN: LoginSettings = {
   pages: PAGES,
   clientId: "madeup",
   scopes: ["openid", "jmail-core/api"],
+};
+export const LIVE: LiveSettings = {
+  url: "wss://live.example.com/event/realtime",
+  host: "events.example.com",
 };
 export const SAVED = "jmail.login";
 
@@ -48,6 +53,7 @@ export function account({
     language: "en",
     totals: { inbox: { total: list.length, unread } },
     inbox: { threads: list, more },
+    liveChannel: `/madeup-live/changes/${id}`,
   };
 }
 
@@ -128,10 +134,12 @@ export interface Tab extends Browser {
   focus: () => void;
   /** The back button brings this page back from sleep. */
   wake: () => void;
+  /** The network is there again. */
+  online: () => void;
 }
 
 /** A device: its tabs share the saved login, the locks and the network. */
-export function device(network: typeof fetch) {
+export function device(network: typeof fetch, Socket: Browser["WebSocket"]) {
   const tabs: { tab: Tab; events: EventTarget }[] = [];
   let writer: EventTarget | undefined;
   const shared = storage((key, before, after) => {
@@ -172,6 +180,7 @@ export function device(network: typeof fetch) {
     };
     const tab: Tab = {
       fetch: network,
+      WebSocket: Socket,
       localStorage: {
         getItem: shared.getItem,
         setItem: (key, value) => asWriter(() => shared.setItem(key, value)),
@@ -222,6 +231,9 @@ export function device(network: typeof fetch) {
       focus: () => {
         events.dispatchEvent(new Event("focus"));
       },
+      online: () => {
+        events.dispatchEvent(new Event("online"));
+      },
       wake: () => {
         events.dispatchEvent(Object.assign(new Event("pageshow"), { persisted: true }));
       },
@@ -244,6 +256,111 @@ function json(body: unknown, status = 200): Response {
   });
 }
 
+function record(value: unknown): Record<string, unknown> {
+  return typeof value === "object" && value !== null ? { ...value } : {};
+}
+
+/** The browser's end of a connection, and what a test can do at the other. */
+export class FakeSocket extends EventTarget {
+  readyState: number = WebSocket.CONNECTING;
+  binaryType = "blob";
+  readonly sent: Record<string, unknown>[] = [];
+  readonly url: string;
+  readonly protocols: string[];
+  /** Answers what the page sends. */
+  answer: (what: Record<string, unknown>) => void = () => undefined;
+  constructor(url: string, protocols: string[]) {
+    super();
+    this.url = url;
+    this.protocols = protocols;
+  }
+  /** The access token that it was opened with. */
+  get token(): unknown {
+    const [, header = ""] = this.protocols;
+    const text = atob(header.replace("header-", "").replaceAll("-", "+").replaceAll("_", "/"));
+    return record(JSON.parse(text))["Authorization"];
+  }
+  send(text: string): void {
+    const given = record(JSON.parse(text));
+    this.sent.push(given);
+    this.answer(given);
+  }
+  close(): void {
+    this.readyState = WebSocket.CLOSED;
+  }
+  open(): void {
+    this.readyState = WebSocket.OPEN;
+    this.dispatchEvent(new Event("open"));
+  }
+  say(what: unknown): void {
+    const data = typeof what === "string" ? what : JSON.stringify(what);
+    this.dispatchEvent(new MessageEvent("message", { data }));
+  }
+  /** The connection breaks. */
+  drop(): void {
+    this.readyState = WebSocket.CLOSED;
+    this.dispatchEvent(new CloseEvent("close", { code: 1006 }));
+  }
+}
+
+/** AppSync Events. Until a test sets `works`, it leaves every connection without an answer. */
+function liveUpdates(good: (token: unknown) => boolean) {
+  const sockets: FakeSocket[] = [];
+  const world = {
+    sockets,
+    works: false,
+    /** Channels that nobody may listen to. */
+    refused: new Set<string>(),
+    open: () => sockets.filter(({ readyState }) => readyState === WebSocket.OPEN),
+    /** What the newest connection listens to, by the ID that the page gave. */
+    channels: () => {
+      const has = new Map<unknown, unknown>();
+      for (const { type, id, channel } of world.open().at(-1)?.sent ?? []) {
+        if (type === "subscribe") {
+          has.set(id, channel);
+        } else if (type === "unsubscribe") {
+          has.delete(id);
+        }
+      }
+      return has;
+    },
+    /** Core says something on a channel. */
+    publish: (channel: string, event: unknown) => {
+      for (const [id, one] of world.channels()) {
+        if (one === channel) {
+          world.open().at(-1)?.say({ type: "data", id, event });
+        }
+      }
+    },
+    /** The class that the page makes its connections with. */
+    Socket: class extends FakeSocket {
+      constructor(url: string, protocols: string[]) {
+        super(url, protocols);
+        sockets.push(this);
+        this.answer = ({ type, id, channel, authorization }) => {
+          if (type === "connection_init") {
+            this.say({ type: "connection_ack", connectionTimeoutMs: 300_000 });
+          } else if (type === "subscribe") {
+            const may =
+              good(record(authorization)["Authorization"]) && !world.refused.has(String(channel));
+            this.say({ type: may ? "subscribe_success" : "subscribe_error", id });
+          }
+        };
+        queueMicrotask(() => {
+          if (world.works && this.readyState === WebSocket.CONNECTING) {
+            if (good(this.token)) {
+              this.open();
+            } else {
+              this.drop();
+            }
+          }
+        });
+      }
+    },
+  };
+  return world;
+}
+
 interface Call {
   address: string;
   form: URLSearchParams;
@@ -260,7 +377,9 @@ export function services() {
   const next = new Map<string, () => Response | Promise<Response>>();
   let count = 0;
   let good: string | undefined;
+  const live = liveUpdates((token) => token === tokens.at(-2));
   const world = {
+    live,
     calls,
     tokens,
     next,
@@ -301,7 +420,7 @@ export function services() {
       }
       switch (path) {
         case "/settings.madeup.json":
-          return json({ api: API, login: LOGIN });
+          return json({ api: API, login: LOGIN, live: LIVE });
         case "/oauth2/token":
           return exchange(form);
         case "/oauth2/revoke":

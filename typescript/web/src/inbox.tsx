@@ -26,6 +26,7 @@ export function Inbox({
   now,
   refreshing,
   failed,
+  updating,
   left,
   onOpen,
   onRefresh,
@@ -37,6 +38,8 @@ export function Inbox({
   refreshing: boolean;
   /** The last refresh didn't work, so this is what there was before it. */
   failed: boolean;
+  /** New mail shows by itself. */
+  updating: boolean;
   left: Left;
   onOpen: (path: string) => void;
   onRefresh: () => void;
@@ -65,6 +68,7 @@ export function Inbox({
   return (
     <>
       <Band>
+        <output className="alone">{!updating && "Not updating by itself just now"}</output>
         <Button onPress={onRefresh} quiet>
           {refresh}
         </Button>

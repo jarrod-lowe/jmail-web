@@ -1,12 +1,12 @@
 import { expect, test } from "vitest";
-import { API, LOGIN } from "./fakes";
+import { API, LIVE, LOGIN } from "./fakes";
 import { loadSettings } from "./settings";
 
 const page = new DOMParser().parseFromString(
   '<meta name="settings" content="/settings.madeup.json" />',
   "text/html",
 );
-const good = { api: API, login: LOGIN };
+const good = { api: API, login: LOGIN, live: LIVE };
 
 test("the settings come from the file that the page names, and may have more in them", async () => {
   const asked: string[] = [];
@@ -20,12 +20,17 @@ test("the settings come from the file that the page names, and may have more in 
 
 test.each<[string, unknown]>([
   ["nothing", null],
-  ["no login", { api: API }],
+  ["no login", { api: API, live: LIVE }],
   ["an address with a path", { ...good, api: `${API}/v1` }],
   ["a slash at the end", { ...good, api: `${API}/` }],
   ["an address that isn't https", { ...good, api: "http://api.example.com" }],
   ["login pages with no address", { ...good, login: { ...LOGIN, pages: "login" } }],
   ["an issuer with no address", { ...good, login: { ...LOGIN, issuer: "pool" } }],
+  ["nothing about live updates", { api: API, login: LOGIN }],
+  ["live updates that aren't wss", { ...good, live: { ...LIVE, url: "https://live.example.com" } }],
+  ["live updates with no host", { ...good, live: { ...LIVE, host: "" } }],
+  ["a host with a path", { ...good, live: { ...LIVE, host: "events.example.com/event" } }],
+  ["a host that is an address", { ...good, live: { ...LIVE, host: "https://events.example.com" } }],
   ["no client", { ...good, login: { ...LOGIN, clientId: "" } }],
   ["no scopes", { ...good, login: { ...LOGIN, scopes: [] } }],
   ["scopes that aren't texts", { ...good, login: { ...LOGIN, scopes: [1] } }],

@@ -60,6 +60,18 @@ header {
   letter-spacing: var(--brand-spacing);
 }
 
+.bar button {
+  flex: none;
+}
+
+/* What the band says beside its buttons. */
+.alone {
+  min-width: 0;
+  font-size: var(--tiny);
+  line-height: var(--subject-line);
+  text-align: end;
+}
+
 main {
   max-width: var(--card-width);
   margin: auto;

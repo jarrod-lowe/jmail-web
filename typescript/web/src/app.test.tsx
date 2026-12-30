@@ -24,12 +24,12 @@ let phone: ReturnType<typeof device>;
 
 beforeEach(() => {
   world = services();
-  phone = device(world.fetch);
+  phone = device(world.fetch, world.live.Socket);
 });
 
-// Only the clock of the checks for new mail, as the tests wait with the other one.
+// Only the clock that keeps two fetches apart, as the tests wait with the other one.
 beforeEach(() => {
-  vi.useFakeTimers({ toFake: ["setInterval", "clearInterval"] });
+  vi.useFakeTimers({ toFake: ["performance"] });
 });
 
 afterEach(() => {
@@ -209,8 +209,11 @@ const after = (what: () => void) =>
       setTimeout(done, 20);
     });
   });
-const comeBack = (tab: Tab) => after(tab.comeBack);
-const halfAMinute = () => after(() => vi.advanceTimersByTime(30_000));
+const comeBack = (tab: Tab) =>
+  after(() => {
+    vi.advanceTimersByTime(2_000);
+    tab.comeBack();
+  });
 
 /** An answer that the test gives when it wants to. */
 function later(path = "/v1/startup", body: unknown = { accounts: newer() }) {
@@ -234,7 +237,6 @@ test.each([
   ["the button", () => press("Refresh")],
   ["coming back to the tab", (tab: Tab) => comeBack(tab)],
   ["coming back from a window beside it", (tab: Tab) => after(tab.focus)],
-  ["half a minute", () => halfAMinute()],
 ])("%s shows what is new, and leaves the focus alone", async (_name, refresh) => {
   logInOnDevice();
   const tab = phone.openTab();
@@ -253,7 +255,6 @@ test("nothing is asked for in a tab that nobody can see", async () => {
   await show(tab);
   const away = vi.spyOn(page, "visibilityState", "get").mockReturnValue("hidden");
   await comeBack(tab);
-  await halfAMinute();
   away.mockRestore();
   expect(asked()).toBe(1);
 });
@@ -262,7 +263,6 @@ test("a tab with nobody logged in asks core for nothing when it comes back", asy
   const tab = phone.openTab();
   await show(tab);
   await comeBack(tab);
-  await halfAMinute();
   expect(asked()).toBe(0);
 });
 
@@ -292,14 +292,14 @@ test("a refresh that fails keeps the list and says so, until one works", async (
   expect(screen.queryByRole("alert")).toBeNull();
 });
 
-test("a check by itself is quiet, one at a time, and gives way to the button", async () => {
+test("a fetch when the user comes back is quiet, one at a time, and gives way to the button", async () => {
   logInOnDevice();
   const tab = phone.openTab();
   await show(tab);
   const slow = later();
-  await halfAMinute();
+  await comeBack(tab);
   await after(tab.focus);
-  await halfAMinute();
+  await comeBack(tab);
   expect(asked()).toBe(2);
   expect(buttons()).toEqual(["Refresh", "Log out"]);
   await press("Refresh");
@@ -307,18 +307,19 @@ test("a check by itself is quiet, one at a time, and gives way to the button", a
   await slow();
   expect(screen.getByText("Kia ora")).toBeTruthy();
   world.accounts = newer();
-  await halfAMinute();
+  await comeBack(tab);
   expect(screen.getByText("Ata mārie")).toBeTruthy();
 });
 
-test("a check by itself that fails says so, until one works", async () => {
+test("a quiet fetch that fails says so, until one works", async () => {
   logInOnDevice();
-  await show(phone.openTab());
+  const tab = phone.openTab();
+  await show(tab);
   world.next.set("/v1/startup", noAnswer);
-  await halfAMinute();
+  await comeBack(tab);
   expect(screen.getByText("Kia ora")).toBeTruthy();
   expect(screen.getByRole("alert").textContent).toContain("Couldn’t refresh.");
-  await halfAMinute();
+  await comeBack(tab);
   expect(screen.queryByRole("alert")).toBeNull();
 });
 
@@ -523,10 +524,10 @@ test("a refresh and a thread that come at the same time both arrive", async () =
   expect(buttons()).toEqual(["Refresh", "Log out"]);
 });
 
-test("a thread that comes before a check by itself is done stays, and so does the check", async () => {
+test("a thread that comes before a quiet fetch is done stays, and so does what was fetched", async () => {
   const tab = await showInbox();
   const inbox = later();
-  await halfAMinute();
+  await comeBack(tab);
   await follow(/Kia ora/);
   expect(screen.getByText("Swim on Tuesday?")).toBeTruthy();
   await inbox();
@@ -536,9 +537,15 @@ test("a thread that comes before a check by itself is done stays, and so does th
 });
 
 test.each([
-  ["half a minute", () => halfAMinute()],
   ["coming back to the tab", (tab: Tab) => comeBack(tab)],
-  ["coming back from a window beside it", (tab: Tab) => after(tab.focus)],
+  [
+    "coming back from a window beside it",
+    (tab: Tab) =>
+      after(() => {
+        vi.advanceTimersByTime(2_000);
+        tab.focus();
+      }),
+  ],
 ])("%s leaves an open thread as it is", async (_name, refresh) => {
   const tab = await showInbox();
   const read = reading();
@@ -573,12 +580,12 @@ test.each([
   vi.restoreAllMocks();
 });
 
-test("a check by itself that finds that the login has ended closes the thread", async () => {
+test("a quiet fetch that finds that the login has ended closes the thread", async () => {
   world.lifetime = 0;
-  await showInbox();
+  const tab = await showInbox();
   await follow(/Kia ora/);
   world.next.set("/oauth2/token", () => Response.json({ error: "invalid_grant" }, { status: 400 }));
-  await halfAMinute();
+  await comeBack(tab);
   expect(screen.getByRole("alert").textContent).toBe("Your login has ended. Log in again.");
   expect(document.body.textContent).not.toContain("Swim");
 });

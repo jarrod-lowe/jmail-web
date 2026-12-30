@@ -11,6 +11,8 @@ export interface LoginSettings {
 /** What the app uses of the browser. Tests pass their own. */
 export interface Browser {
   fetch: typeof fetch;
+  /** The class, as partysocket makes the connections. */
+  WebSocket: new (address: string, protocols: string[]) => EventTarget;
   localStorage: Pick<Storage, "getItem" | "setItem" | "removeItem">;
   sessionStorage: Pick<Storage, "getItem" | "setItem" | "removeItem">;
   /** Runs the work once nobody else has the lock of that name, in any tab. */

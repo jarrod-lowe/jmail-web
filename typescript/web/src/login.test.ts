@@ -10,7 +10,7 @@ let phone: ReturnType<typeof device>;
 beforeEach(() => {
   vi.useFakeTimers({ now: new Date("2027-01-01T00:00:00Z"), toFake: ["Date"] });
   world = services();
-  phone = device(world.fetch);
+  phone = device(world.fetch, world.live.Socket);
 });
 
 afterEach(() => {

@@ -9,13 +9,17 @@ afterEach(cleanup);
 const nothing = () => undefined;
 const opened = vi.fn<(path: string) => void>();
 
-function show(accounts: Account[], state: { refreshing?: boolean; failed?: boolean } = {}) {
+function show(
+  accounts: Account[],
+  state: { refreshing?: boolean; failed?: boolean; updating?: boolean } = {},
+) {
   return render(
     <Inbox
       accounts={accounts}
       now={new Date()}
       refreshing={state.refreshing ?? false}
       failed={state.failed ?? false}
+      updating={state.updating ?? true}
       left={keepLeft()}
       onOpen={opened}
       onRefresh={nothing}
@@ -126,10 +130,21 @@ test("several accounts are each under their name", () => {
   expect(within(home).getByText("At home")).toBeTruthy();
 });
 
+const statuses = () =>
+  screen.getAllByRole("status").flatMap(({ textContent }) => textContent || []);
+
+test("it says when new mail doesn't show by itself, and nothing when it does", () => {
+  show([account()]);
+  expect(statuses()).toEqual([]);
+  cleanup();
+  show([account()], { updating: false });
+  expect(statuses()).toEqual(["Not updating by itself just now"]);
+});
+
 test("a refresh says that it is busy, and that it failed", () => {
   show([account({ threads: [thread()] })], { refreshing: true });
   expect(screen.getByRole("button", { name: "Refreshing…" })).toBeTruthy();
-  expect(screen.getByRole("status").textContent).toBe("Refreshing…");
+  expect(statuses()).toEqual(["Refreshing…"]);
   cleanup();
   show([account({ threads: [thread()] })], { failed: true });
   expect(screen.getByRole("alert").textContent).toBe(

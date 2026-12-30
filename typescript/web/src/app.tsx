@@ -76,6 +76,7 @@ function Mail({
         now={screen.now}
         refreshing={screen.refreshing}
         failed={screen.failed}
+        updating={screen.updating}
         left={left}
         onOpen={session.go}
         onRefresh={() => void session.refresh()}
