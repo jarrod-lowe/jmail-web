@@ -49,7 +49,7 @@ app and full offline use aren't needed (the owner, 2026-12-27).
 
 ## The device test
 
-Before building the real app, a small throwaway one with invented mail goes on an iPhone, an Android phone
+Before building the parts that need it installed, a small throwaway app with invented mail goes on an iPhone, an Android phone
 and a Mac. **[DEVICE-TEST.md](DEVICE-TEST.md) is the plan:** what is tried, what counts as a pass, and what
 happens if something fails. Logging in is the biggest risk, on iPhone.
 
@@ -60,8 +60,8 @@ happens if something fails. Logging in is the biggest risk, on iPhone.
 | 1. Accept this proposal | Yes, if the device test passes |
 | 2. Is being the iPhone's default mail app, or full offline use, a must? | **Decided 2026-12-27: neither is** |
 | 3. What works offline | **Decided 2026-12-30, in [the architecture](ARCHITECTURE.md#offline):** recent mail can be read, and simple actions wait to be sent. No offline search |
-| 4. The toolkit | Choose it with the device test, by trying the list and the reply box |
-| 5. The web address | **Decided 2026-12-30: our own domain name.** Which one is needed before anyone enrols. Installed apps and notifications belong to the app's address, and passkeys to the login page's |
+| 4. The toolkit | **Decided 2026-12-31: React.** The device test still tries the list and the reply box |
+| 5. The web address | **Decided 2026-12-30: our own domain name.** Which one is needed before anyone but the owner enrols. Until then, AWS's own addresses (the owner, 2026-12-31). Installed apps and notifications belong to the app's address, and passkeys to the login page's |
 
 ## Sources
 
