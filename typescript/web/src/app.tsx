@@ -1,7 +1,7 @@
 import { type ReactNode, useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { threadPath } from "./address";
 import { Inbox, keepLeft } from "./inbox";
-import { Band, Button } from "./parts";
+import { Actions, Band, Button } from "./parts";
 import type { LoggedIn, Session } from "./session";
 import { ThreadPage } from "./thread";
 
@@ -77,6 +77,7 @@ function Mail({
         refreshing={screen.refreshing}
         failed={screen.failed}
         updating={screen.updating}
+        problem={screen.problem}
         left={left}
         onOpen={session.go}
         onRefresh={() => void session.refresh()}
@@ -95,6 +96,8 @@ function Mail({
       onInbox={session.goToInbox}
       onAgain={() => void session.again()}
       onBody={session.body}
+      onTrust={session.trust}
+      onUnread={() => void session.markUnread()}
       onLogOut={onLogOut}
     />
   );
@@ -125,8 +128,4 @@ function Card({
       </main>
     </>
   );
-}
-
-function Actions({ children }: { children: ReactNode }) {
-  return <div className="actions">{children}</div>;
 }

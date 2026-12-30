@@ -11,7 +11,7 @@ const opened = vi.fn<(path: string) => void>();
 
 function show(
   accounts: Account[],
-  state: { refreshing?: boolean; failed?: boolean; updating?: boolean } = {},
+  state: { refreshing?: boolean; failed?: boolean; updating?: boolean; problem?: string } = {},
 ) {
   return render(
     <Inbox
@@ -20,6 +20,7 @@ function show(
       refreshing={state.refreshing ?? false}
       failed={state.failed ?? false}
       updating={state.updating ?? true}
+      problem={state.problem}
       left={keepLeft()}
       onOpen={opened}
       onRefresh={nothing}
@@ -165,4 +166,9 @@ test("a thread is a link to a page of its own", () => {
     expect(fireEvent.click(link, { [key]: true })).toBe(true);
   }
   expect(opened).toHaveBeenCalledTimes(1);
+});
+
+test("it says what the user asked for that didn't happen", () => {
+  show([account({ threads: [thread()] })], { problem: "Couldn’t do it." });
+  expect(screen.getByRole("alert").textContent).toBe("Couldn’t do it.");
 });
