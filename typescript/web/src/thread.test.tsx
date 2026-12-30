@@ -10,6 +10,7 @@ const nothing = () => undefined;
 const again = vi.fn<() => void>();
 const onBody = vi.fn<Session["body"]>();
 const onLinks = vi.fn<Session["links"]>();
+const onSaw = vi.fn<Session["saw"]>();
 const onTrust = vi.fn<Session["trust"]>();
 const onMove = vi.fn<(place: string) => void>();
 const canMoveTo = new Set(["now", "listen", "desk", "think", "archive", "trash", "spam"]);
@@ -37,6 +38,7 @@ function showState(open: OpenThread, subject?: string, { path = "/", here = "inb
       onAgain={again}
       onBody={onBody}
       onLinks={onLinks}
+      onSaw={onSaw}
       onTrust={onTrust}
       onUnread={onUnread}
       onMove={onMove}
@@ -59,7 +61,15 @@ function show(
   } = {},
 ) {
   const read = { thread: thread({ subject }), messages, more };
-  const open = { account: "home", thread: "abc", state: "shown", read, now: new Date(), asked: 1 };
+  const open = {
+    account: "home",
+    thread: "abc",
+    state: "shown",
+    read,
+    seen: read,
+    now: new Date(),
+    asked: 1,
+  };
   return showState({ ...open, state: "shown" }, undefined, at);
 }
 

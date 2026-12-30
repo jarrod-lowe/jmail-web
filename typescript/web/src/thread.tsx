@@ -21,6 +21,7 @@ export function ThreadPage({
   onAgain,
   onBody,
   onLinks,
+  onSaw,
   onTrust,
   onUnread,
   onMove,
@@ -38,6 +39,7 @@ export function ThreadPage({
   onAgain: () => void;
   onBody: Session["body"];
   onLinks: Session["links"];
+  onSaw: Session["saw"];
   onTrust: Session["trust"];
   onUnread: () => void;
   onMove: (place: string) => void;
@@ -94,6 +96,7 @@ export function ThreadPage({
               now={open.now}
               onBody={onBody}
               onLinks={onLinks}
+              onSaw={onSaw}
               onTrust={onTrust}
             />
           </>
@@ -108,13 +111,19 @@ export function ThreadPage({
   );
 }
 
-/** The oldest is on top. The page starts at the first one that is open. */
+const stay = () => undefined;
+
+/**
+ * The oldest is on top, and the page starts at the first one that is open. What comes in later is added at the bottom,
+ * and never moves the page.
+ */
 function Messages({
   account,
   read: { messages, more },
   now,
   onBody,
   onLinks,
+  onSaw,
   onTrust,
 }: {
   account: string;
@@ -122,6 +131,7 @@ function Messages({
   now: Date;
   onBody: Session["body"];
   onLinks: Session["links"];
+  onSaw: Session["saw"];
   onTrust: Session["trust"];
 }) {
   const [newest] = messages;
@@ -129,7 +139,10 @@ function Messages({
     message === newest ||
     (message.direction === "in" && !message.read && message.content.body !== undefined);
   const list = messages.toReversed();
-  const start = list.findIndex(isOpen);
+  // As it was at first.
+  const [start] = useState(() => list.findIndex(isOpen));
+  const [count] = useState(messages.length);
+  const isNew = messages.length > count;
 
   const first = useRef<HTMLElement>(null);
   const top = useRef(0);
@@ -142,6 +155,34 @@ function Messages({
     }
   }, []);
   useLayoutEffect(settle, [settle]);
+
+  const last = useRef<HTMLElement>(null);
+  useEffect(() => {
+    const heading = last.current?.querySelector("h2");
+    if (!isNew || !newest || !heading) {
+      return undefined;
+    }
+    // The row of places covers the bottom of the page. Above the top counts, as the End key can go past the heading.
+    const { scrollPaddingBottom } = getComputedStyle(document.documentElement);
+    const covered = Number.parseFloat(scrollPaddingBottom) || 0;
+    const watcher = new IntersectionObserver(
+      (seen) => {
+        if (seen.some(({ isIntersecting }) => isIntersecting)) {
+          onSaw(newest);
+        }
+      },
+      { rootMargin: `9999999px 0px -${covered}px 0px`, threshold: 0.9 },
+    );
+    watcher.observe(heading);
+    return () => watcher.disconnect();
+  }, [isNew, newest, onSaw]);
+  const cardRef = (place: number) => {
+    if (place >= count && place === list.length - 1) {
+      return last;
+    }
+    // With nothing above it, the page stays at its top.
+    return place === start && place > 0 ? first : null;
+  };
   return (
     <>
       {more && (
@@ -152,8 +193,7 @@ function Messages({
       {list.map((message, place) => (
         <Card
           key={message.id}
-          // With nothing above it, the page stays at its top.
-          ref={place === start && place > 0 ? first : null}
+          ref={cardRef(place)}
           account={account}
           message={message}
           now={now}
@@ -161,7 +201,7 @@ function Messages({
           onBody={onBody}
           onLinks={onLinks}
           onTrust={onTrust}
-          onShown={settle}
+          onShown={isNew ? stay : settle}
         />
       ))}
     </>

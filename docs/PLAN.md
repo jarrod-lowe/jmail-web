@@ -59,6 +59,10 @@ the button was pressed. Opening a PDF, and saving another file, still have to be
 **Web 7 is built, and not yet proved in `test`** (2026-12-31). It was tried in Chromium with stand-ins for core and AppSync.
 **The deploy needs core 10.3 in `test` first,** as it stops without the address for live updates in core's answer.
 
+**A new message shows in a [thread that is open](ARCHITECTURE.md#a-thread-that-is-open)** (built 2026-12-31, and not yet
+proved in `test`). In Chromium it was added at the bottom of a thread longer than the screen, with nothing above it moved
+or loaded again.
+
 **Live updates moved up to straight after Web 4** (the owner, 2026-12-31). Web 7 has its number because it was added last.
 
 ## What comes next
