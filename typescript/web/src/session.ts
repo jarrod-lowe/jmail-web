@@ -33,6 +33,9 @@ export interface Session {
   logOut: () => Promise<void>;
 }
 
+/** How often an inbox that somebody is looking at is asked for again, until core tells of new mail by itself. */
+const CHECK_EVERY = 30_000;
+
 const LOGIN_FAILED = "Logging in didn't work. Try again.";
 
 /** Decides which screen to show, from the login and what core says. */
@@ -41,6 +44,7 @@ export function createSession(page: Document, browser: Browser): Session {
   let screen: Screen = { name: "loading" };
   let jmail: { login: Login; accounts: () => Promise<Account[]> } | undefined;
   let turn = 0;
+  let checking = false;
 
   /** Begins something that decides the screen. What began earlier can't change it any more. */
   function begin(): (next: Screen) => void {
@@ -84,18 +88,31 @@ export function createSession(page: Document, browser: Browser): Session {
     }
   }
 
-  async function refresh(): Promise<void> {
+  /** The page says that it is refreshing, unless nobody asked for it. */
+  async function refresh(quietly = false): Promise<void> {
     if (screen.name !== "loggedIn" || screen.refreshing || !jmail) {
       return;
     }
     const { accounts } = screen;
     const show = begin();
-    show({ ...loggedIn(accounts), refreshing: true });
+    if (!quietly) {
+      show({ ...loggedIn(accounts), refreshing: true });
+    }
     try {
       show(loggedIn(await jmail.accounts()));
     } catch (error) {
       show(refused(error) ?? { ...loggedIn(accounts), failed: true });
     }
+  }
+
+  /** Looks for new mail by itself, one at a time. */
+  async function check(): Promise<void> {
+    if (page.visibilityState !== "visible" || checking) {
+      return;
+    }
+    checking = true;
+    await refresh(true);
+    checking = false;
   }
 
   async function logIn(): Promise<void> {
@@ -126,11 +143,11 @@ export function createSession(page: Document, browser: Browser): Session {
     }
   }
 
-  browser.events.addEventListener("visibilitychange", () => {
-    if (page.visibilityState === "visible") {
-      void refresh();
-    }
-  });
+  const checkNow = () => void check();
+  browser.events.addEventListener("visibilitychange", checkNow);
+  // Coming back from another window beside this one, which hid nothing.
+  browser.events.addEventListener("focus", checkNow);
+  setInterval(checkNow, CHECK_EVERY);
 
   return {
     screen: () => screen,
@@ -139,7 +156,7 @@ export function createSession(page: Document, browser: Browser): Session {
       return () => listeners.delete(listener);
     },
     open,
-    refresh,
+    refresh: () => refresh(),
     logIn,
     logOut,
   };

@@ -1,7 +1,7 @@
 # Architecture
 
 How the web app is built, delivered and connected to `jmail-core`. **Agreed with the owner on 2026-12-30.** Only
-the login and the inbox are built, and they aren't proved in `test` yet. **[The first version](PLAN.md) has only part of it:** no local
+the login and the inbox are built. **[The first version](PLAN.md) has only part of it:** no local
 store, sync, service worker or offline use. Which domain names to use is still open, and until then the app is at the
 address that AWS gives it.
 [RDK-REQUIREMENTS.md](RDK-REQUIREMENTS.md) has what this needs from rdk.
@@ -73,8 +73,11 @@ on core's API, which needs no login. `web` is this client's name there. Any othe
 - **The types for each call are generated from core's OpenAPI document,** so a mismatch fails the build.
 - **React** (the owner, 2026-12-31).
 - **So far the inbox is kept only in memory,** and nothing of it is saved on the device. It comes with
-  `GET /v1/startup`, when the app opens, when the user comes back to its tab, and when they press "Refresh" (the owner,
+  `GET /v1/startup`, when the app opens, when the user comes back to it, and when they press "Refresh" (the owner,
   2026-12-31).
+- **It is fetched again every 30 seconds too, while its tab can be seen** (the owner, 2026-12-31). Core's [live
+  updates](https://github.com/jarrod-lowe/jmail-core/blob/main/docs/design/architecture/PROTOCOL.md#live-updates) are to
+  replace that.
 
 ### The types from core
 

@@ -46,8 +46,8 @@ read a real email with a passkey on a phone and a Mac.
 
 **Next** is marking as read, once core has its step 5.1.
 
-**Web 2 and Web 3 are built, and not yet proved** (2026-12-31). The owner tries them on a phone and a Mac once they are in
-`test`.
+**Web 3 is done** (2026-12-31): the owner's real inbox showed on a phone and a Mac, and so did a new email. Web 2 is done
+once the owner is still logged in the next day.
 
 ## Worth knowing before building
 
