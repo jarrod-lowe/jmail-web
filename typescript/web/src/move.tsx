@@ -1,8 +1,8 @@
-import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { type ReactNode, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Icon } from "./icons";
 import { ROW } from "./lists";
 import { Button, Subject } from "./parts";
-import type { Moved } from "./session";
+import type { Moved, Told } from "./session";
 
 /** How long a move can be undone for. */
 const TIME_TO_UNDO = 10_000;
@@ -56,25 +56,46 @@ export function MovedLine({
     return () => clearTimeout(clock);
   }, [held, onEnd]);
   return (
-    <div className="moved">
-      <div
-        className="line"
-        // A finger that was lifted isn't there any more, though the browser may not say so.
-        onPointerEnter={({ pointerType }) => setPointer(pointerType !== "touch")}
-        onPointerLeave={() => setPointer(false)}
-        onFocus={() => setFocus(true)}
-        onBlur={() => setFocus(false)}
-      >
-        <p>
-          {says}: <Subject text={subject} />
-        </p>
-        {canUndo && <Undo onUndo={onUndo} />}
-      </div>
+    <div
+      className="line"
+      // A finger that was lifted isn't there any more, though the browser may not say so.
+      onPointerEnter={({ pointerType }) => setPointer(pointerType !== "touch")}
+      onPointerLeave={() => setPointer(false)}
+      onFocus={() => setFocus(true)}
+      onBlur={() => setFocus(false)}
+    >
+      <p>
+        {says}: <Subject text={subject} />
+      </p>
+      {canUndo && <LineButton onPress={onUndo}>Undo</LineButton>}
     </div>
   );
 }
 
-function Undo({ onUndo }: { onUndo: () => void }) {
+/** Says what the user asked for and didn't happen. It stays until they close it, or do something else. */
+export function ProblemLine({
+  problem: { says, subject },
+  onClose,
+}: {
+  problem: Told;
+  onClose: () => void;
+}) {
+  return (
+    <div className="line">
+      <p role="alert">
+        {says}
+        {subject !== undefined && (
+          <>
+            : <Subject text={subject} />
+          </>
+        )}
+      </p>
+      <LineButton onPress={onClose}>Close</LineButton>
+    </div>
+  );
+}
+
+function LineButton({ onPress, children }: { onPress: () => void; children: ReactNode }) {
   const box = useRef<HTMLSpanElement>(null);
   useLayoutEffect(() => {
     const own = box.current;
@@ -87,8 +108,8 @@ function Undo({ onUndo }: { onUndo: () => void }) {
   }, []);
   return (
     <span ref={box}>
-      <Button onPress={onUndo} quiet>
-        Undo
+      <Button onPress={onPress} quiet>
+        {children}
       </Button>
     </span>
   );

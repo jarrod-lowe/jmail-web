@@ -139,3 +139,10 @@ test("a thread that comes into Sweep counts once", () => {
   // Core had it there already.
   expect(unread("home", 1, page(0, [{ ...one, place: "inbox" }]))).toBe(1);
 });
+
+test("a thread as old as the last on the page was counted, if it was left off", () => {
+  const { begin, end, unread } = open();
+  const sweep = page(0, [T("new", 9), T("last", 5)], true);
+  end(begin(T("one", 5, { unread: true }), { place: "desk" }), { place: "desk" });
+  expect(unread("home", 1, sweep)).toBe(0);
+});

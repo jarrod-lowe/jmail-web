@@ -4,7 +4,6 @@ import type { Account } from "./core";
 import { account, thread } from "./fakes";
 import { keepLeft, ListPage } from "./list";
 import { listAt, SWEEP } from "./lists";
-import type { Told } from "./session";
 
 afterEach(cleanup);
 
@@ -20,7 +19,6 @@ function show(
     none?: boolean;
     refreshing?: boolean;
     failed?: boolean;
-    problem?: Told;
   } = {},
 ) {
   return render(
@@ -35,7 +33,6 @@ function show(
       now={new Date()}
       refreshing={state.refreshing ?? false}
       failed={state.failed ?? false}
-      problem={state.problem}
       canMoveTo={canMoveTo}
       left={keepLeft()("inbox")}
       onGo={opened}
@@ -274,11 +271,4 @@ test("a thread is a link to a page of its own", () => {
     expect(fireEvent.click(link, { [key]: true })).toBe(true);
   }
   expect(opened).toHaveBeenCalledTimes(1);
-});
-
-test("it says what the user asked for that didn't happen", () => {
-  show([account({ threads: [thread()] })], {
-    problem: { says: "Couldn’t do it", subject: "Hi" },
-  });
-  expect(screen.getByRole("alert").textContent).toBe("Couldn’t do it: Hi");
 });

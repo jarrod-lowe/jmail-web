@@ -121,6 +121,8 @@ export interface Session {
   undo: () => Promise<void>;
   /** The time to undo the last move is over. */
   forget: () => void;
+  /** The user has seen what didn't happen. */
+  dismiss: () => void;
   logIn: () => Promise<void>;
   logOut: () => Promise<void>;
 }
@@ -539,6 +541,12 @@ export function createSession(page: Document, browser: Browser): Session {
     }
   }
 
+  function dismiss(): void {
+    if (screen.name === "loggedIn") {
+      put({ ...screen, problem: undefined });
+    }
+  }
+
   function redraw(): void {
     if (screen.name === "loggedIn") {
       put(screen);
@@ -688,6 +696,7 @@ export function createSession(page: Document, browser: Browser): Session {
     moveOpen,
     undo,
     forget,
+    dismiss,
     logIn,
     logOut,
   };

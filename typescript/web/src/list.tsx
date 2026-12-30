@@ -7,7 +7,7 @@ import { EVERYTHING, type List, placeName, SWEEP, TABS, WAITING } from "./lists"
 import { Boxes } from "./move";
 import { shownName, visible } from "./names";
 import { Failed, Link, Listing, Mark, Subject, useDismiss } from "./parts";
-import type { Listed, Told } from "./session";
+import type { Listed } from "./session";
 
 /** Where the user left a list. */
 interface Spot {
@@ -40,7 +40,6 @@ export function ListPage({
   now,
   refreshing,
   failed,
-  problem,
   canMoveTo,
   left,
   onGo,
@@ -54,8 +53,6 @@ export function ListPage({
   refreshing: boolean;
   /** It couldn't be got again, so this is what there was before that. */
   failed: boolean;
-  /** What the user asked for, and didn't happen. */
-  problem: Told | undefined;
   /** The places that core can move a thread to. */
   canMoveTo: ReadonlySet<string>;
   left: Left;
@@ -139,16 +136,6 @@ export function ListPage({
             </Link>
           ))}
         </nav>
-      )}
-      {problem && (
-        <p className="notice" role="alert">
-          {problem.says}
-          {problem.subject !== undefined && (
-            <>
-              : <Subject text={problem.subject} />
-            </>
-          )}
-        </p>
       )}
       {failed && isHere && (
         <p className="notice" role="alert">

@@ -480,13 +480,14 @@ ul {
   min-height: var(--box);
 }
 
-/* What was moved, and "Undo". The page fades out behind it. */
+/* What was moved, and "Undo", or what couldn't be done. The page fades out behind it. */
 .moved {
   position: fixed;
   z-index: 2;
   inset: auto 0 0;
   display: grid;
   justify-items: center;
+  gap: var(--space-small);
   padding: var(--space-large) var(--space-row)
     calc(var(--tab-space) + env(safe-area-inset-bottom, 0px));
   background: linear-gradient(transparent, var(--page) 45%);
