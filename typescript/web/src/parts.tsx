@@ -29,6 +29,18 @@ export function Button({
   );
 }
 
+/** Says that something didn't come, with a way to ask again. */
+export function Failed({ what, onAgain }: { what: string; onAgain: () => void }) {
+  return (
+    <div className="notice" role="alert">
+      <p>{what}</p>
+      <Button onPress={onAgain} quiet>
+        Try again
+      </Button>
+    </div>
+  );
+}
+
 /** A row of buttons. */
 export function Actions({ children }: { children: ReactNode }) {
   return <div className="actions">{children}</div>;
@@ -91,18 +103,6 @@ export function Listing({ texts, more = 0 }: { texts: string[]; more?: number })
 /** What a thread is about. */
 export function Subject({ text }: { text: string }) {
   return visible(text) ? <bdi>{text}</bdi> : "(no subject)";
-}
-
-/** Something that didn't come, and a way to ask for it again. */
-export function Failed({ what, onAgain }: { what: string; onAgain: () => void }) {
-  return (
-    <div className="notice" role="alert">
-      <p>{what}</p>
-      <Button onPress={onAgain} quiet>
-        Try again
-      </Button>
-    </div>
-  );
 }
 
 /** Closes what a button in `box` opened, on Escape or a press anywhere else. Escape puts the focus on the button. */

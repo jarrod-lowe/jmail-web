@@ -757,6 +757,8 @@ time {
 .message > .text,
 .message > .quiet,
 .message > .email,
+.message > .ask,
+.message > .files,
 .message > output {
   grid-column: 1 / -1;
   margin-top: var(--space);
@@ -784,6 +786,44 @@ time {
   width: 100%;
   border: 0;
   border-radius: var(--radius-small);
+}
+
+.ask {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  column-gap: var(--space);
+}
+
+.files {
+  gap: var(--space-small);
+}
+
+.files button {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space);
+  width: 100%;
+  padding: var(--space-small) var(--space-row);
+  border-radius: var(--radius-small);
+  background: none;
+  box-shadow: inset 0 0 0 var(--hairline) var(--edge);
+  color: inherit;
+  font-weight: normal;
+  text-align: start;
+}
+
+.files .name {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.files .kind {
+  flex: none;
+  color: var(--quiet-ink);
+  font-size: var(--small);
 }
 
 @media (min-width: 67.5rem) {
