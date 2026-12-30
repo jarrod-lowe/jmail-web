@@ -22,16 +22,24 @@ export interface Core {
   thread: (account: string, thread: string) => Promise<ReadThread>;
   /** What one message says. */
   body: (account: string, message: Message) => Promise<Body>;
+  /** Links to files of a message, in the same order. There is none for a file that is gone. */
+  links: (account: string, message: string, files: string[]) => Promise<(string | undefined)[]>;
 }
 
 const WAIT = 15_000;
+/** How many files core gives links to in one call. */
+const MOST_LINKS = 50;
 
 export function openCore(api: string, token: Login["token"], get: typeof fetch): Core {
-  /** Asks once more if core refuses the token, with a new one. */
-  async function ask(path: string): Promise<unknown> {
+  /** Asks once more if core refuses the token, with a new one. With a body, it is a POST. */
+  async function ask(path: string, body?: unknown): Promise<unknown> {
     const send = (access: string) =>
       get(`${api}/v1/${path}`, {
-        headers: { Authorization: `Bearer ${access}` },
+        headers: {
+          Authorization: `Bearer ${access}`,
+          ...(body === undefined ? {} : { "Content-Type": "application/json" }),
+        },
+        ...(body === undefined ? {} : { method: "POST", body: JSON.stringify(body) }),
         signal: AbortSignal.timeout(WAIT),
       });
     const access = await token();
@@ -43,7 +51,7 @@ export function openCore(api: string, token: Login["token"], get: typeof fetch):
       throw new NoAccount();
     }
     // An address that somebody typed can have an ID that core calls wrong, with a 400.
-    if (response.status === 404 || response.status === 400) {
+    if (response.status === 404 || (response.status === 400 && body === undefined)) {
       throw new NotThere(`core gave a ${response.status}`);
     }
     if (!response.ok) {
@@ -77,7 +85,29 @@ export function openCore(api: string, token: Login["token"], get: typeof fetch):
       }
       return body;
     },
+    links: async (account, message, files) => {
+      const calls: Promise<(string | undefined)[]>[] = [];
+      for (let start = 0; start < files.length; start += MOST_LINKS) {
+        calls.push(some(account, message, files.slice(start, start + MOST_LINKS)));
+      }
+      return (await Promise.all(calls)).flat();
+    },
   };
+
+  async function some(account: string, message: string, wanted: string[]) {
+    const { files } = fields(
+      await ask(`accounts/${account}/files:link`, {
+        files: wanted.map((file) => ({ message, file })),
+      }),
+    );
+    if (!isListOf(files, isLink) || files.length !== wanted.length) {
+      throw wrong();
+    }
+    if (files.some((one, place) => one.message !== message || one.file !== wanted[place])) {
+      throw wrong();
+    }
+    return files.map(({ url }) => url);
+  }
 }
 
 function wrong(): Error {
@@ -149,8 +179,28 @@ function isParticipant(value: unknown): value is Message["participants"][number]
 }
 
 function isFile(value: unknown): value is Message["files"][number] {
-  const { role, mediaType, name } = fields(value);
-  return isText(role) && isText(mediaType) && isMaybeText(name);
+  const { id, role, mediaType, name, size } = fields(value);
+  return (
+    isText(id) &&
+    isText(role) &&
+    isText(mediaType) &&
+    isMaybeText(name) &&
+    typeof size === "number" &&
+    size >= 0
+  );
+}
+
+function isLink(value: unknown): value is components["schemas"]["FileLink"] {
+  const { message, file, url, problem } = fields(value);
+  return (
+    isText(message) && isText(file) && (url === undefined ? isText(problem) : isSafeAddress(url))
+  );
+}
+
+/** The host becomes part of a frame's limits, where a "*" or a ";" would say something else. */
+function isSafeAddress(value: unknown): value is string {
+  const url = isText(value) ? URL.parse(value) : null;
+  return url?.protocol === "https:" && /^[a-z0-9.-]+$/.test(url.hostname);
 }
 
 function isBody(value: unknown): value is Body {
