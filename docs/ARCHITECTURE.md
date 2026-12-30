@@ -1,7 +1,7 @@
 # Architecture
 
 How the web app is built, delivered and connected to `jmail-core`. **Agreed with the owner on 2026-12-30.** Only
-the login and the inbox are built. **[The first version](PLAN.md) has only part of it:** no local
+the login, the inbox and reading a thread are built. **[The first version](PLAN.md) has only part of it:** no local
 store, sync, service worker or offline use. Which domain names to use is still open, and until then the app is at the
 address that AWS gives it.
 [RDK-REQUIREMENTS.md](RDK-REQUIREMENTS.md) has what this needs from rdk.
@@ -77,7 +77,10 @@ on core's API, which needs no login. `web` is this client's name there. Any othe
   2026-12-31).
 - **It is fetched again every 30 seconds too, while its tab can be seen** (the owner, 2026-12-31). Core's [live
   updates](https://github.com/jarrod-lowe/jmail-core/blob/main/docs/design/architecture/PROTOCOL.md#live-updates) are to
-  replace that.
+  replace that. None of these touches a thread that is open: it is fetched once, when it opens.
+- **A thread has an address of its own,** `/threads/<account>/<thread>`, with only IDs in it (the owner, 2026-12-31). So
+  Back, a reload and a new tab work as on any site. The page's title stays "jmail", as the browser saves titles in its
+  history.
 
 ### The types from core
 
@@ -116,23 +119,36 @@ npm_config_before=2026-09-01 npm_config_ignore_scripts=true npx --yes -p openapi
   only the names, and a test fails on a colour written anywhere else. It is `typescript/web/src/theme.css`.
 - **The font comes from our own site,** and light or dark follows the device.
 - **Another scheme is another set of values** for the same names.
-- An email brings its own styles, inside its frame.
+- An email brings its own styles, inside its frame. The frame takes the app's colours from the theme file, unless the
+  email has colours of its own.
 
 ### Showing an email
 
 Core gives [HTML that is safe by itself](https://github.com/jarrod-lowe/jmail-core/blob/main/docs/design/architecture/EMAIL.md#parsing).
-The frame is a second defence. The owner agreed on 2026-12-31 that:
+The frame is a second defence. It is a file of its own, `typescript/web/public/email.html`, and the app writes each email's
+HTML into one. The owner agreed on 2026-12-31 that:
 
 - **An email shows at its full height,** so a thread scrolls as one page. For that, the app has to measure what is in the
   frame, so the sandbox has `allow-same-origin`. **It never has `allow-scripts`,** as the two together would be no sandbox.
   Tried in Chromium: the page got the height, and scripts in the email didn't run. To be tried in Safari.
-- **The frame has limits of its own,** in a policy that allows styles in the email and pictures from core's files, and nothing
-  else.
+- **The frame has limits of its own,** in a policy that allows styles in the email and the pictures that are in its HTML, and nothing
+  else. Web 5 adds the pictures from core's files.
 - **Nothing remote loads until the user presses "Show pictures",** which is for that email only. It tells the sender that
   the email was opened.
-- **So the page itself has to allow pictures from any `https` address,** as a frame can't be given more than its page has. A
-  script that got into the page could send data out that way. It could do that anyway, by opening another page.
+- **The app's own page never allows pictures from outside.** In Web 5 only the frame does. This supersedes, on the same
+  day, "the page itself has to allow pictures from any `https` address, as a frame can't be given more than its page has".
+  That is so for a frame whose HTML is in the page (`srcdoc`), but not for one that shows a file of its own. Tried in
+  Chromium: the page's policy only has to allow the frame, with `frame-src 'self'`.
 - **Links open in a new tab,** which gets no hold on the app and isn't told where it came from.
+- **An email with colours of its own is on white in dark mode too,** unless it has a dark version. Any other takes the app's
+  colours.
+- **A message that core calls `suspect` stays shut behind a warning.** Its HTML isn't in the page until the user asks.
+
+**A height that goes by the frame's own** (`vh`) could make the two chase each other for ever. The app notices that, and lets
+the email scroll inside its frame instead.
+
+[tools/attack-emails](../tools/attack-emails/README.md) shows hostile emails in the built app, and proves that they do
+nothing.
 
 ## Offline
 

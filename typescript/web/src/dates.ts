@@ -22,6 +22,13 @@ export function shortTime(at: string, now: Date, language?: string, timeZone?: s
   return format(thisYear === thatYear ? date : { ...date, year: "numeric" });
 }
 
+/** The same with the time of day, for a message that is open. */
+export function fullTime(at: string, now: Date, language?: string, timeZone?: string): string {
+  const time = shortTime(at, new Date(at), language, timeZone);
+  const short = shortTime(at, now, language, timeZone);
+  return short === time ? time : `${short} ${time}`;
+}
+
 /** The number of the day, counted from 1970, and the year. A day can have 23 or 25 hours. */
 function day(when: Date, zone: { timeZone?: string }): [number, number] {
   const parts = new Intl.DateTimeFormat("en-u-ca-gregory-nu-latn", {

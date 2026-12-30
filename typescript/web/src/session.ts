@@ -1,8 +1,18 @@
-import { type Account, NoAccount, startup } from "./core";
+import { type ThreadAddress, threadAt } from "./address";
+import {
+  type Account,
+  type Body,
+  type Core,
+  type Message,
+  NoAccount,
+  NotThere,
+  openCore,
+  type ReadThread,
+} from "./core";
 import { type Browser, type Login, LoginEnded, openLogin } from "./login";
 import { loadSettings } from "./settings";
 
-interface LoggedIn {
+export interface LoggedIn {
   name: "loggedIn";
   /** Each with its inbox. */
   accounts: Account[];
@@ -11,7 +21,16 @@ interface LoggedIn {
   refreshing: boolean;
   /** The last refresh didn't work. */
   failed: boolean;
+  /** The thread that shows in place of the inbox. */
+  thread: OpenThread | undefined;
 }
+
+export type OpenThread = ThreadAddress &
+  (
+    | { state: "loading" | "failed" | "gone" }
+    /** `now` is when it came, as the times of its messages depend on it. */
+    | { state: "shown"; read: ReadThread; now: Date }
+  );
 
 /** What the page shows. */
 export type Screen =
@@ -29,41 +48,95 @@ export interface Session {
   open: () => Promise<void>;
   /** Gets the inbox again, with the one there is still showing. */
   refresh: () => Promise<void>;
+  /** Goes to a page of the app. */
+  go: (path: string) => void;
+  /** Goes to the inbox: back to it, if the user came from there. */
+  goToInbox: () => void;
+  /** Gets the thread that is open again. */
+  again: () => Promise<void>;
+  /** Gets what a message of an account says. */
+  body: (account: string, message: Message) => Promise<Body>;
   logIn: () => Promise<void>;
   logOut: () => Promise<void>;
 }
 
 /** How often an inbox that somebody is looking at is asked for again, until core tells of new mail by itself. */
 const CHECK_EVERY = 30_000;
-
+/** Marks a page in the browser's history that has the inbox before it. */
+const FROM_INBOX = "from the inbox";
 const LOGIN_FAILED = "Logging in didn't work. Try again.";
 
 /** Decides which screen to show, from the login and what core says. */
 export function createSession(page: Document, browser: Browser): Session {
   const listeners = new Set<() => void>();
   let screen: Screen = { name: "loading" };
-  let jmail: { login: Login; accounts: () => Promise<Account[]> } | undefined;
-  let turn = 0;
+  let jmail: { login: Login; core: Core } | undefined;
   let checking = false;
+  /** Counts what began, for the whole screen and for each part of the mail. */
+  const turns = { screen: 0, inbox: 0, thread: 0 };
 
-  /** Begins something that decides the screen. What began earlier can't change it any more. */
-  function begin(): (next: Screen) => void {
-    turn += 1;
-    const mine = turn;
+  function put(next: Screen): void {
+    screen = next;
+    if (next.name === "loggedOut") {
+      // The next person here has no use for the address of a thread.
+      browser.history.replaceState(null, "", "/");
+    }
+    for (const listener of listeners) {
+      listener();
+    }
+  }
+
+  /**
+   * Begins something that decides the screen. What began earlier can't change it any more, and what this gives
+   * says whether it did.
+   */
+  function begin(): (next: Screen) => boolean {
+    turns.screen += 1;
+    const mine = turns.screen;
     return (next) => {
-      if (mine === turn) {
-        screen = next;
-        for (const listener of listeners) {
-          listener();
-        }
+      const current = mine === turns.screen;
+      if (current) {
+        put(next);
+      }
+      return current;
+    };
+  }
+
+  /**
+   * The same for one part of the mail. The inbox and a thread come without a care for each other, and each changes
+   * only what is its own.
+   */
+  function beginPart(part: "inbox" | "thread") {
+    turns[part] += 1;
+    const mine = { ...turns };
+    const show = (change: Partial<LoggedIn>) => {
+      if (
+        mine.screen === turns.screen &&
+        mine[part] === turns[part] &&
+        screen.name === "loggedIn"
+      ) {
+        put({ ...screen, ...change });
       }
     };
+    const fail = (error: unknown, change: Partial<LoggedIn>) => {
+      endIfRefused(error, mine.screen);
+      show(change);
+    };
+    return { show, fail };
+  }
+
+  /** Leaves the mail if the login can't go on, and nothing else has begun since `turn`. */
+  function endIfRefused(error: unknown, turn: number): void {
+    const next = refused(error);
+    if (next && turn === turns.screen) {
+      begin()(next);
+    }
   }
 
   async function connect(): Promise<NonNullable<typeof jmail>> {
     const settings = await loadSettings(page, browser.fetch);
     const login = openLogin(settings.login, browser, () => void open());
-    return { login, accounts: () => startup(settings.api, login.token, browser.fetch) };
+    return { login, core: openCore(settings.api, login.token, browser.fetch) };
   }
 
   async function open(): Promise<void> {
@@ -76,7 +149,10 @@ export function createSession(page: Document, browser: Browser): Session {
         return;
       }
       if (jmail.login.loggedIn()) {
-        show(loggedIn(await jmail.accounts()));
+        const accounts = await jmail.core.startup();
+        if (show({ name: "loggedIn", ...fresh(accounts), thread: undefined })) {
+          await arrive();
+        }
       } else if (arrival === "none") {
         show({ name: "loggedOut" });
       } else {
@@ -94,14 +170,14 @@ export function createSession(page: Document, browser: Browser): Session {
       return;
     }
     const { accounts } = screen;
-    const show = begin();
+    const { show, fail } = beginPart("inbox");
     if (!quietly) {
-      show({ ...loggedIn(accounts), refreshing: true });
+      show({ ...fresh(accounts), refreshing: true });
     }
     try {
-      show(loggedIn(await jmail.accounts()));
+      show(fresh(await jmail.core.startup()));
     } catch (error) {
-      show(refused(error) ?? { ...loggedIn(accounts), failed: true });
+      fail(error, { ...fresh(accounts), failed: true });
     }
   }
 
@@ -115,6 +191,53 @@ export function createSession(page: Document, browser: Browser): Session {
     checking = false;
   }
 
+  /** Shows the page that the address is for, once somebody is logged in. */
+  async function arrive(): Promise<void> {
+    if (screen.name !== "loggedIn" || !jmail) {
+      return;
+    }
+    const at = threadAt(browser.location.pathname);
+    const { show, fail } = beginPart("thread");
+    if (!at) {
+      show({ thread: undefined });
+      return;
+    }
+    show({ thread: { ...at, state: "loading" } });
+    try {
+      const read = await jmail.core.thread(at.account, at.thread);
+      show({ thread: { ...at, state: "shown", read, now: new Date() } });
+    } catch (error) {
+      fail(error, { thread: { ...at, state: error instanceof NotThere ? "gone" : "failed" } });
+    }
+  }
+
+  function go(path: string): void {
+    browser.history.pushState(FROM_INBOX, "", path);
+    void arrive();
+  }
+
+  function goToInbox(): void {
+    if (browser.history.state === FROM_INBOX) {
+      browser.history.back();
+    } else {
+      browser.history.pushState(null, "", "/");
+      void arrive();
+    }
+  }
+
+  async function body(account: string, message: Message): Promise<Body> {
+    if (!jmail) {
+      throw new LoginEnded();
+    }
+    const turn = turns.screen;
+    try {
+      return await jmail.core.body(account, message);
+    } catch (error) {
+      endIfRefused(error, turn);
+      throw error;
+    }
+  }
+
   async function logIn(): Promise<void> {
     const show = begin();
     try {
@@ -126,6 +249,8 @@ export function createSession(page: Document, browser: Browser): Session {
 
   async function logOut(): Promise<void> {
     const show = begin();
+    // First, as this may leave for another page, and Back would return here.
+    browser.history.replaceState(null, "", "/");
     show({ name: "loading" });
     try {
       const result = await jmail?.login.logOut();
@@ -148,6 +273,7 @@ export function createSession(page: Document, browser: Browser): Session {
   // Coming back from another window beside this one, which hid nothing.
   browser.events.addEventListener("focus", checkNow);
   setInterval(checkNow, CHECK_EVERY);
+  browser.events.addEventListener("popstate", () => void arrive());
 
   return {
     screen: () => screen,
@@ -157,13 +283,18 @@ export function createSession(page: Document, browser: Browser): Session {
     },
     open,
     refresh: () => refresh(),
+    go,
+    goToInbox,
+    again: arrive,
+    body,
     logIn,
     logOut,
   };
 }
 
-function loggedIn(accounts: Account[]): LoggedIn {
-  return { name: "loggedIn", accounts, now: new Date(), refreshing: false, failed: false };
+/** An inbox that has just come. */
+function fresh(accounts: Account[]): Omit<LoggedIn, "name" | "thread"> {
+  return { accounts, now: new Date(), refreshing: false, failed: false };
 }
 
 /** The screen for a login that can't go on, or nothing if trying again may work. */

@@ -1,7 +1,17 @@
 import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { App } from "./app";
-import { account, device, ORIGIN, PAGES, SAVED, services, type Tab, thread } from "./fakes";
+import {
+  account,
+  device,
+  message,
+  ORIGIN,
+  PAGES,
+  SAVED,
+  services,
+  type Tab,
+  thread,
+} from "./fakes";
 import { createSession } from "./session";
 
 const page = new DOMParser().parseFromString(
@@ -42,7 +52,7 @@ function logInOnDevice(): void {
   phone.openTab().localStorage.setItem(SAVED, world.give());
 }
 
-async function press(name: string): Promise<void> {
+async function press(name: string | RegExp): Promise<void> {
   await act(async () => {
     fireEvent.click(screen.getByRole("button", { name }));
     // The work behind a button takes many small steps.
@@ -203,15 +213,15 @@ const comeBack = (tab: Tab) => after(tab.comeBack);
 const halfAMinute = () => after(() => vi.advanceTimersByTime(30_000));
 
 /** An answer that the test gives when it wants to. */
-function later() {
+function later(path = "/v1/startup", body: unknown = { accounts: newer() }) {
   let give: ((answer: Response) => void) | undefined;
   const answer = new Promise<Response>((resolve) => {
     give = resolve;
   });
-  world.next.set("/v1/startup", () => answer);
+  world.next.set(path, () => answer);
   return () =>
     act(async () => {
-      give?.(Response.json({ accounts: newer() }));
+      give?.(Response.json(body));
       await new Promise((done) => {
         setTimeout(done, 20);
       });
@@ -339,4 +349,245 @@ test("mail is never saved on the device", async () => {
   await show(tab);
   await press("Refresh");
   expect(phone.all() + tab.sessionStorage.all()).not.toContain("Kia ora");
+});
+
+const PATH = "/threads/madeup1/kiaora";
+const CALL = "/v1/accounts/madeup1/threads/kiaora";
+const reading = (text = "Swim on Tuesday?") => ({
+  thread: thread({ id: "kiaora", subject: "Kia ora" }),
+  messages: [message({ content: { version: "1", body: { text } } })],
+  more: false,
+});
+const follow = (name: string | RegExp) =>
+  act(async () => {
+    fireEvent.click(screen.getByRole("link", { name }));
+    await new Promise((done) => {
+      setTimeout(done, 20);
+    });
+  });
+const goBack = (tab: Tab) =>
+  act(async () => {
+    tab.history.back();
+  });
+const where = (tab: Tab) => new URL(tab.location.href).pathname;
+
+async function showInbox(): Promise<Tab> {
+  logInOnDevice();
+  world.reads.set("kiaora", reading());
+  const tab = phone.openTab();
+  await show(tab);
+  return tab;
+}
+
+test("a thread opens at an address of its own, and Back and the link return to the inbox", async () => {
+  const tab = await showInbox();
+  await follow(/Kia ora/);
+  expect(where(tab)).toBe(PATH);
+  expect(title()).toBe("Kia ora");
+  expect(screen.getByText("Swim on Tuesday?")).toBeTruthy();
+  await goBack(tab);
+  expect(title()).toBe("Inbox");
+  expect(where(tab)).toBe("/");
+  expect(document.activeElement).toBe(screen.getByRole("link", { name: /Kia ora/ }));
+  await follow(/Kia ora/);
+  await follow("Inbox");
+  expect(title()).toBe("Inbox");
+  expect(where(tab)).toBe("/");
+  // The inbox was not fetched again for any of it.
+  expect(asked()).toBe(1);
+});
+
+test("the inbox is where it was", async () => {
+  const tab = await showInbox();
+  // Newer browsers return a promise, which must not reach React.
+  const to = vi.fn<(left: number, top: number) => Promise<void>>(async () => undefined);
+  vi.stubGlobal("scrollTo", to);
+  vi.spyOn(window, "scrollY", "get").mockReturnValue(340);
+  fireEvent.scroll(window);
+  await follow(/Kia ora/);
+  expect(to).toHaveBeenLastCalledWith(0, 0);
+  fireEvent.scroll(window);
+  await goBack(tab);
+  expect(to).toHaveBeenLastCalledWith(0, 340);
+  vi.restoreAllMocks();
+  vi.unstubAllGlobals();
+});
+
+test("a page that opens at a thread's address shows it, and the link leads to the inbox", async () => {
+  logInOnDevice();
+  world.reads.set("kiaora", reading());
+  const tab = phone.openTab(ORIGIN + PATH);
+  await show(tab);
+  expect(screen.getByText("Swim on Tuesday?")).toBeTruthy();
+  await follow("Inbox");
+  expect(title()).toBe("Inbox");
+  expect(where(tab)).toBe("/");
+});
+
+test("an unknown address shows the inbox", async () => {
+  logInOnDevice();
+  await show(phone.openTab(`${ORIGIN}/nothing/here`));
+  expect(title()).toBe("Inbox");
+});
+
+test("a thread's address with nobody logged in shows the login, and is gone from the bar", async () => {
+  const tab = phone.openTab(ORIGIN + PATH);
+  await show(tab);
+  expect(buttons()).toEqual(["Log in"]);
+  expect(where(tab)).toBe("/");
+});
+
+test("logging out takes the thread from the page and the address", async () => {
+  const tab = await showInbox();
+  await follow(/Kia ora/);
+  await press("Log out");
+  expect(title()).toBe("jmail");
+  expect(where(tab)).toBe("/");
+  expect(document.body.textContent).not.toContain("Swim");
+});
+
+test("a thread that isn't there says so", async () => {
+  await showInbox();
+  world.reads.clear();
+  await follow(/Kia ora/);
+  expect(screen.getByRole("alert").textContent).toBe("This conversation isn’t there any more.");
+});
+
+test("no connection to a thread: trying again can work", async () => {
+  await showInbox();
+  world.next.set(CALL, noNetwork);
+  await follow(/Kia ora/);
+  expect(screen.getByRole("alert").textContent).toContain("Couldn’t get this conversation.");
+  await press("Try again");
+  expect(screen.getByText("Swim on Tuesday?")).toBeTruthy();
+});
+
+test("opening a thread finds that the login has ended", async () => {
+  world.lifetime = 0;
+  const tab = await showInbox();
+  world.next.set("/oauth2/token", () => Response.json({ error: "invalid_grant" }, { status: 400 }));
+  await follow(/Kia ora/);
+  expect(title()).toBe("jmail");
+  expect(screen.getByRole("alert").textContent).toBe("Your login has ended. Log in again.");
+  expect(where(tab)).toBe("/");
+});
+
+test("an account that core refuses says so", async () => {
+  await showInbox();
+  world.next.set(CALL, () => new Response(null, { status: 403 }));
+  await follow(/Kia ora/);
+  expect(title()).toBe("This login has no jmail account");
+});
+
+test("a message can find that core refuses the account", async () => {
+  await showInbox();
+  const read = reading();
+  world.reads.set("kiaora", {
+    ...read,
+    messages: [
+      ...read.messages,
+      message({ id: "old", participants: [], content: { version: "1" } }),
+    ],
+  });
+  await follow(/Kia ora/);
+  world.next.set(
+    "/v1/accounts/madeup1/messages/old/content/1",
+    () => new Response(null, { status: 403 }),
+  );
+  await press(/^Unknown sender/);
+  expect(title()).toBe("This login has no jmail account");
+});
+
+test("a thread that comes late doesn't take the place of the inbox", async () => {
+  const tab = await showInbox();
+  const answer = later(CALL, reading());
+  await follow(/Kia ora/);
+  await goBack(tab);
+  await answer();
+  expect(title()).toBe("Inbox");
+  expect(screen.queryByText("Swim on Tuesday?")).toBeNull();
+});
+
+test("a refresh and a thread that come at the same time both arrive", async () => {
+  const tab = await showInbox();
+  const inbox = later();
+  await press("Refresh");
+  const read = later(CALL, reading());
+  await follow(/Kia ora/);
+  await inbox();
+  expect(screen.getByRole("status").textContent).toBe("Loading…");
+  await read();
+  expect(screen.getByText("Swim on Tuesday?")).toBeTruthy();
+  await goBack(tab);
+  expect(screen.getByText("Ata mārie")).toBeTruthy();
+  expect(buttons()).toEqual(["Refresh", "Log out"]);
+});
+
+test("a thread that comes before a check by itself is done stays, and so does the check", async () => {
+  const tab = await showInbox();
+  const inbox = later();
+  await halfAMinute();
+  await follow(/Kia ora/);
+  expect(screen.getByText("Swim on Tuesday?")).toBeTruthy();
+  await inbox();
+  expect(screen.getByText("Swim on Tuesday?")).toBeTruthy();
+  await goBack(tab);
+  expect(screen.getByText("Ata mārie")).toBeTruthy();
+});
+
+test.each([
+  ["half a minute", () => halfAMinute()],
+  ["coming back to the tab", (tab: Tab) => comeBack(tab)],
+  ["coming back from a window beside it", (tab: Tab) => after(tab.focus)],
+])("%s leaves an open thread as it is", async (_name, refresh) => {
+  const tab = await showInbox();
+  const read = reading();
+  const [first = message()] = read.messages;
+  const html = { version: "1", body: { text: "Hi", html: "<p>Hi</p>" } };
+  const older = message({ participants: [], content: { version: "1", body: { text: "Before" } } });
+  world.reads.set("kiaora", { ...read, messages: [{ ...first, content: html }, older] });
+  await follow(/Kia ora/);
+  const toggle = screen.getByRole("button", { name: /^Unknown sender/ });
+  await press(/^Unknown sender/);
+  toggle.focus();
+  const frame = screen.getByTitle("Message from Someone");
+  const shown = document.body.innerHTML;
+  const scrolls = [vi.spyOn(window, "scrollTo"), vi.spyOn(Element.prototype, "scrollIntoView")];
+  const changes: MutationRecord[] = [];
+  const watcher = new MutationObserver((list) => changes.push(...list));
+  watcher.observe(document.body, { subtree: true, childList: true, attributes: true });
+
+  world.accounts = newer();
+  await refresh(tab);
+  world.next.set("/v1/startup", noAnswer);
+  await refresh(tab);
+  expect(asked()).toBe(3);
+  expect(world.paths().filter((path) => path === CALL)).toHaveLength(1);
+  changes.push(...watcher.takeRecords());
+  watcher.disconnect();
+  expect(changes).toEqual([]);
+  expect(document.body.innerHTML).toBe(shown);
+  expect(screen.getByTitle("Message from Someone")).toBe(frame);
+  expect(document.activeElement).toBe(toggle);
+  expect(scrolls.map((one) => one.mock.calls.length)).toEqual([0, 0]);
+  vi.restoreAllMocks();
+});
+
+test("a check by itself that finds that the login has ended closes the thread", async () => {
+  world.lifetime = 0;
+  await showInbox();
+  await follow(/Kia ora/);
+  world.next.set("/oauth2/token", () => Response.json({ error: "invalid_grant" }, { status: 400 }));
+  await halfAMinute();
+  expect(screen.getByRole("alert").textContent).toBe("Your login has ended. Log in again.");
+  expect(document.body.textContent).not.toContain("Swim");
+});
+
+test("a thread is never saved on the device, or in the browser's history", async () => {
+  const tab = await showInbox();
+  await follow(/Kia ora/);
+  const kept = phone.all() + tab.sessionStorage.all() + JSON.stringify(tab.history.state);
+  expect(kept).not.toContain("Kia ora");
+  expect(kept).not.toContain("Swim");
+  expect(document.title).not.toContain("Kia ora");
 });

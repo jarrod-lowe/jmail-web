@@ -1,4 +1,4 @@
-import { expect, test } from "vitest";
+import { expect, test, vi } from "vitest";
 import page from "../index.html?raw";
 
 // The simulated page would try to load the styles, and complain that it can't.
@@ -22,6 +22,7 @@ test("the page may load only its own files, and connect only to core and the log
     "style-src 'self'",
     "font-src 'self'",
     "img-src 'self'",
+    "frame-src 'self'",
     "connect-src 'self' {{settings.api}} {{settings.login.pages}}",
     "base-uri 'none'",
     "form-action 'none'",
@@ -31,4 +32,31 @@ test("the page may load only its own files, and connect only to core and the log
 test("the page has no script or style in itself, which those limits would stop", () => {
   expect([...parsed.querySelectorAll("script")].map((script) => script.textContent)).toEqual([""]);
   expect(parsed.querySelectorAll("style, [style]")).toHaveLength(0);
+});
+
+const { readFileSync } =
+  await vi.importActual<Record<"readFileSync", (file: string, as: "utf8") => string>>("node:fs");
+const frame = new DOMParser().parseFromString(
+  readFileSync(
+    `${new URL(import.meta.url).pathname.replace(/src\/[^/]*$/, "")}public/email.html`,
+    "utf8",
+  ),
+  "text/html",
+);
+
+test("the frame of an email may load nothing, and opens links in a new tab that isn't told from where", () => {
+  const inFrame = (selector: string) => frame.querySelector(`meta[${selector}]`);
+  expect(
+    inFrame('http-equiv="Content-Security-Policy"')?.getAttribute("content")?.split("; "),
+  ).toEqual([
+    "default-src 'none'",
+    "style-src 'unsafe-inline'",
+    "img-src data:",
+    "base-uri 'none'",
+    "form-action 'none'",
+  ]);
+  expect(inFrame('name="referrer"')?.getAttribute("content")).toBe("no-referrer");
+  expect(frame.querySelector("base")?.getAttribute("target")).toBe("_blank");
+  expect(frame.doctype?.name).toBe("html");
+  expect(frame.querySelectorAll("script, link, [src], [href]")).toHaveLength(0);
 });

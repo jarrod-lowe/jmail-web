@@ -6,7 +6,8 @@ The user interface for jmail, a personal messaging service. It talks only to the
 ## Status (2026-12-31)
 
 **The app can log in and out, and show the inbox,** which are steps Web 2 and Web 3 of [the plan](docs/PLAN.md). Both
-work in `test`, on the owner's phone and Mac. The app's code is in
+work in `test`, on the owner's phone and Mac. Step Web 4, opening a thread and reading it, is built and tried with invented
+mail, but **not yet proved in `test`**. The app's code is in
 [typescript/web/](typescript/web/), and [rdk](https://github.com/jarrod-lowe/rdk) builds and publishes it.
 
 - **Proposed:** [one installable web app for every system](docs/PLATFORMS.md).
