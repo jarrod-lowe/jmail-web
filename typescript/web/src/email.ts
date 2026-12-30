@@ -8,7 +8,7 @@ export interface Traits {
 
 // Not the colours of borders. Many replies have a grey line beside what they quote, and nothing else.
 const COLOUR =
-  /(?:^|[;{\s])(?:background-)?color\s*:(?!\s*(?:inherit|initial|unset|transparent|currentcolor)\b)/i;
+  /(?:^|[;{\s])(?:background(?:-color)?|color)\s*:(?!\s*(?:none|inherit|initial|unset|transparent|currentcolor)\b)/i;
 const DARK = /prefers-color-scheme\s*:\s*dark/i;
 
 export function traits(html: string): Traits {
