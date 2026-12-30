@@ -10,10 +10,12 @@ const { chromium } = require("playwright");
 const APP = "https://app.example.com";
 const API = "https://api.example.com";
 const PAGES = "https://login.example.com";
+const LIVE = "wss://live.example.com";
 const BUILT = path.join(__dirname, "../../.rdk/typescript/web");
 const SETTINGS = {
   api: API,
   login: { issuer: "https://issuer.example.com/pool", pages: PAGES, clientId: "madeup", scopes: ["openid"] },
+  live: { url: `${LIVE}/event/realtime`, host: "events.example.com" },
 };
 const TYPES = { ".html": "text/html", ".js": "text/javascript", ".css": "text/css", ".svg": "image/svg+xml", ".woff2": "font/woff2" };
 // As the CDN sends them.
@@ -39,6 +41,7 @@ const message = (id, body, more = {}) => ({
 
 const account = (threads = [], more = false) => ({
   id: "home", name: "Home", language: "en", totals: { inbox: { total: threads.length, unread: 0 } }, inbox: { threads, more },
+  liveChannel: "/madeup-live/changes/home",
 });
 
 /** `mail` has `accounts`, `reads` (threads by ID) and `bodies` (by message ID). `change` may alter a file of the app's. */
@@ -65,7 +68,8 @@ async function start({ mail, change = (_name, text) => text, browser: options = 
         body = change(name, body.toString()
           .replaceAll("{{settings_file}}", "/settings.json")
           .replaceAll("{{settings.api}}", API)
-          .replaceAll("{{settings.login.pages}}", PAGES));
+          .replaceAll("{{settings.login.pages}}", PAGES)
+          .replaceAll("{{settings.live.url}}", LIVE));
       }
       return send(200, body, { ...HEADERS, "content-type": TYPES[path.extname(name)] });
     }
@@ -76,6 +80,8 @@ async function start({ mail, change = (_name, text) => text, browser: options = 
       if (!account) return json({ accounts: mail.accounts });
       return json(kind === "threads" ? mail.reads[id] : mail.bodies?.[id]);
     }
+    // There are no live updates here, and the app goes on without them.
+    if (at.host === new URL(LIVE).host) return send(404, "");
     seen.push({ host: at.host, path: at.pathname + at.search, referrer: request.headers.referer });
     // A page that opens tries to take the app elsewhere.
     return send(200, "<!doctype html><title>Elsewhere</title><script>try{opener.top.location='https://taken.evil.example/'}catch{}</script>",
