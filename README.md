@@ -5,8 +5,8 @@ The user interface for jmail, a personal messaging service. It talks only to the
 
 ## Status (2026-12-31)
 
-**The app can only log in and out so far,** which is step Web 2 of [the plan](docs/PLAN.md). It is built and tried
-against stand-ins for Cognito and core, but **not yet proved in `test`**. The app's code is in
+**The app can log in and out, and show the inbox,** which are steps Web 2 and Web 3 of [the plan](docs/PLAN.md). Both are
+built and tried against stand-ins for Cognito and core, but **not yet proved in `test`**. The app's code is in
 [typescript/web/](typescript/web/), and [rdk](https://github.com/jarrod-lowe/rdk) builds and publishes it.
 
 - **Proposed:** [one installable web app for every system](docs/PLATFORMS.md).

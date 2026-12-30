@@ -9,9 +9,12 @@ body {
   font-family: var(--font);
   font-size: var(--text);
   line-height: var(--text-line);
+  /* The font would make a ringed 1 of "(1)", which isn't what somebody wrote. */
+  font-variant-ligatures: none;
 }
 
 h1,
+h2,
 p {
   margin: 0;
 }
@@ -40,13 +43,18 @@ header {
   color: var(--band-ink);
 }
 
-.brand {
+.bar {
   display: flex;
   align-items: center;
+  gap: var(--space);
   max-width: var(--page-width);
   height: var(--band-height);
   margin: auto;
-  padding: 0 var(--space-large);
+  padding: 0 var(--space);
+}
+
+.brand {
+  margin-inline-end: auto;
   font-size: var(--brand);
   font-weight: var(--weight-brand);
   letter-spacing: var(--brand-spacing);
@@ -107,4 +115,177 @@ button {
   text-decoration: underline;
   text-decoration-color: var(--edge);
   text-underline-offset: var(--underline-gap);
+}
+
+/* Only for screen readers. */
+.unseen {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.inbox {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space);
+  max-width: var(--page-width);
+}
+
+.inbox section {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-row);
+}
+
+h2 {
+  overflow-wrap: anywhere;
+}
+
+h1 small,
+h2 small {
+  margin-inline-start: var(--space-tiny);
+  color: var(--quiet-ink);
+  font-size: var(--text);
+  font-weight: var(--weight-quiet);
+  letter-spacing: normal;
+}
+
+.aside {
+  color: var(--quiet-ink);
+  text-align: center;
+}
+
+ul {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-row);
+  margin: 0;
+  padding: 0;
+  /* Not "none", with which Safari stops saying that it is a list. */
+  list-style: "";
+}
+
+.thread {
+  display: grid;
+  grid-template-columns: var(--mark) minmax(0, 1fr) auto;
+  column-gap: var(--space-row);
+  padding: var(--space-row) var(--space);
+  /* Text with piles of accents could reach the threads beside it. */
+  overflow: hidden;
+  border-radius: var(--radius);
+  background: var(--card);
+  box-shadow: var(--lift);
+}
+
+.mark {
+  display: grid;
+  grid-row: 1 / span 3;
+  place-items: center;
+  width: var(--mark);
+  height: var(--mark);
+  overflow: hidden;
+  border-radius: 50%;
+  color: var(--mark-ink);
+  font-weight: var(--weight-title);
+}
+
+[data-hue="0"] {
+  background: var(--mark-0);
+}
+
+[data-hue="1"] {
+  background: var(--mark-1);
+}
+
+[data-hue="2"] {
+  background: var(--mark-2);
+}
+
+[data-hue="3"] {
+  background: var(--mark-3);
+}
+
+[data-hue="4"] {
+  background: var(--mark-4);
+}
+
+[data-hue="5"] {
+  background: var(--mark-5);
+}
+
+[data-hue="6"] {
+  background: var(--mark-6);
+}
+
+[data-hue="7"] {
+  background: var(--mark-7);
+}
+
+.who {
+  display: flex;
+  align-items: center;
+  gap: var(--space-tiny);
+  font-size: var(--small);
+}
+
+.names {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.count {
+  flex: none;
+  padding: 0 var(--space-small);
+  border-radius: var(--radius-full);
+  box-shadow: inset 0 0 0 var(--hairline) var(--edge);
+  font-size: var(--tiny);
+}
+
+time {
+  color: var(--quiet-ink);
+  font-size: var(--small);
+  white-space: nowrap;
+}
+
+.subject,
+.preview {
+  display: -webkit-box;
+  grid-column: 2 / -1;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+  -webkit-box-orient: vertical;
+}
+
+.subject {
+  font-size: var(--subject);
+  font-weight: var(--weight-quiet);
+  line-height: var(--subject-line);
+  -webkit-line-clamp: 3;
+}
+
+.preview {
+  color: var(--quiet-ink);
+  font-size: var(--small);
+  -webkit-line-clamp: 2;
+}
+
+.unread .names {
+  font-weight: var(--weight-strong);
+}
+
+.unread .subject {
+  font-weight: var(--weight-title);
+}
+
+.new {
+  margin-inline-end: var(--space-tiny);
+  padding: 0 var(--space-small);
+  border-radius: var(--radius-full);
+  background: var(--new);
+  color: var(--new-ink);
+  font-size: var(--tiny);
 }

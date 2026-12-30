@@ -1,10 +1,13 @@
 import { type ReactNode, useEffect, useRef, useSyncExternalStore } from "react";
+import { Inbox } from "./inbox";
+import { Band, Button } from "./parts";
 import type { Session } from "./session";
 
 export function App({ session }: { session: Session }) {
   const screen = useSyncExternalStore(session.subscribe, session.screen);
   const logIn = () => void session.logIn();
   const logOut = () => void session.logOut();
+  const refresh = () => void session.refresh();
   const tryAgain = () => void session.open();
 
   switch (screen.name) {
@@ -29,11 +32,14 @@ export function App({ session }: { session: Session }) {
       );
     case "loggedIn":
       return (
-        <Card key={screen.name} title={screen.user} band>
-          <Actions>
-            <Button onPress={logOut}>Log out</Button>
-          </Actions>
-        </Card>
+        <Inbox
+          accounts={screen.accounts}
+          now={screen.now}
+          refreshing={screen.refreshing}
+          failed={screen.failed}
+          onRefresh={refresh}
+          onLogOut={logOut}
+        />
       );
     case "unreachable":
       return (
@@ -73,11 +79,7 @@ function Card({
   useEffect(() => heading.current?.focus(), []);
   return (
     <>
-      {band && (
-        <header>
-          <div className="brand">jmail</div>
-        </header>
-      )}
+      {band && <Band />}
       <main>
         <div className="card">
           <h1 ref={heading} tabIndex={-1}>
@@ -92,20 +94,4 @@ function Card({
 
 function Actions({ children }: { children: ReactNode }) {
   return <div className="actions">{children}</div>;
-}
-
-function Button({
-  onPress,
-  quiet = false,
-  children,
-}: {
-  onPress: () => void;
-  quiet?: boolean;
-  children: ReactNode;
-}) {
-  return (
-    <button type="button" className={quiet ? "link" : "btn"} onClick={onPress}>
-      {children}
-    </button>
-  );
 }
