@@ -266,8 +266,10 @@ export function createSession(page: Document, browser: Browser): Session {
       const thread: ShownThread = { ...at, state: "shown", read, now: new Date() };
       if (show({ thread })) {
         const path = threadPath(at);
-        if (asAsked(path, corrected(path, read.thread, since)).unread) {
-          unmarked = { thread, held: newestIn(read)?.suspect ?? false };
+        const message = newestIn(read);
+        // Without it, it is older than what core gave, so the user hasn't seen it, nor been warned if it is suspect.
+        if (message && asAsked(path, corrected(path, read.thread, since)).unread) {
+          unmarked = { thread, held: message.suspect };
           markRead();
         }
       }

@@ -709,6 +709,13 @@ test("an older suspect message, or one from the account, holds nothing back", as
   expect(world.changes).toEqual([read]);
 });
 
+test("a thread isn't marked if the newest message to come in is too old to be among those that core gave", async () => {
+  const tab = await showUnread([message({ direction: "out" })]);
+  await follow(/Kia ora/);
+  await comeBack(tab);
+  expect(world.changes).toEqual([]);
+});
+
 test("the messages that are open stay open, and nothing on the page moves, when it is marked", async () => {
   const older = message({ read: false, content: { version: "1", body: { text: "Before" } } });
   await showUnread([message({ read: false }), older]);
