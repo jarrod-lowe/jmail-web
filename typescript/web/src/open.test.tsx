@@ -289,6 +289,22 @@ test("a new message is marked read once the user has scrolled to it", async () =
   expect(world.changes).toHaveLength(1);
 });
 
+test("a new message in a tab that nobody sees is seen only once they come back and it is in sight", async () => {
+  await show();
+  const tab = vi.spyOn(document, "visibilityState", "get").mockReturnValue("hidden");
+  comes();
+  await says("kiaora");
+  await scrollToIt();
+  expect(texts()).toContain("The third");
+  expect(world.changes).toEqual([]);
+
+  tab.mockReturnValue("visible");
+  await after(() => document.dispatchEvent(new Event("visibilitychange")));
+  expect(world.changes).toEqual([]);
+  await scrollToIt();
+  expect(world.changes).toHaveLength(1);
+});
+
 test("a move covers a new message only once the user has scrolled to it", async () => {
   await show();
   comes();

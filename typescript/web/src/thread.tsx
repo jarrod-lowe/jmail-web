@@ -173,8 +173,19 @@ function Messages({
       },
       { rootMargin: `9999999px 0px -${covered}px 0px`, threshold: 0.9 },
     );
-    watcher.observe(heading);
-    return () => watcher.disconnect();
+    // Nothing is in sight in a tab that nobody can see. Watching again says at once whether it is by now.
+    const watch = () => {
+      watcher.disconnect();
+      if (document.visibilityState === "visible") {
+        watcher.observe(heading);
+      }
+    };
+    watch();
+    document.addEventListener("visibilitychange", watch);
+    return () => {
+      document.removeEventListener("visibilitychange", watch);
+      watcher.disconnect();
+    };
   }, [isNew, newest, onSaw]);
   const cardRef = (place: number) => {
     if (place >= count && place === list.length - 1) {
