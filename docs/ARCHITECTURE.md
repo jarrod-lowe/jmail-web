@@ -75,9 +75,9 @@ on core's API, which needs no login. `web` is this client's name there. Any othe
 - **So far the inbox is kept only in memory,** and nothing of it is saved on the device. It comes with
   `GET /v1/startup`, when the app opens, when the user comes back to it, and when they press "Refresh" (the owner,
   2026-12-31).
-- **It is fetched again every 30 seconds too, while its tab can be seen** (the owner, 2026-12-31). Core's [live
-  updates](https://github.com/jarrod-lowe/jmail-core/blob/main/docs/design/architecture/PROTOCOL.md#live-updates) are to
-  replace that. None of these touches a thread that is open: it is fetched once, when it opens.
+- **It is fetched again every 30 seconds too, while its tab can be seen** (the owner, 2026-12-31). [Web
+  7](PLAN.md#the-steps) removes that, when core's live updates tell the page of changes.
+- **None of these touches a thread that is open:** it is fetched once, when it opens.
 - **A thread has an address of its own,** `/threads/<account>/<thread>`, with only IDs in it (the owner, 2026-12-31). So
   Back, a reload and a new tab work as on any site. The page's title stays "jmail", as the browser saves titles in its
   history.

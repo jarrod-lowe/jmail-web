@@ -60,7 +60,10 @@ export interface Session {
   logOut: () => Promise<void>;
 }
 
-/** How often an inbox that somebody is looking at is asked for again, until core tells of new mail by itself. */
+/**
+ * How often an inbox that somebody is looking at is asked for again.
+ * REMOVE IN WEB 7, when core tells the page of changes. Coming back to the page still asks.
+ */
 const CHECK_EVERY = 30_000;
 /** Marks a page in the browser's history that has the inbox before it. */
 const FROM_INBOX = "from the inbox";
