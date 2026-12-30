@@ -56,8 +56,8 @@ emails](../tools/attack-emails/README.md) did nothing in Chromium.
 **Web 5 is built, and not yet proved in `test`** (2026-12-31). In Chromium, with invented mail, nothing remote loaded before
 the button was pressed. Opening a PDF, and saving another file, still have to be tried in Safari.
 
-**Web 7 is built, and not yet proved in `test`** (2026-12-31). It was tried in Chromium with stand-ins for core and AppSync.
-**The deploy needs core 10.3 in `test` first,** as it stops without the address for live updates in core's answer.
+**Web 7 works in `test`** (2026-12-31): when the owner moved a thread on one device, the other followed at once. How long a
+new email takes is still [to be measured](BACKLOG.md#check-how-long-an-email-takes-to-show).
 
 **A new message shows in a [thread that is open](ARCHITECTURE.md#a-thread-that-is-open)** (built 2026-12-31, and not yet
 proved in `test`). In Chromium it was added at the bottom of a thread longer than the screen, with nothing above it moved
