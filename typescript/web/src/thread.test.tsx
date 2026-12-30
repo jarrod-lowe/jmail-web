@@ -9,6 +9,7 @@ import { ThreadPage } from "./thread";
 const nothing = () => undefined;
 const again = vi.fn<() => void>();
 const onBody = vi.fn<Session["body"]>();
+const onLinks = vi.fn<Session["links"]>();
 const onTrust = vi.fn<Session["trust"]>();
 const onMove = vi.fn<(place: string) => void>();
 const canMoveTo = new Set(["now", "listen", "desk", "think", "archive", "trash", "spam"]);
@@ -17,6 +18,7 @@ const onUnread = vi.fn<() => void>();
 beforeEach(() => {
   again.mockReset();
   onBody.mockReset();
+  onLinks.mockReset();
   onTrust.mockReset();
   onUnread.mockReset();
   onMove.mockReset();
@@ -34,6 +36,7 @@ function showState(open: OpenThread, subject?: string, { path = "/", here = "inb
       onList={nothing}
       onAgain={again}
       onBody={onBody}
+      onLinks={onLinks}
       onTrust={onTrust}
       onUnread={onUnread}
       onMove={onMove}
@@ -137,7 +140,7 @@ test("a suspect message says nothing before the user asks, and keeps its warning
     }),
   ]);
   expect(container.textContent).toContain(
-    "This may be spam or a forgery. Don’t trust who it says it is from, or its links.",
+    "This may be spam or a forgery. Don’t trust who it says it is from, or its links or files.",
   );
   expect(container.textContent).toContain("someone@example.com");
   expect(container.textContent).not.toContain("bill.pdf");
@@ -149,12 +152,17 @@ test("a suspect message says nothing before the user asks, and keeps its warning
   expect(screen.queryByRole("button", { name: "Show it anyway" })).toBeNull();
 });
 
-test("a suspect message that came with its body doesn't have it in the page", () => {
-  const { container } = show([
-    message({ suspect: true, content: says("Pay now", { html: "<p>Pay now</p>" }) }),
-  ]);
+test("a suspect message that came with its body doesn't have it in the page, nor asks for links", async () => {
+  onLinks.mockResolvedValue(["https://files.example.com/a"]);
+  const html = '<p>Pay now</p><img data-file="a"><img data-remote-src="https://example.org/a.png">';
+  const { container } = show([message({ suspect: true, content: says("Pay now", { html }) })]);
   expect(container.innerHTML).not.toContain("Pay now");
   expect(container.querySelector("iframe")).toBeNull();
+  expect(screen.queryByRole("button", { name: "Show pictures" })).toBeNull();
+  expect(onLinks).not.toHaveBeenCalled();
+  await press("Show it anyway");
+  expect(onLinks).toHaveBeenCalledTimes(1);
+  expect(screen.getByRole("button", { name: "Show pictures" })).toBeTruthy();
 });
 
 test.each([
@@ -215,16 +223,6 @@ const file = (
 
 test.each<[string, Partial<Message>, string]>([
   ["nothing", { files: [file("raw"), file("inline", "logo.png")] }, ""],
-  [
-    "one file",
-    { files: [file("attachment", "a.pdf")] },
-    "1 file: a.pdf. Files can’t be opened yet.",
-  ],
-  [
-    "a file with no name",
-    { files: [file("attachment", "a.pdf"), file("attachment")] },
-    "2 files: a.pdf, a file with no name. Files can’t be opened yet.",
-  ],
   ["a cut", { truncated: true }, "This message is too long to show in full."],
   [
     "a cut body",
@@ -237,11 +235,6 @@ test.each<[string, Partial<Message>, string]>([
     "This message is too long to show in full.",
   ],
   ["a loss", { lossy: true }, "Some of this message couldn’t be read."],
-  [
-    "pictures",
-    { content: says("Hi", { html: '<img data-file="a">' }) },
-    "Pictures aren’t shown yet.",
-  ],
 ])("it says what isn't there: %s", (_name, changes, expected) => {
   show([message({ fileCount: changes.files?.length ?? 0, ...changes })]);
   expect(document.querySelector(".notes")?.textContent).toBe(expected);

@@ -50,8 +50,11 @@ read a real email with a passkey on a phone and a Mac.
 **Web 3 is done** (2026-12-31): the owner's real inbox showed on a phone and a Mac, and so did a new email. Web 2 is done
 once the owner is still logged in the next day.
 
-**Web 4 is built, and not yet proved** (2026-12-31). A [set of attack emails](../tools/attack-emails/README.md) did nothing
-in Chromium. The owner tries real email on a phone and a Mac, which also tries Safari, once it is in `test`.
+**Web 4 is done** (2026-12-31): the owner read real email in `test`, on a phone and a Mac. A [set of attack
+emails](../tools/attack-emails/README.md) did nothing in Chromium.
+
+**Web 5 is built, and not yet proved in `test`** (2026-12-31). In Chromium, with invented mail, nothing remote loaded before
+the button was pressed. Opening a PDF, and saving another file, still have to be tried in Safari.
 
 **Web 7 is built, and not yet proved** (2026-12-31). It was tried in Chromium with stand-ins for core and AppSync. **It must
 not be merged before core 10.3 is in `test`,** as the deploy stops without the address for live updates in core's answer. That

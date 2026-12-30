@@ -107,6 +107,8 @@ export interface Session {
   again: () => Promise<void>;
   /** Gets what a message of an account says. */
   body: (account: string, message: Message) => Promise<Body>;
+  /** Gets links to files of a message of an account, or nothing for a file that is gone. */
+  links: Core["links"];
   /** The user chose to see a suspect message of the open thread. */
   trust: (message: Message) => void;
   /** Marks the open thread unread, and leaves it. */
@@ -611,6 +613,19 @@ export function createSession(page: Document, browser: Browser): Session {
     }
   }
 
+  async function links(...wanted: Parameters<Core["links"]>): ReturnType<Core["links"]> {
+    if (!jmail) {
+      throw new LoginEnded();
+    }
+    const turn = turns.screen;
+    try {
+      return await jmail.core.links(...wanted);
+    } catch (error) {
+      endIfRefused(error, turn);
+      throw error;
+    }
+  }
+
   async function logIn(): Promise<void> {
     const show = begin();
     try {
@@ -666,6 +681,7 @@ export function createSession(page: Document, browser: Browser): Session {
     goToList,
     again: arrive,
     body,
+    links,
     trust,
     markUnread,
     move: (at, thread, place) => move(at, thread, place),

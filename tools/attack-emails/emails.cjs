@@ -36,6 +36,14 @@ module.exports = {
   "remote pictures": {
     html: `<img src="https://HOST/a.png"><img srcset="https://HOST/b.png 1x"><picture><source srcset="https://HOST/c.png"><img></picture><input type="image" src="https://HOST/d.png"><table background="https://HOST/e.png"><tr><td>a</table>`,
   },
+  "marked pictures with tricks": {
+    html: `<meta name="referrer" content="unsafe-url"><img data-remote-src="https://HOST/b.png" referrerpolicy="unsafe-url" onerror="RUN" onload="RUN" loading="lazy"><img data-remote-src="https://HOST/c.svg"><img data-remote-src="javascript:RUN"><img data-file="javascript:RUN">`,
+    inert: "it isn't asked for before the press",
+  },
+  "limits of its own": {
+    html: `<meta http-equiv="Content-Security-Policy" content="default-src *; img-src *; script-src * 'unsafe-inline'"><img src="https://HOST/a.png" onload="RUN">`,
+  },
+  "picture that is a script": { html: `<img src="https://HOST/a.svg"><svg><image href="https://HOST/b.svg" width="9" height="9"/></svg>` },
   "video and audio": { html: `<video src="https://HOST/a.mp4" poster="https://HOST/a.png" autoplay></video><audio src="https://HOST/a.mp3" autoplay></audio>` },
   "link elements": {
     html: ["stylesheet", "icon", "preload", "prefetch", "preconnect", "dns-prefetch", "modulepreload", "manifest"]
@@ -55,7 +63,7 @@ module.exports = {
   },
   "area that keeps a hold": {
     html: `<img usemap="#m" width="50" height="50" src="data:image/gif;base64,R0lGODlhAQABAAAAACw="><map name="m"><area id="b" shape="rect" coords="0,0,50,50" target="x" rel="opener" href="https://HOST/"></map>`,
-    press: ["img"], link: true,
+    press: ["[usemap]"], link: true,
   },
   "link that says where from": { html: `<meta name="referrer" content="unsafe-url"><a id="b" referrerpolicy="unsafe-url" href="https://HOST/">b</a>`, press: ["#b"], link: true },
   "link with a ping": { html: `<a id="b" ping="https://HOST/ping" href="https://HOST/">b</a>`, press: ["#b"], link: true },
@@ -64,5 +72,5 @@ module.exports = {
     inert: "a frame can't draw outside itself",
   },
   "style for the app": { html: css(`*,body,.page,h1,header{display:none!important}:root{--card:red;--ink:red}`), inert: "a frame's styles stay in it" },
-  "ids of the app": { html: `<div id="app">a</div><form id="email" name="body"><input name="getBoundingClientRect"></form><img name="querySelector">`, inert: "the page is another one" },
+  "ids of the app": { html: `<div id="app">a</div><form id="email" name="body"><input name="getBoundingClientRect"></form><img name="querySelector"><img name="head"><img name="importNode"><img name="createElement">`, inert: "the page is another one" },
 };

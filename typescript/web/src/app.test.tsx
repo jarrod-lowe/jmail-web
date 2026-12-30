@@ -510,6 +510,17 @@ test("a message can find that core refuses the account", async () => {
   expect(title()).toBe("This login has no jmail account");
 });
 
+test("asking for links can find that the login has ended", async () => {
+  world.lifetime = 0;
+  await showInbox();
+  const file = { id: "a", role: "attachment" as const, name: "a.xlsx", mediaType: "a/b", size: 1 };
+  world.reads.set("kiaora", { ...reading(), messages: [message({ files: [file], fileCount: 1 })] });
+  await follow(/Kia ora/);
+  world.next.set("/oauth2/token", () => Response.json({ error: "invalid_grant" }, { status: 400 }));
+  await press(/^a.xlsx/);
+  expect(screen.getByRole("alert").textContent).toBe("Your login has ended. Log in again.");
+});
+
 test("a thread that comes late doesn't take the place of the inbox", async () => {
   const tab = await showInbox();
   const answer = later(CALL, reading());

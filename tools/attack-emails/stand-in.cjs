@@ -11,6 +11,7 @@ const APP = "https://app.example.com";
 const API = "https://api.example.com";
 const PAGES = "https://login.example.com";
 const LIVE = "wss://live.example.com";
+const FILES = "https://files.example.com";
 const BUILT = path.join(__dirname, "../../.rdk/typescript/web");
 const SETTINGS = {
   api: API,
@@ -45,9 +46,28 @@ const account = (threads = [], more = false) => ({
   liveChannel: "/madeup-live/changes/home",
 });
 
-/** `mail` has `accounts`, `reads` (threads by ID) and `bodies` (by message ID). `change` may alter a file of the app's. */
-async function start({ mail, change = (_name, text) => text, browser: options = {} }) {
+const DOT = {
+  type: "image/png",
+  body: Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==", "base64"),
+};
+/** A drawing that tries to call home, as no picture may. */
+const svg = (host) => ({
+  type: "image/svg+xml",
+  body: `<svg xmlns="http://www.w3.org/2000/svg" width="9" height="9" onload="fetch('https://${host}/ran')"><script>fetch('https://${host}/ran')</script><image href="https://${host}/in-svg.png"/></svg>`,
+});
+// As core's disposition.go has it.
+const INLINE = ["image/png", "image/jpeg", "image/gif", "image/webp", "application/pdf"];
+
+/**
+ * `mail` has `accounts`, `reads` (threads by ID) and `bodies` (by message ID). `files` has what core keeps, by the ID of
+ * the file, and `web` the pictures of others, by their address without the https. `slow` is how many ms core takes to
+ * give links. `channel` picks the browser: "chromium" is the whole one, which shows a PDF. `change` may alter a file of the app's.
+ */
+async function start({ mail, files = {}, web = {}, slow = 0, channel, change = (_name, text) => text, browser: options = {} }) {
   const seen = [];
+  /** What was asked of core's files, and what links were asked for. */
+  const fetched = [];
+  const linked = [];
   const work = fs.mkdtempSync(path.join(os.tmpdir(), "attack-emails-"));
   execFileSync("openssl", ["req", "-x509", "-newkey", "rsa:2048", "-nodes", "-days", "2", "-subj", "/CN=example.com",
     "-keyout", `${work}/key`, "-out", `${work}/cert`], { stdio: "ignore" });
@@ -57,7 +77,7 @@ async function start({ mail, change = (_name, text) => text, browser: options = 
     const send = (status, body, headers = {}) => response.writeHead(status, headers).end(body);
     const json = (body) =>
       send(body ? 200 : 404, JSON.stringify(body ?? {}), {
-        "content-type": "application/json", "access-control-allow-origin": APP, "access-control-allow-headers": "authorization",
+        "content-type": "application/json", "access-control-allow-origin": APP, "access-control-allow-headers": "authorization, content-type",
       });
     if (at.origin === APP) {
       if (at.pathname === "/settings.json") return send(200, JSON.stringify(SETTINGS), { "content-type": "application/json" });
@@ -79,11 +99,33 @@ async function start({ mail, change = (_name, text) => text, browser: options = 
       if (request.method === "OPTIONS") return json({});
       const [, , , account, kind, id] = at.pathname.split("/");
       if (!account) return json({ accounts: mail.accounts, places });
+      if (kind === "files:link" && request.method === "POST" && request.headers["content-type"] === "application/json") {
+        let text = "";
+        request.on("data", (part) => (text += part)).on("end", () => {
+          const wanted = JSON.parse(text).files;
+          linked.push(...wanted);
+          setTimeout(() => json({
+            files: wanted.map(({ message, file }) =>
+              ({ message, file, ...(files[file] ? { url: `${FILES}/${message}/${file}?made=${linked.length}` } : { problem: "notFound" }) })),
+            expiresAt: new Date(Date.now() + 600_000).toISOString(),
+          }), slow);
+        });
+        return undefined;
+      }
       return json(kind === "threads" ? mail.reads[id] : mail.bodies?.[id]);
+    }
+    if (at.origin === FILES) {
+      const { type, body, name } = files[at.pathname.split("/")[2]] ?? { type: "text/plain", body: "" };
+      fetched.push({ path: at.pathname, referrer: request.headers.referer });
+      return send(200, body, {
+        "content-type": type, "content-disposition": `${INLINE.includes(type) ? "inline" : "attachment"}; filename="${name}"`,
+      });
     }
     // There are no live updates here, and the app goes on without them.
     if (at.host === new URL(LIVE).host) return send(404, "");
-    seen.push({ host: at.host, path: at.pathname + at.search, referrer: request.headers.referer });
+    seen.push({ host: at.host, path: at.pathname + at.search, referrer: request.headers.referer, as: request.headers["sec-fetch-dest"] });
+    const picture = web[at.host + at.pathname] ?? (/\.png$/.test(at.pathname) ? DOT : /\.svg$/.test(at.pathname) ? svg(at.host) : undefined);
+    if (picture) return send(200, picture.body, { "content-type": picture.type });
     // A page that opens tries to take the app elsewhere.
     return send(200, "<!doctype html><title>Elsewhere</title><script>try{opener.top.location='https://taken.evil.example/'}catch{}</script>",
       { "content-type": "text/html", "access-control-allow-origin": "*" });
@@ -91,6 +133,7 @@ async function start({ mail, change = (_name, text) => text, browser: options = 
   const server = https.createServer({ key: fs.readFileSync(`${work}/key`), cert: fs.readFileSync(`${work}/cert`) }, answer);
   await new Promise((done) => server.listen(0, "127.0.0.1", done));
   const browser = await chromium.launch({
+    ...(channel && { channel }),
     // Nothing leaves this computer, so there is no proxy to go through.
     env: Object.fromEntries(Object.entries(process.env).filter(([name]) => !/_proxy$/i.test(name))),
     args: [`--host-resolver-rules=MAP * 127.0.0.1:${server.address().port}`, "--no-proxy-server", `--log-net-log=${work}/net.json`],
@@ -100,7 +143,7 @@ async function start({ mail, change = (_name, text) => text, browser: options = 
     if (location.origin === "https://app.example.com" && self === top) localStorage["jmail.login"] ??= "r";
   });
   return {
-    seen, context,
+    seen, fetched, linked, context,
     /** Closes all, and gives the browser's own record of what its network did. */
     stop: async () => {
       await browser.close();
@@ -112,4 +155,4 @@ async function start({ mail, change = (_name, text) => text, browser: options = 
   };
 }
 
-module.exports = { start, account, listed, message, APP };
+module.exports = { start, account, listed, message, APP, DOT };

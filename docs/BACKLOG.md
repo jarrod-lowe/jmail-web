@@ -24,3 +24,19 @@ page that is already open, with nobody touching the page.
 - **Seen on 2026-12-31, from the logs of one email:** about 5 seconds from when `ses-mail` first handled it until core had
   it. The page then waited up to 30 seconds more, until its next check.
 - **Measure it again** once live updates, which replace that check, are in `test`.
+
+## Always show pictures from this sender
+
+**Not now** (the owner, 2026-12-31). A choice beside "Show pictures", so that the user isn't asked again for a sender they
+trust.
+
+- **It waits for core,** which has nowhere to keep the choice. Kept only on the device, it would be lost at logout.
+- **Proposed: only for email that core has verified,** as anybody can write an address.
+
+## Previews of attached photos
+
+**Not now.** Small pictures of attached photos, in place of rows with only their names.
+
+- **It waits for step 10.7 in [core's
+  plan](https://github.com/jarrod-lowe/jmail-core/blob/main/docs/design/IMPLEMENTATION-PLAN.md),** which makes small copies.
+  Without them, a page would fetch each whole photo.

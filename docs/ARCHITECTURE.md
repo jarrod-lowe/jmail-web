@@ -1,8 +1,9 @@
 # Architecture
 
 How the web app is built, delivered and connected to `jmail-core`. **Agreed with the owner on 2026-12-30.** Only
-the login, the lists, live updates, reading a thread, marking it read or unread, and moving it are built. **[The first
-version](PLAN.md) has only part of it:** no local store, sync, service worker or offline use. Which domain names to use is still open, and until then the app is at the
+the login, the lists, live updates, reading a thread with its pictures and files, marking it read or unread, and moving it
+are built. **[The first version](PLAN.md) has only part of it:** no local
+store, sync, service worker or offline use. Which domain names to use is still open, and until then the app is at the
 address that AWS gives it.
 [RDK-REQUIREMENTS.md](RDK-REQUIREMENTS.md) has what this needs from rdk.
 
@@ -165,30 +166,60 @@ npm_config_before=2026-09-01 npm_config_ignore_scripts=true npx --yes -p openapi
 ### Showing an email
 
 Core gives [HTML that is safe by itself](https://github.com/jarrod-lowe/jmail-core/blob/main/docs/design/architecture/EMAIL.md#parsing).
-The frame is a second defence. It is a file of its own, `typescript/web/public/email.html`, and the app writes each email's
-HTML into one. The owner agreed on 2026-12-31 that:
+The frame is a second defence. It shows a small file of its own, and the app writes each email's HTML into one. The owner
+agreed on 2026-12-31 that:
 
 - **An email shows at its full height,** so a thread scrolls as one page. For that, the app has to measure what is in the
   frame, so the sandbox has `allow-same-origin`. **It never has `allow-scripts`,** as the two together would be no sandbox.
-  Tried in Chromium: the page got the height, and scripts in the email didn't run. To be tried in Safari.
-- **The frame has limits of its own,** in a policy that allows styles in the email and the pictures that are in its HTML, and nothing
-  else. Web 5 adds the pictures from core's files.
-- **Nothing remote loads until the user presses "Show pictures",** which is for that email only. It tells the sender that
-  the email was opened.
-- **The app's own page never allows pictures from outside.** In Web 5 only the frame does. This supersedes, on the same
+  Scripts in the email didn't run in Chromium, and the owner tried the frame in Safari on a phone and a Mac.
+- **The frame has limits of its own,** in a policy that allows styles in the email, and pictures as below, and nothing
+  else.
+- **The app's own page never allows pictures from outside.** Only the frame does. This supersedes, on the same
   day, "the page itself has to allow pictures from any `https` address, as a frame can't be given more than its page has".
   That is so for a frame whose HTML is in the page (`srcdoc`), but not for one that shows a file of its own. Tried in
   Chromium: the page's policy only has to allow the frame, with `frame-src 'self'`.
 - **Links open in a new tab,** which gets no hold on the app and isn't told where it came from.
 - **An email with colours of its own is on white in dark mode too,** unless it has a dark version. Any other takes the app's
   colours.
-- **A message that core calls `suspect` stays shut behind a warning.** Its HTML isn't in the page until the user asks.
+- **A message that core calls `suspect` stays shut behind a warning.** Its HTML isn't in the page until the user asks, nor
+  are its files, and no links to them are asked for.
+
+#### Pictures
+
+Agreed with the owner on 2026-12-31.
+
+| What shows | The frame's file, in `typescript/web/public/` | Pictures may come from |
+| --- | --- | --- |
+| No pictures | `email.html` | The email's own HTML |
+| Those that came with the email | `email-pictures.html`, narrowed by the app | The same, and the address of core's links |
+| All, after "Show pictures" | `email-pictures.html` | Any `https` address |
+
+- **Pictures that came with the email show by themselves,** as core has them and the sender learns nothing. The text doesn't
+  wait for their links. If the links don't come, the email can still be read, and the user can try again.
+- **Pictures from anywhere else load only after "Show pictures",** which is for that email only, until the thread is left. It
+  tells the sender that the email was opened. An `http` address is changed to `https`.
+- **The browser refuses the rest, and not only the app.** For the middle row, the app adds a second policy to the frame before
+  it writes the email. A page keeps to all its policies, so this can only take away. It repeats `default-src 'none'`, as
+  Chromium otherwise lets a `prefetch` link go wherever any picture may.
+- **The app takes `meta` and `link` elements out of the email.** Core gives none. After "Show pictures", they could say where
+  the pictures are shown, or fetch something as if it were one.
+- **Another file means another frame.** A new address in the same frame would be one more step for the Back button. The new
+  frame starts as high as the last, so the page doesn't jump.
+- **After "Show pictures", a style could load a background picture too,** if core ever left one in. By then the sender knows.
+
+#### Files
+
+- **Attached files are listed under the email,** and core gives [a new
+  link](https://github.com/jarrod-lowe/jmail-core/blob/main/docs/design/architecture/PROTOCOL.md#files) at each press, as one
+  lasts 10 minutes at most.
+- **PDF, PNG, JPEG, GIF and WebP open in a new tab,** with no hold on the app. The tab opens empty during the press, as Safari
+  allows no other time, and then goes to the link. Core has the browser save every other type.
 
 **A height that goes by the frame's own** (`vh`) could make the two chase each other for ever. The app notices that, and lets
 the email scroll inside its frame instead.
 
-[tools/attack-emails](../tools/attack-emails/README.md) shows hostile emails in the built app, and proves that they do
-nothing.
+[tools/attack-emails](../tools/attack-emails/README.md) shows hostile emails in the built app, in each of these frames, and
+proves that they do nothing. It also proves what the user sees of pictures and files.
 
 ## Offline
 

@@ -1,5 +1,5 @@
 import { expect, test } from "vitest";
-import { traits } from "./email";
+import { remoteAddress, traits } from "./email";
 
 const sheet = (css: string) =>
   `<div><div><style>@scope{${css}}</style><div class="mail-body">Hi</div></div></div>`;
@@ -29,10 +29,29 @@ test.each<[string, string]>([
   expect(traits(html).paper).toBe(false);
 });
 
-test("it says whether there are pictures that aren't shown", () => {
-  expect(traits('<img data-remote-src="https://example.com/a.png">').pictures).toBe(true);
-  expect(traits('<img data-file="a">').pictures).toBe(true);
-  expect(traits('<p>data-file</p><img src="data:image/png;base64,AA"><img alt="a">').pictures).toBe(
-    false,
-  );
+test("it says which files are pictures in it, each once", () => {
+  const html =
+    '<img data-file="b"><img data-file="a"><img data-file="b"><p data-file="c">data-file</p>';
+  expect(traits(html).attached).toEqual(["b", "a"]);
+  expect(traits('<img src="data:image/png;base64,AA"><img alt="a">').attached).toEqual([]);
+});
+
+const remote = (address: string) => {
+  const picture = document.createElement("img");
+  picture.setAttribute("data-remote-src", address);
+  return picture;
+};
+
+test.each<[string, string | undefined]>([
+  ["https://example.com/a.png?b=c", "https://example.com/a.png?b=c"],
+  ["http://example.com/a.png", "https://example.com/a.png"],
+  ["ftp://example.com/a.png", undefined],
+  ["javascript:alert(1)", undefined],
+  ["data:image/png;base64,AA", undefined],
+  ["/v1/startup", undefined],
+  ["", undefined],
+])("a remote picture at %s", (address, expected) => {
+  expect(remoteAddress(remote(address))).toBe(expected);
+  expect(traits(remote(address).outerHTML).remote).toBe(expected !== undefined);
+  expect(traits('<img data-file="a">').remote).toBe(false);
 });

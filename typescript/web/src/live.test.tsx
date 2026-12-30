@@ -73,6 +73,7 @@ const newMail = (subject = "Ata mārie") => {
   world.accounts = [account({ threads: [thread({ subject })] })];
 };
 const leaveTab = () => vi.spyOn(page, "visibilityState", "get").mockReturnValue("hidden");
+const cards = () => screen.getAllByRole("button", { name: /^Move: / }).length;
 const two = () => [account(), account({ id: "club" })];
 const connections = () => world.live.sockets.length;
 
@@ -185,7 +186,6 @@ test("the user's own move comes back as a message, which undoes nothing on the s
   await press("Move: Bill");
   await press("Desk");
   const seen: string[] = [];
-  const cards = () => screen.getAllByRole("button", { name: /^Move: / }).length;
   const watcher = new MutationObserver(() => seen.push(String(cards())));
   watcher.observe(document.body, { subtree: true, childList: true, attributes: true });
   // The message comes before the answer, and what is fetched for it is from before the change.
