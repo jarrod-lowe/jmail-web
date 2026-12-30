@@ -31,6 +31,7 @@ export function thread(changes: Partial<Thread> = {}): Thread {
     count: 1,
     types: [{ type: "email", count: 1 }],
     place: "inbox",
+    labels: [],
     ...changes,
   };
 }
@@ -373,28 +374,32 @@ export function services() {
 
   /** Changes a thread wherever it is, as core does. */
   function modify(at: string, change: ThreadChange) {
-    const { id } = change;
+    const { id, place, read, seen = "" } = change;
     const known = world.reads.get(id);
     const all = [...sweepOf(at), ...(world.elsewhere.get(at) ?? [])];
     const before = all.find((each) => each.id === id) ?? known?.thread;
     if (!before) {
       return { id, problem: "notFound" };
     }
-    if ("place" in change && Date.parse(before.lastAt) > Date.parse(change.seen)) {
+    // Without `seen` it isn't moved either.
+    if (place !== undefined && !(Date.parse(before.lastAt) <= Date.parse(seen))) {
       return { id, thread: before, problem: "conflict" };
     }
-    const now =
-      "read" in change ? { ...before, unread: !change.read } : { ...before, place: change.place };
+    const now = {
+      ...before,
+      place: place ?? before.place,
+      unread: read === undefined ? before.unread : !read,
+    };
     if (known) {
       world.reads.set(id, { ...known, thread: now });
     }
     const after = all.map((each) => (each.id === id ? now : each));
     world.elsewhere.set(
       at,
-      after.filter(({ place }) => place !== "inbox"),
+      after.filter((one) => one.place !== "inbox"),
     );
     const sweep = after
-      .filter(({ place }) => place === "inbox")
+      .filter((one) => one.place === "inbox")
       .toSorted((a, b) => Date.parse(b.lastAt) - Date.parse(a.lastAt));
     const unread = sweep.filter((each) => each.unread).length;
     world.accounts = world.accounts.map((one) =>
