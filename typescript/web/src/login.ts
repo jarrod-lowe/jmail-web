@@ -16,7 +16,7 @@ export interface Browser {
   /** Runs the work once nobody else has the lock of that name, in any tab. */
   locks: { request: <T>(name: string, work: () => Promise<T>) => Promise<T> };
   location: Pick<Location, "href" | "origin" | "pathname" | "assign" | "replace">;
-  history: Pick<History, "replaceState">;
+  history: Pick<History, "state" | "replaceState" | "pushState" | "back">;
   events: Pick<Window, "addEventListener">;
 }
 

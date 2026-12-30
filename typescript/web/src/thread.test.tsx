@@ -1,0 +1,281 @@
+import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
+import { afterEach, beforeEach, expect, test, vi } from "vitest";
+import type { Body, Message } from "./core";
+import { message, thread } from "./fakes";
+import type { OpenThread, Session } from "./session";
+import { ThreadPage } from "./thread";
+
+const nothing = () => undefined;
+const again = vi.fn<() => void>();
+const onBody = vi.fn<Session["body"]>();
+
+beforeEach(() => {
+  again.mockReset();
+  onBody.mockReset();
+});
+afterEach(cleanup);
+
+function showState(open: OpenThread, subject?: string) {
+  return render(
+    <ThreadPage
+      open={open}
+      subject={subject}
+      onInbox={nothing}
+      onAgain={again}
+      onBody={onBody}
+      onLogOut={nothing}
+    />,
+  );
+}
+
+/** The newest is first, as core gives them. */
+function show(messages: Message[], { more = false, subject = "Hello" } = {}) {
+  const read = { thread: thread({ subject }), messages, more };
+  return showState({ account: "home", thread: "abc", state: "shown", read, now: new Date() });
+}
+
+const says = (text: string, more: Partial<Body> = {}) => ({
+  version: "1",
+  body: { text, ...more },
+});
+const from = (name: string, value = "someone@example.com") => [
+  { role: "from" as const, kind: "email", value, name },
+];
+const cards = () => screen.getAllByRole("article");
+const toggles = () =>
+  within(screen.getByRole("main"))
+    .getAllByRole("button")
+    .filter((one) => one.hasAttribute("aria-expanded"));
+const opened = () => toggles().map((one) => one.getAttribute("aria-expanded") === "true");
+const only = () => cards()[0]?.textContent ?? "";
+const press = (name: string | RegExp) =>
+  act(async () => {
+    fireEvent.click(screen.getByRole("button", { name }));
+  });
+
+test("the oldest is on top, and the newest and the unread ones that came with a body are open", () => {
+  show([
+    message({ participants: from("Newest"), content: says("five") }),
+    message({ participants: from("Not here"), read: false, content: { version: "1" } }),
+    message({ participants: from("Unread"), read: false, content: says("three") }),
+    message({ participants: from("Mine"), read: false, direction: "out", content: says("two") }),
+    message({ participants: from("Oldest"), content: says("one") }),
+  ]);
+  expect(cards().map((one) => one.querySelector(".names")?.textContent)).toEqual([
+    "Oldest",
+    "You",
+    "Unread",
+    "Not here",
+    "Newest",
+  ]);
+  expect(opened()).toEqual([false, false, true, false, true]);
+  expect(screen.queryByText("one")).toBeNull();
+  expect(screen.getByText("three")).toBeTruthy();
+  expect(onBody).not.toHaveBeenCalled();
+});
+
+test("a message opens and closes, and is fetched only the first time", async () => {
+  onBody.mockResolvedValue({ text: "From long ago" });
+  const old = message({ participants: from("Oldest"), content: { version: "1" } });
+  show([message(), old]);
+  expect(within(cards()[0] ?? document.body).queryByText("someone@example.com")).toBeNull();
+  await press(/^Oldest/);
+  expect(onBody.mock.calls).toEqual([["home", old]]);
+  expect(screen.getByText("From long ago")).toBeTruthy();
+  await press(/^Oldest/);
+  expect(screen.queryByText("From long ago")).toBeNull();
+  await press(/^Oldest/);
+  expect(screen.getByText("From long ago")).toBeTruthy();
+  expect(onBody).toHaveBeenCalledTimes(1);
+});
+
+test("a newest message with its body left out is fetched by itself, and can be tried again", async () => {
+  onBody.mockRejectedValueOnce(new Error("no network")).mockResolvedValue({ text: "At last" });
+  await act(async () => {
+    show([message({ content: { version: "1", leftOut: true } })]);
+  });
+  expect(screen.getByRole("alert").textContent).toContain("Couldn’t get this message.");
+  await press("Try again");
+  expect(screen.getByText("At last")).toBeTruthy();
+  expect(screen.queryByRole("alert")).toBeNull();
+});
+
+test("a suspect message says nothing before the user asks, and keeps its warning", async () => {
+  onBody.mockResolvedValue({ text: "Pay now" });
+  const { container } = show([
+    message({
+      suspect: true,
+      senderVerified: "no",
+      content: { version: "1", leftOut: true },
+      files: [{ id: "a", role: "attachment", mediaType: "a/b", size: 1, name: "bill.pdf" }],
+    }),
+  ]);
+  expect(container.textContent).toContain(
+    "This may be spam or a forgery. Don’t trust who it says it is from, or its links.",
+  );
+  expect(container.textContent).toContain("someone@example.com");
+  expect(container.textContent).not.toContain("bill.pdf");
+  expect(container.textContent).not.toContain("couldn’t confirm");
+  expect(onBody).not.toHaveBeenCalled();
+  await press("Show it anyway");
+  expect(screen.getByText("Pay now")).toBeTruthy();
+  expect(container.textContent).toContain("This may be spam or a forgery.");
+  expect(screen.queryByRole("button", { name: "Show it anyway" })).toBeNull();
+});
+
+test("a suspect message that came with its body doesn't have it in the page", () => {
+  const { container } = show([
+    message({ suspect: true, content: says("Pay now", { html: "<p>Pay now</p>" }) }),
+  ]);
+  expect(container.innerHTML).not.toContain("Pay now");
+  expect(container.querySelector("iframe")).toBeNull();
+});
+
+test.each([
+  ["in", "yes", false],
+  ["in", "no", true],
+  ["in", "unknown", true],
+  ["out", "unknown", false],
+] as const)("%s, sender verified: %s", (direction, senderVerified, warned) => {
+  show([message({ direction, senderVerified })]);
+  expect(only().includes("We couldn’t confirm that this address sent it.")).toBe(warned);
+  expect(opened()).toEqual([true]);
+});
+
+const to = (...values: string[]) => [
+  ...from("Someone"),
+  ...values.map((value) => ({ role: "to" as const, kind: "email", value })),
+];
+
+test.each<[string, Partial<Message>, string]>([
+  ["you", { participants: to("Sam@example.com"), participantCount: 2 }, "to you"],
+  [
+    "you, by a list",
+    { participants: to("list@example.com"), participantCount: 2 },
+    "to you, list@example.com",
+  ],
+  [
+    "you and others",
+    { participants: to("a@b.c", "sam@example.com"), participantCount: 3 },
+    "to you, a@b.c",
+  ],
+  [
+    "very many",
+    { participants: to("1@b.c", "2@b.c", "3@b.c", "4@b.c", "5@b.c"), participantCount: 206 },
+    "to you, 1@b.c, 2@b.c, 3@b.c and 202 more",
+  ],
+  [
+    "somebody else",
+    { participants: to("a@b.c"), participantCount: 2, deliveredTo: [], direction: "out" },
+    "to a@b.c",
+  ],
+])("it says who a message went to: %s", (_name, changes, expected) => {
+  show([message(changes)]);
+  const lines = [...document.querySelectorAll(".addresses p")].map((one) => one.textContent);
+  expect(lines).toEqual(["someone@example.com", expected]);
+});
+
+const file = (
+  role: "raw" | "attachment" | "inline" | "body",
+  name?: string,
+  mediaType = "a/b",
+) => ({
+  id: "a",
+  role,
+  mediaType,
+  size: 1,
+  ...(name === undefined ? {} : { name }),
+});
+
+test.each<[string, Partial<Message>, string]>([
+  ["nothing", { files: [file("raw"), file("inline", "logo.png")] }, ""],
+  [
+    "one file",
+    { files: [file("attachment", "a.pdf")] },
+    "1 file: a.pdf. Files can’t be opened yet.",
+  ],
+  [
+    "a file with no name",
+    { files: [file("attachment", "a.pdf"), file("attachment")] },
+    "2 files: a.pdf, a file with no name. Files can’t be opened yet.",
+  ],
+  ["a cut", { truncated: true }, "This message is too long to show in full."],
+  [
+    "a cut body",
+    { content: says("Hi", { cut: true }) },
+    "This message is too long to show in full.",
+  ],
+  [
+    "HTML that is only in a file",
+    { files: [file("body", undefined, "text/html")] },
+    "This message is too long to show in full.",
+  ],
+  ["a loss", { lossy: true }, "Some of this message couldn’t be read."],
+  [
+    "pictures",
+    { content: says("Hi", { html: '<img data-file="a">' }) },
+    "Pictures aren’t shown yet.",
+  ],
+])("it says what isn't there: %s", (_name, changes, expected) => {
+  show([message({ fileCount: changes.files?.length ?? 0, ...changes })]);
+  expect(document.querySelector(".notes")?.textContent).toBe(expected);
+});
+
+test("what a message says is only text", () => {
+  const evil = '<img src=x onerror="alert(1)">\u202E';
+  const { container } = show(
+    [
+      message({
+        participants: [...from(evil, evil), { role: "to", kind: "email", value: evil }],
+        files: [file("attachment", evil)],
+        content: says(evil),
+      }),
+    ],
+    { subject: evil },
+  );
+  expect(container.querySelectorAll("img")).toHaveLength(0);
+  const inBdi = [...container.querySelectorAll("bdi")].filter((one) => one.textContent === evil);
+  // The subject, the name, the address, who it went to, the text and the file.
+  expect(inBdi).toHaveLength(6);
+});
+
+test("nothing to say, says so", () => {
+  show([message({ content: says(" ") })], { subject: "" });
+  expect(screen.getByRole("heading", { level: 1 }).textContent).toBe("(no subject)");
+  expect(screen.getByText("This message has no text.")).toBeTruthy();
+});
+
+test("HTML is in a frame, and the text shows if the frame isn't right", () => {
+  show([message({ participants: from("Moana"), content: says("Kia ora", { html: "<b>Hi</b>" }) })]);
+  const frame = screen.getByTitle<HTMLIFrameElement>("Message from Moana");
+  expect(screen.queryByText("Kia ora")).toBeNull();
+  vi.spyOn(frame, "contentDocument", "get").mockReturnValue(null);
+  fireEvent.load(frame);
+  expect(screen.getByText("Kia ora")).toBeTruthy();
+  expect(screen.queryByTitle("Message from Moana")).toBeNull();
+});
+
+test("it says when there are older messages", () => {
+  show([message(), message()], { more: true });
+  expect(screen.getByText("These are the newest 2. Older ones aren’t shown yet.")).toBeTruthy();
+});
+
+const at = { account: "home", thread: "abc" };
+
+test("until the thread is there, it says so under the subject that the inbox had", () => {
+  showState({ ...at, state: "loading" }, "Hello");
+  expect(screen.getByRole("heading", { level: 1 }).textContent).toBe("Hello");
+  expect(document.activeElement).toBe(screen.getByRole("heading"));
+  expect(screen.getByRole("status").textContent).toBe("Loading…");
+  expect(screen.getByRole("link", { name: "Inbox" }).getAttribute("href")).toBe("/");
+});
+
+test("a thread that is gone, or didn't come, says so", async () => {
+  showState({ ...at, state: "gone" });
+  expect(screen.getByRole("alert").textContent).toBe("This conversation isn’t there any more.");
+  cleanup();
+  showState({ ...at, state: "failed" });
+  expect(screen.getByRole("alert").textContent).toContain("Couldn’t get this conversation.");
+  await press("Try again");
+  expect(again).toHaveBeenCalledTimes(1);
+});

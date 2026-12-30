@@ -1,4 +1,4 @@
-import type { Account, Thread } from "./core";
+import type { Account, Body, Message, ReadThread, Thread } from "./core";
 import type { Browser, LoginSettings } from "./login";
 
 /** Stand-ins for the browser, Cognito and core, for tests. All values are invented. */
@@ -48,6 +48,35 @@ export function account({
     language: "en",
     totals: { inbox: { total: list.length, unread } },
     inbox: { threads: list, more },
+  };
+}
+
+let messages = 0;
+
+/** An invented email that came in, read, with a body, unless the test says otherwise. */
+export function message(changes: Partial<Message> = {}): Message {
+  messages += 1;
+  return {
+    id: `madeupmessage${messages}`,
+    type: "email",
+    direction: "in",
+    sortAt: "2026-12-30T00:15:00.123Z",
+    title: "Made up",
+    participants: [
+      { role: "from", kind: "email", value: "someone@example.com", name: "Someone" },
+      { role: "to", kind: "email", value: "sam@example.com" },
+    ],
+    participantCount: 2,
+    deliveredTo: ["sam@example.com"],
+    read: true,
+    senderVerified: "yes",
+    suspect: false,
+    truncated: false,
+    lossy: false,
+    files: [],
+    fileCount: 0,
+    content: { version: "0".repeat(64), body: { text: "This is made up." } },
+    ...changes,
   };
 }
 
@@ -127,7 +156,10 @@ export function device(network: typeof fetch) {
 
   function openTab(address = `${ORIGIN}/`): Tab {
     const events = new EventTarget();
-    let at = new URL(address);
+    // What the back button goes through.
+    let entries = [{ at: new URL(address), state: null as unknown }];
+    let place = 0;
+    const here = () => entries[place] ?? { at: new URL(ORIGIN), state: null };
     const went: string[] = [];
     const go = (to: string | URL) => void went.push(String(to));
     const asWriter = <T>(change: () => T): T => {
@@ -149,20 +181,31 @@ export function device(network: typeof fetch) {
       locks: { request },
       location: {
         get href() {
-          return at.href;
+          return here().at.href;
         },
         get origin() {
-          return at.origin;
+          return here().at.origin;
         },
         get pathname() {
-          return at.pathname;
+          return here().at.pathname;
         },
         assign: go,
         replace: go,
       },
       history: {
-        replaceState: (_state, _unused, to) => {
-          at = new URL(to ?? "", at);
+        get state() {
+          return here().state;
+        },
+        replaceState: (state, _unused, to) => {
+          entries[place] = { at: new URL(to ?? "", here().at), state };
+        },
+        pushState: (state, _unused, to) => {
+          entries = [...entries.slice(0, place + 1), { at: new URL(to ?? "", here().at), state }];
+          place += 1;
+        },
+        back: () => {
+          place = Math.max(0, place - 1);
+          events.dispatchEvent(new Event("popstate"));
         },
       },
       events: {
@@ -170,7 +213,8 @@ export function device(network: typeof fetch) {
       },
       went,
       goTo: (to) => {
-        at = new URL(to);
+        entries = [{ at: new URL(to), state: null }];
+        place = 0;
       },
       comeBack: () => {
         events.dispatchEvent(new Event("visibilitychange"));
@@ -222,7 +266,10 @@ export function services() {
     next,
     nonce: "",
     lifetime: 900,
-    accounts: [account({ threads: [thread({ subject: "Kia ora" })] })],
+    accounts: [account({ threads: [thread({ id: "kiaora", subject: "Kia ora" })] })],
+    /** What there is to read, by the IDs. */
+    reads: new Map<string, ReadThread>(),
+    bodies: new Map<string, Body>(),
     /** Changes what the ID token says. */
     claims: {} as Record<string, unknown>,
     paths: () => calls.map((call) => new URL(call.address, ORIGIN).pathname),
@@ -245,6 +292,13 @@ export function services() {
         next.delete(path);
         return own();
       }
+      const signedIn = authorization === `Bearer ${tokens.at(-2)}`;
+      const [, what, id] = /^\/v1\/accounts\/\w+\/(threads|messages)\/(\w+)/.exec(path) ?? [];
+      if (what !== undefined && id !== undefined) {
+        const found = what === "threads" ? world.reads.get(id) : world.bodies.get(id);
+        const missing = found ? 200 : 404;
+        return json(signedIn ? (found ?? {}) : {}, signedIn ? missing : 401);
+      }
       switch (path) {
         case "/settings.madeup.json":
           return json({ api: API, login: LOGIN });
@@ -254,7 +308,7 @@ export function services() {
           good = undefined;
           return new Response(null, { status: 200 });
         case "/v1/startup":
-          return authorization === `Bearer ${tokens.at(-2)}`
+          return signedIn
             ? json({
                 user: { id: "madeup", name: "Sam Sample" },
                 accounts: world.accounts,

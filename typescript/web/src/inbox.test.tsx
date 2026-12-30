@@ -1,12 +1,13 @@
-import { cleanup, render, screen, within } from "@testing-library/react";
-import { afterEach, expect, test } from "vitest";
+import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
+import { afterEach, expect, test, vi } from "vitest";
 import type { Account } from "./core";
 import { account, thread } from "./fakes";
-import { Inbox } from "./inbox";
+import { Inbox, keepLeft } from "./inbox";
 
 afterEach(cleanup);
 
 const nothing = () => undefined;
+const opened = vi.fn<(path: string) => void>();
 
 function show(accounts: Account[], state: { refreshing?: boolean; failed?: boolean } = {}) {
   return render(
@@ -15,6 +16,8 @@ function show(accounts: Account[], state: { refreshing?: boolean; failed?: boole
       now={new Date()}
       refreshing={state.refreshing ?? false}
       failed={state.failed ?? false}
+      left={keepLeft()}
+      onOpen={opened}
       onRefresh={nothing}
       onLogOut={nothing}
     />,
@@ -133,4 +136,18 @@ test("a refresh says that it is busy, and that it failed", () => {
     "Couldn’t refresh. This is the inbox as it was.",
   );
   expect(rows()).toHaveLength(1);
+});
+
+test("a thread is a link to a page of its own", () => {
+  show([account({ id: "home", threads: [thread({ id: "abc", subject: "Hello" })] })]);
+  const link = screen.getByRole("link");
+  expect(link.getAttribute("href")).toBe("/threads/home/abc");
+  expect(within(link).getByText("Hello")).toBeTruthy();
+  // The browser has nothing to do for a plain press, and all of it for one that asks for a new tab.
+  expect(fireEvent.click(link)).toBe(false);
+  expect(opened.mock.calls).toEqual([["/threads/home/abc"]]);
+  for (const key of ["metaKey", "ctrlKey", "shiftKey", "altKey"]) {
+    expect(fireEvent.click(link, { [key]: true })).toBe(true);
+  }
+  expect(opened).toHaveBeenCalledTimes(1);
 });

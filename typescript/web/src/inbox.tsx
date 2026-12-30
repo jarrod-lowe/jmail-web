@@ -1,14 +1,33 @@
-import { Fragment, useEffect, useId, useRef } from "react";
+import { useId, useLayoutEffect, useRef } from "react";
+import { threadPath } from "./address";
 import type { Account, Thread } from "./core";
 import { shortTime } from "./dates";
-import { hue, initial, shownName, visible } from "./names";
-import { Band, Button } from "./parts";
+import { shownName, visible } from "./names";
+import { Band, Button, Link, Listing, Mark } from "./parts";
+
+/** Keeps where the user left the inbox: how far down, and for which thread. */
+export interface Left {
+  get: () => { top: number; path?: string };
+  set: (change: { top?: number; path?: string }) => void;
+}
+
+export function keepLeft(): Left {
+  let left = { top: 0 };
+  return {
+    get: () => left,
+    set: (change) => {
+      left = { ...left, ...change };
+    },
+  };
+}
 
 export function Inbox({
   accounts,
   now,
   refreshing,
   failed,
+  left,
+  onOpen,
   onRefresh,
   onLogOut,
 }: {
@@ -18,11 +37,28 @@ export function Inbox({
   refreshing: boolean;
   /** The last refresh didn't work, so this is what there was before it. */
   failed: boolean;
+  left: Left;
+  onOpen: (path: string) => void;
   onRefresh: () => void;
   onLogOut: () => void;
 }) {
   const heading = useRef<HTMLHeadingElement>(null);
-  useEffect(() => heading.current?.focus(), []);
+  const list = useRef<HTMLElement>(null);
+  useLayoutEffect(() => {
+    const { top, path } = left.get();
+    const from = path && list.current?.querySelector<HTMLElement>(`a[href="${path}"]`);
+    (from || heading.current)?.focus({ preventScroll: true });
+    window.scrollTo(0, top);
+    const keep = () => {
+      left.set({ top: window.scrollY });
+    };
+    window.addEventListener("scroll", keep, { passive: true });
+    return () => window.removeEventListener("scroll", keep);
+  }, [left]);
+  const open = (path: string) => {
+    left.set({ path });
+    onOpen(path);
+  };
   const [only, ...others] = accounts;
   const one = others.length === 0 ? only : undefined;
   const refresh = refreshing ? "Refreshing…" : "Refresh";
@@ -36,7 +72,7 @@ export function Inbox({
           Log out
         </Button>
       </Band>
-      <main className="inbox">
+      <main className="page" ref={list}>
         <output className="unseen">{refreshing && refresh}</output>
         <h1 ref={heading} tabIndex={-1}>
           Inbox
@@ -48,17 +84,25 @@ export function Inbox({
           </p>
         )}
         {one ? (
-          <Threads account={one} now={now} />
+          <Threads account={one} now={now} onOpen={open} />
         ) : (
-          accounts.map((account) => <Named key={account.id} account={account} now={now} />)
+          accounts.map((account) => (
+            <Named key={account.id} account={account} now={now} onOpen={open} />
+          ))
         )}
       </main>
     </>
   );
 }
 
+interface Listed {
+  account: Account;
+  now: Date;
+  onOpen: (path: string) => void;
+}
+
 /** One of several accounts, under its name. */
-function Named({ account, now }: { account: Account; now: Date }) {
+function Named({ account, now, onOpen }: Listed) {
   const id = useId();
   return (
     <section aria-labelledby={id}>
@@ -66,7 +110,7 @@ function Named({ account, now }: { account: Account; now: Date }) {
         <bdi>{account.name}</bdi>
         <Unread account={account} />
       </h2>
-      <Threads account={account} now={now} />
+      <Threads account={account} now={now} onOpen={onOpen} />
     </section>
   );
 }
@@ -76,7 +120,7 @@ function Unread({ account }: { account: Account }) {
   return unread > 0 && <small> {unread} unread</small>;
 }
 
-function Threads({ account, now }: { account: Account; now: Date }) {
+function Threads({ account, now, onOpen }: Listed) {
   const { threads, more } = account.inbox;
   return (
     <>
@@ -85,7 +129,13 @@ function Threads({ account, now }: { account: Account; now: Date }) {
       ) : (
         <ul>
           {threads.map((thread) => (
-            <Row key={thread.id} thread={thread} now={now} />
+            <Row
+              key={thread.id}
+              path={threadPath({ account: account.id, thread: thread.id })}
+              thread={thread}
+              now={now}
+              onOpen={onOpen}
+            />
           ))}
         </ul>
       )}
@@ -97,48 +147,50 @@ function Threads({ account, now }: { account: Account; now: Date }) {
 }
 
 /** One thread. All its text comes from outside, so each part is kept to its own direction. */
-function Row({ thread, now }: { thread: Thread; now: Date }) {
+function Row({
+  path,
+  thread,
+  now,
+  onOpen,
+}: {
+  path: string;
+  thread: Thread;
+  now: Date;
+  onOpen: (path: string) => void;
+}) {
   const { subject, preview, count, unread, lastAt } = thread;
   const names = thread.people.map(shownName);
   const [first = "Unknown sender"] = names;
   return (
-    <li className={unread ? "thread unread" : "thread"}>
-      <span className="mark" data-hue={hue(first)} aria-hidden="true">
-        {initial(first)}
-      </span>
-      <div className="who">
-        <span className="names">
-          {names.length === 0
-            ? first
-            : names.map((name, place) => (
-                // Two people can have the same name, and the order only changes with the thread.
-                <Fragment key={place}>
-                  {place > 0 && ", "}
-                  <bdi>{name}</bdi>
-                </Fragment>
-              ))}
-        </span>
-        {count > 1 && (
-          <span className="count">
-            <span aria-hidden="true">{count}</span>
-            <span className="unseen">{count} messages</span>
+    <li>
+      <Link to={path} className={unread ? "thread unread" : "thread"} onPress={() => onOpen(path)}>
+        <Mark name={first} />
+        <div className="who">
+          <span className="names">
+            <Listing texts={names.length === 0 ? [first] : names} />
           </span>
-        )}
-      </div>
-      <time dateTime={lastAt}>{shortTime(lastAt, now)}</time>
-      <p className="subject">
-        {unread && (
-          <>
-            <span className="new">New</span>{" "}
-          </>
-        )}
-        {visible(subject) ? <bdi>{subject}</bdi> : "(no subject)"}
-      </p>
-      {visible(preview) && (
-        <p className="preview">
-          <bdi>{preview}</bdi>
+          {count > 1 && (
+            <span className="count">
+              <span aria-hidden="true">{count}</span>
+              <span className="unseen">{count} messages</span>
+            </span>
+          )}
+        </div>
+        <time dateTime={lastAt}>{shortTime(lastAt, now)}</time>
+        <p className="subject">
+          {unread && (
+            <>
+              <span className="new">New</span>{" "}
+            </>
+          )}
+          {visible(subject) ? <bdi>{subject}</bdi> : "(no subject)"}
         </p>
-      )}
+        {visible(preview) && (
+          <p className="preview">
+            <bdi>{preview}</bdi>
+          </p>
+        )}
+      </Link>
     </li>
   );
 }

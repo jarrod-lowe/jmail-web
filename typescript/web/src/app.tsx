@@ -1,13 +1,14 @@
-import { type ReactNode, useEffect, useRef, useSyncExternalStore } from "react";
-import { Inbox } from "./inbox";
+import { type ReactNode, useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { threadPath } from "./address";
+import { Inbox, keepLeft } from "./inbox";
 import { Band, Button } from "./parts";
-import type { Session } from "./session";
+import type { LoggedIn, Session } from "./session";
+import { ThreadPage } from "./thread";
 
 export function App({ session }: { session: Session }) {
   const screen = useSyncExternalStore(session.subscribe, session.screen);
   const logIn = () => void session.logIn();
   const logOut = () => void session.logOut();
-  const refresh = () => void session.refresh();
   const tryAgain = () => void session.open();
 
   switch (screen.name) {
@@ -31,16 +32,7 @@ export function App({ session }: { session: Session }) {
         </Card>
       );
     case "loggedIn":
-      return (
-        <Inbox
-          accounts={screen.accounts}
-          now={screen.now}
-          refreshing={screen.refreshing}
-          failed={screen.failed}
-          onRefresh={refresh}
-          onLogOut={logOut}
-        />
-      );
+      return <Mail screen={screen} session={session} onLogOut={logOut} />;
     case "unreachable":
       return (
         <Card key={screen.name} title="Can't reach jmail" band>
@@ -63,6 +55,48 @@ export function App({ session }: { session: Session }) {
         </Card>
       );
   }
+}
+
+/** The inbox, or the thread that is open. */
+function Mail({
+  screen,
+  session,
+  onLogOut,
+}: {
+  screen: LoggedIn;
+  session: Session;
+  onLogOut: () => void;
+}) {
+  const [left] = useState(keepLeft);
+  const { accounts, thread } = screen;
+  if (!thread) {
+    return (
+      <Inbox
+        accounts={accounts}
+        now={screen.now}
+        refreshing={screen.refreshing}
+        failed={screen.failed}
+        left={left}
+        onOpen={session.go}
+        onRefresh={() => void session.refresh()}
+        onLogOut={onLogOut}
+      />
+    );
+  }
+  const listed = accounts
+    .find(({ id }) => id === thread.account)
+    ?.inbox.threads.find(({ id }) => id === thread.thread);
+  return (
+    <ThreadPage
+      key={threadPath(thread)}
+      open={thread}
+      subject={listed?.subject}
+      onInbox={session.goToInbox}
+      onAgain={() => void session.again()}
+      onBody={session.body}
+      onLogOut={onLogOut}
+    />
+  );
 }
 
 /** One screen. Its title gets the focus, so that a screen reader says what is new. */

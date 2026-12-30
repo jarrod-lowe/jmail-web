@@ -51,6 +51,9 @@ read a real email with a passkey on a phone and a Mac.
 **Web 3 is done** (2026-12-31): the owner's real inbox showed on a phone and a Mac, and so did a new email. Web 2 is done
 once the owner is still logged in the next day.
 
+**Web 4 is built, and not yet proved** (2026-12-31). A [set of attack emails](../tools/attack-emails/README.md) did nothing
+in Chromium. The owner tries real email on a phone and a Mac, which also tries Safari, once it is in `test`.
+
 **Live updates moved up to straight after Web 4** (the owner, 2026-12-31). Web 7 has its number because it was added last.
 
 ## Worth knowing before building
