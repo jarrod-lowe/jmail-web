@@ -6,18 +6,33 @@
 
   --band: light-dark(#35203b, #452a52);
   --band-ink: #fbf4f9;
+  --band-quiet: #dccbe0;
+  --band-press: #ffffff1f;
+  --band-count: #ffb3a3;
+  --band-count-ink: #1f1225;
   --page: light-dark(#e5dbe6, #0b080f);
+  /* Waiting has a page of its own colour. */
+  --page-waiting: light-dark(#f6dcd7, #0b080f);
   --card: light-dark(#fff, #3d3649);
   --ink: light-dark(#1f1225, #fff);
   --quiet-ink: light-dark(#5a4a62, #cfc6da);
   --new: light-dark(#a92817, #ffb3a3);
   --new-ink: light-dark(#fff, #1f1225);
+  --quiet-fill: light-dark(#f3ecf4, #282231);
   --notice: light-dark(#fde6e1, #4a3560);
   --edge: light-dark(#7b6d82, #aaa0b8);
   --focus: light-dark(#a92817, #ffb3a3);
   --button: light-dark(#35203b, #ffd9d1);
   --button-ink: light-dark(#fff, #1f1225);
+  /* A place in the row that a thread is in already, or can't go to. */
+  --button-off: light-dark(#ffffff24, #24152a1f);
+  --button-off-ink: light-dark(#cdbfd2, #6a5058);
+  --button-line: light-dark(#ffffff2e, #24152a2e);
+  --undo: #ffb9ab;
   --lift: 0 0 0 1px light-dark(#7b6d82, #9a90a8), 0 2px 4px light-dark(#35203b26, #000);
+  --lift-waiting: 0 0 0 1px light-dark(#8c686b, #9a90a8), 0 2px 4px light-dark(#35203b26, #000);
+  --lift-menu: 0 10px 30px #0006;
+  --lift-line: 0 8px 30px #0005, 0 0 0 1px #ffffff26;
   /* For an email that brings colours of its own. The same in light and dark, as it knows only light. */
   --paper: #fff;
   --paper-ink: #1f1225;
@@ -39,6 +54,8 @@
   --subject: 1.125rem;
   --subject-line: 1.28;
   --small: 0.9375rem;
+  --label: 0.875rem;
+  --label-line: 1.15;
   --tiny: 0.8125rem;
   --title: clamp(1.75rem, 4vw, 2.375rem);
   --title-line: 1.08;
@@ -50,18 +67,38 @@
   --weight-title: 700;
   --weight-brand: 800;
 
+  --space-hair: 0.25rem;
   --space-tiny: 0.375rem;
   --space-small: 0.5rem;
   --space-row: 0.75rem;
   --space: 1rem;
   --space-large: 1.5rem;
   --space-top: 2.25rem;
+  --space-page: 1.75rem;
+  /* Under the last card, so that the line or the row at the bottom hides nothing. */
+  --space-end: 8.125rem;
   --band-height: 4.75rem;
+  --band-width: 77.5rem;
+  --tab-height: 3.5rem;
+  --tab-space: 1.375rem;
+  --menu-width: 13.75rem;
+  --side-width: 9.125rem;
   --touch: 2.875rem;
   --card-width: 30rem;
   --page-width: 47.5rem;
   --mark: 2.25rem;
+  --icon: 1.25rem;
+  --icon-width: 1.8;
+  --count: 1.375rem;
+  /* The "Move" button and its column, and each place in a card's row. */
+  --move: 3rem;
+  --move-column: 3.875rem;
+  --box: 3.875rem;
+  --box-wide: 3.125rem;
+  --line-width: 35rem;
   --radius: 0.875rem;
+  --radius-tab: 0.875rem 0.875rem 0 0;
+  --radius-inner: 0.625rem;
   --radius-small: 0.5rem;
   --radius-full: 99rem;
   --ring: 3px;
@@ -69,4 +106,20 @@
   --hairline: 1px;
   --underline-gap: 4px;
   --hover: brightness(1.12);
+}
+
+/* Five places have to fit over a card on a narrow phone, with "Move" beside them. */
+@media (max-width: 47.5rem) {
+  :root {
+    --subject: 1.0625rem;
+    --title: 1.625rem;
+    --band-height: 6.25rem;
+    --tab-height: 3.125rem;
+    --tab-space: 0.625rem;
+    --space-page: 0.875rem;
+    --space-end: 6.875rem;
+    --move-column: 3.25rem;
+    --box: min(3.875rem, (100vw - 5rem) / 5);
+    --radius-tab: 0.75rem 0.75rem 0 0;
+  }
 }

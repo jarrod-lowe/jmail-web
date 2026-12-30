@@ -1,10 +1,10 @@
 import { expect, test, vi } from "vitest";
 import { NoAccount, NotThere, openCore } from "./core";
-import { account, API, message, thread } from "./fakes";
+import { account, API, message, places, thread } from "./fakes";
 
 const refuse = () => new Response(null, { status: 401 });
 const accounts = [account({ threads: [thread(), thread({ people: [], preview: "" })] })];
-const answer = () => Response.json({ accounts });
+const answer = () => Response.json({ accounts, places });
 
 /** Core gives these answers, one after the other. */
 function core(...answers: (() => Response)[]) {
@@ -19,16 +19,16 @@ function core(...answers: (() => Response)[]) {
 const sent = (call: Parameters<typeof fetch> | undefined) =>
   new Headers(call?.[1]?.headers).get("authorization");
 
-test("core gives the accounts and their inboxes", async () => {
+test("core gives the accounts and their inboxes, and the places", async () => {
   const { get, ask } = core(answer);
-  expect(await ask()).toEqual(accounts);
+  expect(await ask()).toEqual({ accounts, places });
   expect(get.mock.calls[0]?.[0]).toBe(`${API}/v1/startup`);
   expect(sent(get.mock.calls[0])).toBe("Bearer one");
 });
 
 test("a 401 renews the token once, and tries again", async () => {
   const { get, token, ask } = core(refuse, answer);
-  expect(await ask()).toEqual(accounts);
+  expect(await ask()).toEqual({ accounts, places });
   expect(token.mock.calls).toEqual([[], ["one"]]);
   expect(sent(get.mock.calls[1])).toBe("Bearer two");
 });
@@ -41,21 +41,25 @@ test("a second 401 is an error, and not another try", async () => {
 
 test.each<[string, () => Response]>([
   ["a 403", () => Response.json({ error: { kind: "forbidden" } }, { status: 403 })],
-  ["an empty list", () => Response.json({ accounts: [] })],
+  ["an empty list", () => Response.json({ accounts: [], places })],
 ])("%s says that this login has no account", async (_name, given) => {
   await expect(core(given).ask()).rejects.toBeInstanceOf(NoAccount);
 });
 
 const withThread = (changes: object) => ({
+  places,
   accounts: [{ ...account(), inbox: { threads: [{ ...thread(), ...changes }], more: false } }],
 });
 
 test.each<[string, unknown]>([
   ["nothing", null],
-  ["no accounts", {}],
-  ["an account that is nothing", { accounts: [null] }],
-  ["an account with no inbox", { accounts: [{ ...account(), inbox: undefined }] }],
-  ["an account with no totals", { accounts: [{ ...account(), totals: {} }] }],
+  ["no accounts", { places }],
+  ["no places", { accounts }],
+  ["a place that may be moved to", { accounts, places: [{ id: "now" }] }],
+  ["a thread that is nowhere", withThread({ place: undefined })],
+  ["an account that is nothing", { places, accounts: [null] }],
+  ["an account with no inbox", { places, accounts: [{ ...account(), inbox: undefined }] }],
+  ["an account with no totals", { places, accounts: [{ ...account(), totals: {} }] }],
   ["a thread with no subject", withThread({ subject: undefined })],
   ["a thread at no time", withThread({ lastAt: "soon" })],
   ["a thread whose people are no list", withThread({ people: {} })],
@@ -67,6 +71,18 @@ test.each<[string, unknown]>([
 
 test("a 500 is an error", async () => {
   await expect(core(() => new Response(null, { status: 500 })).ask()).rejects.toThrow("core");
+});
+
+test("core gives a list of an account", async () => {
+  const page = { threads: [thread({ place: "desk" })], more: true };
+  const { get, opened } = core(() => Response.json(page));
+  expect(await opened.list("home", "desk")).toEqual(page);
+  expect(get.mock.calls[0]?.[0]).toBe(`${API}/v1/accounts/home/threads?list=desk`);
+});
+
+test("a list that isn't as it should be is an error", async () => {
+  const { opened } = core(() => Response.json({ threads: [] }));
+  await expect(opened.list("home", "desk")).rejects.toThrow("core");
 });
 
 const read = () => ({
@@ -283,6 +299,14 @@ test("a login that has ended isn't tried again", async () => {
     "ended",
   );
   expect(token).toHaveBeenCalledTimes(1);
+});
+
+test("a move goes to core as it is, and core can refuse it with the thread as it is now", async () => {
+  const given = answered({ problem: "conflict" });
+  const { get, opened } = core(modified(given));
+  const move = { id: "abc", place: "desk", seen: "2026-12-30T00:15:00.123Z" };
+  expect(await opened.modify("home", move)).toEqual(given.threads[0]);
+  expect(get.mock.calls[0]?.[1]?.body).toBe(JSON.stringify({ threads: [move] }));
 });
 
 test("core can say why a thread didn't change", async () => {

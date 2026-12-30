@@ -7,8 +7,18 @@ export type Person = components["schemas"]["Person"];
 export type ReadThread = components["schemas"]["ReadThread"];
 export type Message = components["schemas"]["Message"];
 export type Body = components["schemas"]["Body"];
+export type ThreadPage = components["schemas"]["ThreadPage"];
 export type ThreadChange = components["schemas"]["ThreadChange"];
 export type ModifiedThread = components["schemas"]["ModifiedThread"];
+/** A place that a thread can be in. */
+export type Place = Pick<components["schemas"]["Place"], "id" | "canMoveTo">;
+
+/** What the app opens with. */
+export interface Startup {
+  /** Each with its inbox. */
+  accounts: Account[];
+  places: Place[];
+}
 
 /** This login belongs to nobody who has a jmail account. */
 export class NoAccount extends Error {}
@@ -17,12 +27,14 @@ export class NoAccount extends Error {}
 export class NotThere extends Error {}
 
 /** Core gave no answer, or an error of its own. What it was asked for may have been done. */
-class Unsure extends Error {}
+export class Unsure extends Error {}
 
 /** What the app asks core for. */
 export interface Core {
-  /** The accounts of whoever is logged in, each with its inbox. */
-  startup: () => Promise<Account[]>;
+  /** The accounts of whoever is logged in, each with its inbox, and the places that there are. */
+  startup: () => Promise<Startup>;
+  /** The newest threads of a list: a place, `all` or `unread`. */
+  list: (account: string, list: string) => Promise<ThreadPage>;
   /** A thread, with what its newest messages say. */
   thread: (account: string, thread: string) => Promise<ReadThread>;
   /** What one message says. */
@@ -92,14 +104,21 @@ export function openCore(api: string, token: Login["token"], get: typeof fetch):
 
   return {
     startup: async () => {
-      const { accounts } = fields(await ask("startup"));
-      if (!isListOf(accounts, isAccount)) {
+      const { accounts, places } = fields(await ask("startup"));
+      if (!isListOf(accounts, isAccount) || !isListOf(places, isPlace)) {
         throw wrong();
       }
       if (accounts.length === 0) {
         throw new NoAccount();
       }
-      return accounts;
+      return { accounts, places };
+    },
+    list: async (account, list) => {
+      const page = await ask(`accounts/${account}/threads?list=${list}`);
+      if (!isPage(page)) {
+        throw wrong();
+      }
+      return page;
     },
     thread: async (account, thread) => {
       const read = await ask(`accounts/${account}/threads/${thread}?content=auto`);
@@ -163,18 +182,26 @@ function wrong(): Error {
 
 function isAccount(value: unknown): value is Account {
   const { id, name, totals, inbox } = fields(value);
-  const { threads, more } = fields(inbox);
   return (
     typeof id === "string" &&
     typeof name === "string" &&
     typeof fields(fields(totals)["inbox"])["unread"] === "number" &&
-    typeof more === "boolean" &&
-    isListOf(threads, isThread)
+    isPage(inbox)
   );
 }
 
+function isPlace(value: unknown): value is Place {
+  const { id, canMoveTo } = fields(value);
+  return isText(id) && typeof canMoveTo === "boolean";
+}
+
+function isPage(value: unknown): value is ThreadPage {
+  const { threads, more } = fields(value);
+  return isListOf(threads, isThread) && typeof more === "boolean";
+}
+
 function isThread(value: unknown): value is Thread {
-  const { id, subject, people, preview, unread, lastAt, count } = fields(value);
+  const { id, subject, people, preview, unread, lastAt, count, place } = fields(value);
   return (
     typeof id === "string" &&
     typeof subject === "string" &&
@@ -182,6 +209,7 @@ function isThread(value: unknown): value is Thread {
     typeof unread === "boolean" &&
     isTime(lastAt) &&
     typeof count === "number" &&
+    typeof place === "string" &&
     isListOf(people, isPerson)
   );
 }

@@ -38,6 +38,7 @@ const message = (id, body, more = {}) => ({
   files: [], fileCount: 0, content: { version: "1", ...(body && { body }) }, ...more,
 });
 
+const places = ["inbox", "now", "archive", "trash", "spam"].map((id) => ({ id, canMoveTo: true }));
 const account = (threads = [], more = false) => ({
   id: "home", name: "Home", language: "en", totals: { inbox: { total: threads.length, unread: 0 } }, inbox: { threads, more },
 });
@@ -93,7 +94,7 @@ async function start({ mail, files = {}, web = {}, slow = 0, channel, change = (
     if (at.origin === API) {
       if (request.method === "OPTIONS") return json({});
       const [, , , account, kind, id] = at.pathname.split("/");
-      if (!account) return json({ accounts: mail.accounts });
+      if (!account) return json({ accounts: mail.accounts, places });
       if (kind === "files:link" && request.method === "POST" && request.headers["content-type"] === "application/json") {
         let text = "";
         request.on("data", (part) => (text += part)).on("end", () => {

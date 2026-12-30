@@ -2,6 +2,7 @@ import { act, cleanup, fireEvent, render, screen } from "@testing-library/react"
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { message, thread } from "./fakes";
 import type { Session } from "./session";
+import { SWEEP } from "./lists";
 import { ThreadPage } from "./thread";
 
 const nothing = () => undefined;
@@ -52,15 +53,19 @@ async function show(html: string, id = "one") {
         state: "shown",
         read: { thread: thread(), messages, more: false },
         now: new Date(),
+        asked: 0,
       }}
       subject={undefined}
-      onInbox={nothing}
+      list={SWEEP}
+      here="inbox"
+      canMoveTo={new Set()}
+      onList={nothing}
       onAgain={nothing}
       onBody={onBody}
       onLinks={onLinks}
       onTrust={nothing}
       onUnread={nothing}
-      onLogOut={nothing}
+      onMove={nothing}
     />,
   );
   await later();

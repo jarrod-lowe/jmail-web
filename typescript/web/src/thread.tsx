@@ -2,8 +2,10 @@ import { type Ref, useCallback, useEffect, useId, useLayoutEffect, useRef, useSt
 import type { Body, Message } from "./core";
 import { fullTime, shortTime } from "./dates";
 import { Files, type GetLinks } from "./files";
+import { type List, QUIET } from "./lists";
+import { Boxes } from "./move";
 import { shownName, visible } from "./names";
-import { Actions, Band, Button, Failed, Link, Listing, Mark } from "./parts";
+import { Actions, Button, Failed, Link, Listing, Mark, Subject } from "./parts";
 import { Email } from "./pictures";
 import type { OpenThread, Session } from "./session";
 
@@ -12,27 +14,36 @@ const MOST_PEOPLE = 3;
 export function ThreadPage({
   open,
   subject,
-  onInbox,
+  list,
+  here,
+  canMoveTo,
+  onList,
   onAgain,
   onBody,
   onLinks,
   onTrust,
   onUnread,
-  onLogOut,
+  onMove,
 }: {
   open: OpenThread;
-  /** What the inbox says that it is about, to show until core has given the thread. */
+  /** What the list says that it is about, to show until core has given the thread. */
   subject: string | undefined;
-  onInbox: () => void;
+  /** The list to go back to. */
+  list: List;
+  /** The place that it is in, once core has given it. */
+  here: string | undefined;
+  /** The places that core can move a thread to. */
+  canMoveTo: ReadonlySet<string>;
+  onList: () => void;
   onAgain: () => void;
   onBody: Session["body"];
   onLinks: Session["links"];
   onTrust: Session["trust"];
   onUnread: () => void;
-  onLogOut: () => void;
+  onMove: (place: string) => void;
 }) {
   const heading = useRef<HTMLHeadingElement>(null);
-  // As it was at first. A newer inbox must not put a heading, and the focus, where there was none.
+  // As it was at first. A newer list must not put a heading, and the focus, where there was none.
   const [listed] = useState(subject);
   const title = open.state === "shown" ? open.read.thread.subject : listed;
   const known = title !== undefined;
@@ -47,18 +58,14 @@ export function ThreadPage({
   }, [known]);
   return (
     <>
-      <Band>
-        <Button onPress={onLogOut} quiet>
-          Log out
-        </Button>
-      </Band>
-      <main className="page">
-        <Link to="/" className="link back" onPress={onInbox}>
-          <span aria-hidden="true">‹&nbsp;</span>Inbox
+      <main className="page reading">
+        <Link to={list.path} className="link back" onPress={onList}>
+          <span aria-hidden="true">‹&nbsp;</span>
+          {list.name}
         </Link>
         {known && (
           <h1 ref={heading} tabIndex={-1}>
-            {visible(title) ? <bdi>{title}</bdi> : "(no subject)"}
+            <Subject text={title} />
           </h1>
         )}
         {open.state === "loading" && <output>Loading…</output>}
@@ -68,14 +75,19 @@ export function ThreadPage({
         )}
         {open.state === "shown" && (
           <>
-            {/* Core marks the newest message that came in, so without one there is nothing to mark. */}
-            {open.read.messages.some(({ direction }) => direction === "in") && (
-              <Actions>
+            <Actions>
+              {/* Core marks the newest message that came in, so without one there is nothing to mark. */}
+              {open.read.messages.some(({ direction }) => direction === "in") && (
                 <Button onPress={onUnread} quiet>
                   Mark unread
                 </Button>
-              </Actions>
-            )}
+              )}
+              {QUIET.filter(({ id }) => id !== here && canMoveTo.has(id)).map(({ id, name }) => (
+                <Button key={id} onPress={() => onMove(id)} quiet>
+                  {name}
+                </Button>
+              ))}
+            </Actions>
             <Messages
               account={open.account}
               read={open.read}
@@ -87,6 +99,11 @@ export function ThreadPage({
           </>
         )}
       </main>
+      {open.state === "shown" && (
+        <div className="foot">
+          <Boxes here={here} canMoveTo={canMoveTo} onMove={onMove} />
+        </div>
+      )}
     </>
   );
 }

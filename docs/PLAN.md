@@ -21,7 +21,7 @@ that real mail can be tried in a UI early.
   worker](ARCHITECTURE.md#inside-the-app) go underneath it later.
 - **It runs in an ordinary browser tab,** on a phone and a Mac.
 - **It looks like the [mock-up](../mockups/three-stages/index.html)**: its colours, type and cards, as one plain list.
-  Its places come with [Web 9](#web-9-places).
+  Its places came with [Web 9](#web-9-places).
 - **Everything about the look is in [one theme file](ARCHITECTURE.md#the-look).**
 - **It uses the addresses that AWS gives,** for the app, the API and the login pages. [Our own
   names](PLATFORMS.md#decisions-for-the-owner) come before anyone else gets a login.
@@ -82,23 +82,23 @@ order](https://github.com/jarrod-lowe/jmail-core/blob/main/docs/design/IMPLEMENT
 
 ### Web 8: read and unread
 
-**Built, and still to be tried in `test`** (2026-12-31).
+**Done** (2026-12-31): the owner tried it in `test`, and it worked.
 
 - **Opening a thread marks it read,** once its messages show. In a tab that nobody can see, that waits until somebody looks
   at it.
 - **If the newest message that came in is `suspect`,** the thread stays unread until the user presses "Show it anyway" on
   that message.
-- **"Mark unread" in an open thread** goes back to the inbox. Opening the thread again marks it read again.
+- **"Mark unread" in an open thread** goes back to the list. Opening the thread again marks it read again.
 - **A change shows at once,** and then as core answers it. If core refuses or can't be reached, the thread goes back to how
-  it was. The inbox says so only for "Mark unread", as nobody asked for the other.
-
-**It is done when** the owner's real threads change on a phone and a Mac, and one device shows what the other did.
+  it was. The list says so only for "Mark unread", as nobody asked for the other.
 
 ### Web 9: places
 
+**Built, and still to be tried in `test`** (2026-12-31).
+
 - **Tabs:** Sweep, Now, Waiting (Listen, Desk, Think) and Everything (All, Unread, Archive, Trash, Spam).
-- **The first place is called Sweep** (the owner, 2026-12-31). "Inbox", which the app says until then, was only a stand-in,
-  and this step renames it.
+- **The first place is called Sweep** (the owner, 2026-12-31). "Inbox", which the app said until then, was only a stand-in.
+  Core's ID for it is still `inbox`.
 - **One "Move" button on each card** opens the row of places, as in the
   [mock-up](../mockups/three-stages/index.html). Archive is just one of them. The same row is at the bottom of an open
   thread. It shows the thread's own place greyed, marked "Here".
@@ -108,7 +108,14 @@ order](https://github.com/jarrod-lowe/jmail-core/blob/main/docs/design/IMPLEMENT
   sure".
 - **A move and its undo are ordinary moves.** Core decides on them with its rules, so the app shows the place that core
   answers with.
+- **If core puts it somewhere else,** the line says where, and why: something new came in, or a rule said so. If core
+  refuses, or can't be reached, the card comes back, and a line at the bottom says why until the user closes it.
+- **An undo waits for core's answer to the move,** though it shows at once. If core refused the move, no undo is sent.
+- **The line stays** when the user goes to another list or opens a thread. An undo has no undo of its own.
+- **"Refresh" in an open thread** gets that thread again too.
 - **Not in it:** "A day" comes with core's timers. Batches and folding come later.
+
+**It is done when** the owner's real threads move on a phone and a Mac, and one device shows what the other did.
 
 ## Worth knowing before building
 
