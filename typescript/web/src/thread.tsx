@@ -13,7 +13,7 @@ import { fullTime, shortTime } from "./dates";
 import { traits } from "./email";
 import { EmailFrame } from "./frame";
 import { shownName, visible } from "./names";
-import { Band, Button, Link, Listing, Mark } from "./parts";
+import { Actions, Band, Button, Link, Listing, Mark } from "./parts";
 import type { OpenThread, Session } from "./session";
 
 const MOST_PEOPLE = 3;
@@ -25,6 +25,8 @@ export function ThreadPage({
   onInbox,
   onAgain,
   onBody,
+  onTrust,
+  onUnread,
   onLogOut,
 }: {
   open: OpenThread;
@@ -33,6 +35,8 @@ export function ThreadPage({
   onInbox: () => void;
   onAgain: () => void;
   onBody: Session["body"];
+  onTrust: Session["trust"];
+  onUnread: () => void;
   onLogOut: () => void;
 }) {
   const heading = useRef<HTMLHeadingElement>(null);
@@ -71,7 +75,23 @@ export function ThreadPage({
           <Failed what="Couldn’t get this conversation." onAgain={onAgain} />
         )}
         {open.state === "shown" && (
-          <Messages account={open.account} read={open.read} now={open.now} onBody={onBody} />
+          <>
+            {/* Core marks the newest message that came in, so without one there is nothing to mark. */}
+            {open.read.messages.some(({ direction }) => direction === "in") && (
+              <Actions>
+                <Button onPress={onUnread} quiet>
+                  Mark unread
+                </Button>
+              </Actions>
+            )}
+            <Messages
+              account={open.account}
+              read={open.read}
+              now={open.now}
+              onBody={onBody}
+              onTrust={onTrust}
+            />
+          </>
         )}
       </main>
     </>
@@ -95,11 +115,13 @@ function Messages({
   read: { messages, more },
   now,
   onBody,
+  onTrust,
 }: {
   account: string;
   read: Extract<OpenThread, { state: "shown" }>["read"];
   now: Date;
   onBody: Session["body"];
+  onTrust: Session["trust"];
 }) {
   const [newest] = messages;
   const isOpen = (message: Message) =>
@@ -136,6 +158,7 @@ function Messages({
           now={now}
           startsOpen={isOpen(message)}
           onBody={onBody}
+          onTrust={onTrust}
           onShown={settle}
         />
       ))}
@@ -150,6 +173,7 @@ function Card({
   now,
   startsOpen,
   onBody,
+  onTrust,
   onShown,
 }: {
   ref: Ref<HTMLElement>;
@@ -158,12 +182,17 @@ function Card({
   now: Date;
   startsOpen: boolean;
   onBody: Session["body"];
+  onTrust: Session["trust"];
   onShown: () => void;
 }) {
   const [open, setOpen] = useState(startsOpen);
   const [trusted, setTrusted] = useState(!message.suspect);
   // Here, so that a message that is closed and opened again has it.
   const [body, setBody] = useState(message.content.body);
+  const trust = () => {
+    setTrusted(true);
+    onTrust(message);
+  };
   const id = useId();
   const senders = message.participants.filter(({ role }) => role === "from");
   const names = senders.map(shownName);
@@ -191,7 +220,7 @@ function Card({
                 or its links.
               </p>
               {!trusted && (
-                <Button onPress={() => setTrusted(true)} quiet>
+                <Button onPress={trust} quiet>
                   Show it anyway
                 </Button>
               )}

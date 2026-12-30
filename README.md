@@ -11,8 +11,10 @@ mail, but **not yet proved in `test`**. The app's code is in
 [typescript/web/](typescript/web/), and [rdk](https://github.com/jarrod-lowe/rdk) builds and publishes it.
 
 - **Proposed:** [one installable web app for every system](docs/PLATFORMS.md).
-- **Being built:** [a first, simple app](docs/PLAN.md) that reads email and changes nothing. Its plan is agreed (the owner,
-  2026-12-31).
+- **Being built:** [a first, simple app](docs/PLAN.md) that reads email. Its plan is agreed (the owner, 2026-12-31).
+- **Built, and still to be tried in `test`:** marking threads read and unread, which is Web 8.
+- **Agreed:** [what comes next](docs/PLAN.md#what-comes-next), and that prod waits until near the end, probably after sending
+  works (the owner, 2026-12-31).
 - **Being tried:** a [clickable mock-up](mockups/three-stages/index.html) of the inbox, with invented mail. Open the file in a
   browser. It isn't code to build on.
 - **Agreed:** the [architecture](docs/ARCHITECTURE.md): static files, served by CloudFront, that call core directly.
@@ -36,7 +38,7 @@ If the UI needs something the API doesn't offer, change the API's design in jmai
 
 1. [CLAUDE.md](CLAUDE.md): the working rules. They apply to people too.
 2. [docs/PLATFORMS.md](docs/PLATFORMS.md): which systems it runs on, how, and what that costs.
-3. [docs/PLAN.md](docs/PLAN.md): the first version, and its steps.
+3. [docs/PLAN.md](docs/PLAN.md): the first version, its steps, and what comes next.
 4. [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md): how it is built, delivered and connected to core.
    [docs/BACKLOG.md](docs/BACKLOG.md) has what is put off.
 5. [docs/DEVICE-TEST.md](docs/DEVICE-TEST.md): the plan for trying the harder parts on real devices.

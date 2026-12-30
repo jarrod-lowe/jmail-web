@@ -1,7 +1,7 @@
 # Architecture
 
 How the web app is built, delivered and connected to `jmail-core`. **Agreed with the owner on 2026-12-30.** Only
-the login, the inbox and reading a thread are built. **[The first version](PLAN.md) has only part of it:** no local
+the login, the inbox, reading a thread, and marking it read or unread are built. **[The first version](PLAN.md) has only part of it:** no local
 store, sync, service worker or offline use. Which domain names to use is still open, and until then the app is at the
 address that AWS gives it.
 [RDK-REQUIREMENTS.md](RDK-REQUIREMENTS.md) has what this needs from rdk.
@@ -78,6 +78,11 @@ on core's API, which needs no login. `web` is this client's name there. Any othe
 - **It is fetched again every 30 seconds too, while its tab can be seen** (the owner, 2026-12-31). [Web
   7](PLAN.md#the-steps) removes that, when core's live updates tell the page of changes.
 - **None of these touches a thread that is open:** it is fetched once, when it opens.
+- **A change to a thread shows at once, and then as core answers it.** If core refuses or can't be reached, the thread goes
+  back to how it was. Until there is a [queue that is kept](#offline), a change is tried twice and not saved.
+- **Changes to one thread go to core in order,** each after the answer to the one before.
+- **An inbox that was asked for before core answered a change may be older than it,** so there the answer counts, unless the
+  inbox has a newer message. An inbox asked for after that is believed in full.
 - **A thread has an address of its own,** `/threads/<account>/<thread>`, with only IDs in it (the owner, 2026-12-31). So
   Back, a reload and a new tab work as on any site. The page's title stays "jmail", as the browser saves titles in its
   history.
@@ -192,7 +197,8 @@ end the rule that this repo has none.
 
 ## Deploys
 
-- **One build goes to test, and the same files to prod** once the tests pass.
+- **One build goes to test, and the same files to prod** once the tests pass. There is no prod until near the end, probably
+  after sending works (the owner, 2026-12-31).
 - **An open app goes on working.** Each version's files have names of their own, and the old ones stay for at least 30
   days. That includes the settings file. The page itself and the service worker keep their names, and are always checked
   for a newer one. The page is put in place last.

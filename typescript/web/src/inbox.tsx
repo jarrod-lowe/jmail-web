@@ -26,6 +26,7 @@ export function Inbox({
   now,
   refreshing,
   failed,
+  problem,
   left,
   onOpen,
   onRefresh,
@@ -37,6 +38,8 @@ export function Inbox({
   refreshing: boolean;
   /** The last refresh didn't work, so this is what there was before it. */
   failed: boolean;
+  /** What the user asked for, and didn't happen. */
+  problem: string | undefined;
   left: Left;
   onOpen: (path: string) => void;
   onRefresh: () => void;
@@ -78,6 +81,11 @@ export function Inbox({
           Inbox
           {one && <Unread account={one} />}
         </h1>
+        {problem !== undefined && (
+          <p className="notice" role="alert">
+            {problem}
+          </p>
+        )}
         {failed && (
           <p className="notice" role="alert">
             Couldn’t refresh. This is the inbox as it was.
