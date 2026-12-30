@@ -8,6 +8,7 @@ import {
   message,
   ORIGIN,
   PAGES,
+  places,
   SAVED,
   services,
   type Tab,
@@ -64,7 +65,14 @@ async function press(name: string | RegExp): Promise<void> {
 }
 
 const title = () => screen.getByRole("heading", { level: 1 }).textContent;
-const buttons = () => screen.queryAllByRole("button").map((button) => button.textContent);
+const nameOf = (one: Element) => one.getAttribute("aria-label") ?? one.textContent;
+const buttons = () => screen.queryAllByRole("button").map(nameOf);
+/** The button that gets the list again says whether it is busy. */
+const refreshButton = () => buttons()[0];
+async function logOut(): Promise<void> {
+  await press("Menu");
+  await press("Log out");
+}
 
 test("it says that it is loading", () => {
   render(<App session={createSession(page, phone.openTab())} />);
@@ -112,11 +120,11 @@ test("the whole way: log in, see the inbox, log out, with no token anywhere it c
 
   await show(tab);
   look();
-  expect(title()).toBe("Inbox");
+  expect(title()).toBe("Sweep");
   expect(screen.getByText("Kia ora")).toBeTruthy();
-  expect(buttons()).toEqual(["Refresh", "Log out"]);
+  expect(buttons()).toEqual(["Refresh", "Menu", "Move: Kia ora"]);
 
-  await press("Log out");
+  await logOut();
   look();
   expect(title()).toBe("jmail");
   expect(screen.queryByRole("alert")).toBeNull();
@@ -140,7 +148,7 @@ test("a login that didn't finish shows the login page, and why", async () => {
 test("a link to a false login does nothing to somebody who is logged in", async () => {
   logInOnDevice();
   await show(phone.openTab(`${ORIGIN}/callback?code=abc&state=xyz`));
-  expect(title()).toBe("Inbox");
+  expect(title()).toBe("Sweep");
 });
 
 test("a login that has ended says so", async () => {
@@ -157,7 +165,7 @@ test("no network: still logged in, and trying again can work", async () => {
   expect(buttons()).toEqual(["Try again", "Log out"]);
   expect(phone.saved()).toBe("refresh-1");
   await press("Try again");
-  expect(title()).toBe("Inbox");
+  expect(title()).toBe("Sweep");
 });
 
 test("no settings: there is no way to log out yet, and trying again can work", async () => {
@@ -182,7 +190,7 @@ test("logging out with no network says that it is only on this device", async ()
   const tab = phone.openTab();
   await show(tab);
   world.next.set("/oauth2/revoke", noNetwork);
-  await press("Log out");
+  await logOut();
   expect(title()).toBe("jmail");
   expect(screen.getByRole("alert").textContent).toContain("You are logged out on this device.");
   expect(tab.went).toEqual([]);
@@ -194,7 +202,7 @@ test("a tab follows a login and a logout in another", async () => {
   await act(async () => {
     other.setItem(SAVED, world.give());
   });
-  expect(await screen.findByRole("heading", { name: "Inbox" })).toBeTruthy();
+  expect(await screen.findByRole("heading", { name: "Sweep" })).toBeTruthy();
   await act(async () => {
     other.removeItem(SAVED);
   });
@@ -214,7 +222,7 @@ const comeBack = (tab: Tab) => after(tab.comeBack);
 const halfAMinute = () => after(() => vi.advanceTimersByTime(30_000));
 
 /** An answer that the test gives when it wants to. */
-function later(path = "/v1/startup", body: unknown = { accounts: newer() }, status = 200) {
+function later(path = "/v1/startup", body: unknown = { accounts: newer(), places }, status = 200) {
   let give: ((answer: Response) => void) | undefined;
   const answer = new Promise<Response>((resolve) => {
     give = resolve;
@@ -245,7 +253,7 @@ test.each([
   await refresh(tab);
   expect(screen.getByText("Ata mārie")).toBeTruthy();
   expect(screen.queryByText("Kia ora")).toBeNull();
-  expect(document.activeElement?.textContent).toBe("Refresh");
+  expect(document.activeElement?.getAttribute("aria-label")).toBe("Refresh");
 });
 
 test("nothing is asked for in a tab that nobody can see", async () => {
@@ -279,7 +287,7 @@ test("there is one refresh at a time, and the old list shows until it is done", 
   expect(screen.getByText("Kia ora")).toBeTruthy();
   await answer();
   expect(screen.getByText("Ata mārie")).toBeTruthy();
-  expect(buttons()).toEqual(["Refresh", "Log out"]);
+  expect(refreshButton()).toBe("Refresh");
 });
 
 test("a refresh that fails keeps the list and says so, until one works", async () => {
@@ -302,7 +310,7 @@ test("a check by itself is quiet, one at a time, and gives way to the button", a
   await after(tab.focus);
   await halfAMinute();
   expect(asked()).toBe(2);
-  expect(buttons()).toEqual(["Refresh", "Log out"]);
+  expect(refreshButton()).toBe("Refresh");
   await press("Refresh");
   expect(asked()).toBe(3);
   await slow();
@@ -338,7 +346,7 @@ test("an answer that comes after logging out shows nothing", async () => {
   await show(phone.openTab());
   const answer = later();
   await press("Refresh");
-  await press("Log out");
+  await logOut();
   await answer();
   expect(title()).toBe("jmail");
   expect(screen.queryByText("Ata mārie")).toBeNull();
@@ -366,6 +374,8 @@ const follow = (name: string | RegExp) =>
       setTimeout(done, 20);
     });
   });
+/** Presses the link of an open thread that leaves it. */
+const leave = () => after(() => fireEvent.click(document.querySelector(".back") ?? document.body));
 const goBack = (tab: Tab) =>
   act(async () => {
     tab.history.back();
@@ -387,12 +397,12 @@ test("a thread opens at an address of its own, and Back and the link return to t
   expect(title()).toBe("Kia ora");
   expect(screen.getByText("Swim on Tuesday?")).toBeTruthy();
   await goBack(tab);
-  expect(title()).toBe("Inbox");
+  expect(title()).toBe("Sweep");
   expect(where(tab)).toBe("/");
   expect(document.activeElement).toBe(screen.getByRole("link", { name: /Kia ora/ }));
   await follow(/Kia ora/);
-  await follow("Inbox");
-  expect(title()).toBe("Inbox");
+  await leave();
+  expect(title()).toBe("Sweep");
   expect(where(tab)).toBe("/");
   // The inbox was not fetched again for any of it.
   expect(asked()).toBe(1);
@@ -420,15 +430,15 @@ test("a page that opens at a thread's address shows it, and the link leads to th
   const tab = phone.openTab(ORIGIN + PATH);
   await show(tab);
   expect(screen.getByText("Swim on Tuesday?")).toBeTruthy();
-  await follow("Inbox");
-  expect(title()).toBe("Inbox");
+  await leave();
+  expect(title()).toBe("Sweep");
   expect(where(tab)).toBe("/");
 });
 
 test("an unknown address shows the inbox", async () => {
   logInOnDevice();
   await show(phone.openTab(`${ORIGIN}/nothing/here`));
-  expect(title()).toBe("Inbox");
+  expect(title()).toBe("Sweep");
 });
 
 test("a thread's address with nobody logged in shows the login, and is gone from the bar", async () => {
@@ -441,7 +451,7 @@ test("a thread's address with nobody logged in shows the login, and is gone from
 test("logging out takes the thread from the page and the address", async () => {
   const tab = await showInbox();
   await follow(/Kia ora/);
-  await press("Log out");
+  await logOut();
   expect(title()).toBe("jmail");
   expect(where(tab)).toBe("/");
   expect(document.body.textContent).not.toContain("Swim");
@@ -505,7 +515,7 @@ test("a thread that comes late doesn't take the place of the inbox", async () =>
   await follow(/Kia ora/);
   await goBack(tab);
   await answer();
-  expect(title()).toBe("Inbox");
+  expect(title()).toBe("Sweep");
   expect(screen.queryByText("Swim on Tuesday?")).toBeNull();
 });
 
@@ -516,12 +526,12 @@ test("a refresh and a thread that come at the same time both arrive", async () =
   const read = later(CALL, reading());
   await follow(/Kia ora/);
   await inbox();
-  expect(screen.getByRole("status").textContent).toBe("Loading…");
+  expect(screen.getByText("Loading…")).toBeTruthy();
   await read();
   expect(screen.getByText("Swim on Tuesday?")).toBeTruthy();
   await goBack(tab);
   expect(screen.getByText("Ata mārie")).toBeTruthy();
-  expect(buttons()).toEqual(["Refresh", "Log out"]);
+  expect(refreshButton()).toBe("Refresh");
 });
 
 test("a thread that comes before a check by itself is done stays, and so does the check", async () => {
@@ -626,10 +636,10 @@ function listed(): [isNew: boolean, title: string | null] {
   const link = screen.getByRole("link", { name: /Kia ora/ });
   const bold = link.classList.contains("unread");
   expect(within(link).queryByText("New") !== null).toBe(bold);
-  return [bold, title()];
+  return [bold, screen.getByRole("link", { name: /^Sweep/ }).textContent];
 }
-const NEW = [true, "Inbox 2 unread"];
-const OLD = [false, "Inbox 1 unread"];
+const NEW = [true, "Sweep 2 unread"];
+const OLD = [false, "Sweep 1 unread"];
 
 test("opening a thread marks it read, once, and the inbox follows with no other call", async () => {
   const tab = await showUnread();
@@ -873,13 +883,13 @@ test("a change that is answered after logging out shows nothing", async () => {
   await follow(/Kia ora/);
   const slow = later(MODIFY, answers({ unread: true }));
   await press("Mark unread");
-  await press("Log out");
+  await logOut();
   await slow();
   expect(title()).toBe("jmail");
   expect(screen.queryByRole("alert")).toBeNull();
 });
 
-const before = () => ({ accounts: inboxWith(kiaOra()) });
+const before = () => ({ accounts: inboxWith(kiaOra()), places });
 const refreshes = [
   ["a refresh", () => press("Refresh")],
   ["a check by itself", (tab: Tab) => comeBack(tab)],
@@ -895,7 +905,7 @@ test.each(refreshes)(
     await goBack(tab);
     await inbox();
     expect(listed()).toEqual(OLD);
-    expect(buttons()).toEqual(["Refresh", "Log out"]);
+    expect(refreshButton()).toBe("Refresh");
   },
 );
 
@@ -910,7 +920,7 @@ test.each(refreshes)(
     await goBack(tab);
     await inbox();
     expect(listed()).toEqual(OLD);
-    expect(buttons()).toEqual(["Refresh", "Log out"]);
+    expect(refreshButton()).toBe("Refresh");
     await marked();
     expect(listed()).toEqual(OLD);
   },
@@ -929,7 +939,7 @@ test.each(refreshes)(
     expect(listed()).toEqual(OLD);
     await inbox();
     expect(listed()).toEqual(OLD);
-    expect(buttons()).toEqual(["Refresh", "Log out"]);
+    expect(refreshButton()).toBe("Refresh");
   },
 );
 
@@ -938,7 +948,7 @@ test("a refresh that has the change already doesn't count it twice", async () =>
   const marked = later(MODIFY, answers({ unread: false }));
   await follow(/Kia ora/);
   await goBack(tab);
-  const inbox = later("/v1/startup", { accounts: inboxWith(kiaOra({ unread: false })) });
+  const inbox = later("/v1/startup", { accounts: inboxWith(kiaOra({ unread: false })), places });
   await press("Refresh");
   await inbox();
   expect(listed()).toEqual(OLD);
@@ -959,7 +969,7 @@ test("a refresh that began after core's answer is believed in full", async () =>
 test("a message that came in after core's answer shows, though the refresh began before it", async () => {
   const tab = await showUnread();
   const withReply = kiaOra({ lastAt: "2026-12-30T00:20:00Z", preview: "Or on Wednesday?" });
-  const inbox = later("/v1/startup", { accounts: inboxWith(withReply) });
+  const inbox = later("/v1/startup", { accounts: inboxWith(withReply), places });
   await comeBack(tab);
   await follow(/Kia ora/);
   await goBack(tab);
@@ -990,7 +1000,7 @@ test("a refresh that fails after a change leaves the change", async () => {
   await inbox();
   expect(listed()).toEqual(OLD);
   expect(screen.getByRole("alert").textContent).toContain("Couldn’t refresh.");
-  expect(buttons()).toEqual(["Refresh", "Log out"]);
+  expect(refreshButton()).toBe("Refresh");
 });
 
 test("a change during a refresh leaves the refresh going", async () => {
@@ -999,7 +1009,7 @@ test("a change during a refresh leaves the refresh going", async () => {
   await press("Refresh");
   await follow(/Kia ora/);
   await goBack(tab);
-  expect(buttons()).toEqual(["Refreshing…", "Log out"]);
+  expect(refreshButton()).toBe("Refreshing…");
   await inbox();
-  expect(buttons()).toEqual(["Refresh", "Log out"]);
+  expect(refreshButton()).toBe("Refresh");
 });

@@ -2,6 +2,7 @@ import { act, cleanup, fireEvent, render, screen, within } from "@testing-librar
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import type { Body, Message } from "./core";
 import { message, thread } from "./fakes";
+import { listAt, SWEEP } from "./lists";
 import type { OpenThread, Session } from "./session";
 import { ThreadPage } from "./thread";
 
@@ -9,6 +10,8 @@ const nothing = () => undefined;
 const again = vi.fn<() => void>();
 const onBody = vi.fn<Session["body"]>();
 const onTrust = vi.fn<Session["trust"]>();
+const onMove = vi.fn<(place: string) => void>();
+const canMoveTo = new Set(["now", "listen", "desk", "think", "archive", "trash", "spam"]);
 const onUnread = vi.fn<() => void>();
 
 beforeEach(() => {
@@ -16,28 +19,45 @@ beforeEach(() => {
   onBody.mockReset();
   onTrust.mockReset();
   onUnread.mockReset();
+  onMove.mockReset();
 });
 afterEach(cleanup);
 
-function showState(open: OpenThread, subject?: string) {
+function showState(open: OpenThread, subject?: string, { path = "/", here = "inbox" } = {}) {
   return render(
     <ThreadPage
       open={open}
       subject={subject}
-      onInbox={nothing}
+      list={listAt(path) ?? SWEEP}
+      here={here}
+      canMoveTo={canMoveTo}
+      onList={nothing}
       onAgain={again}
       onBody={onBody}
       onTrust={onTrust}
       onUnread={onUnread}
-      onLogOut={nothing}
+      onMove={onMove}
     />,
   );
 }
 
 /** The newest is first, as core gives them. */
-function show(messages: Message[], { more = false, subject = "Hello" } = {}) {
+function show(
+  messages: Message[],
+  {
+    more = false,
+    subject = "Hello",
+    ...at
+  }: {
+    more?: boolean;
+    subject?: string;
+    path?: string;
+    here?: string;
+  } = {},
+) {
   const read = { thread: thread({ subject }), messages, more };
-  return showState({ account: "home", thread: "abc", state: "shown", read, now: new Date() });
+  const open = { account: "home", thread: "abc", state: "shown", read, now: new Date(), asked: 1 };
+  return showState({ ...open, state: "shown" }, undefined, at);
 }
 
 const says = (text: string, more: Partial<Body> = {}) => ({
@@ -268,12 +288,12 @@ test("it says when there are older messages", () => {
 
 const at = { account: "home", thread: "abc" };
 
-test("until the thread is there, it says so under the subject that the inbox had", () => {
+test("until the thread is there, it says so under the subject that the list had", () => {
   showState({ ...at, state: "loading" }, "Hello");
   expect(screen.getByRole("heading", { level: 1 }).textContent).toBe("Hello");
   expect(document.activeElement).toBe(screen.getByRole("heading"));
   expect(screen.getByRole("status").textContent).toBe("Loading…");
-  expect(screen.getByRole("link", { name: "Inbox" }).getAttribute("href")).toBe("/");
+  expect(screen.getByRole("link", { name: "Sweep" }).getAttribute("href")).toBe("/");
 });
 
 test("a thread that is gone, or didn't come, says so", async () => {
@@ -304,4 +324,35 @@ test("it says which suspect message the user chose to see", async () => {
   expect(onTrust).not.toHaveBeenCalled();
   await press("Show it anyway");
   expect(onTrust.mock.calls).toEqual([[suspect]]);
+});
+
+const names = (role: "group" | "main") =>
+  within(screen.getByRole(role))
+    .getAllByRole("button")
+    .map((one) => one.textContent);
+
+test("the places are at the bottom, and Trash and Spam under the title", async () => {
+  show([message()], { here: "desk", path: "/waiting/desk" });
+  expect(screen.getByRole("link").textContent).toContain("Desk");
+  expect(screen.getByRole("link").getAttribute("href")).toBe("/waiting/desk");
+  expect(names("group")).toEqual(["Now", "Listen", "DeskHere", "Think", "Archive"]);
+  expect(names("main").slice(0, 3)).toEqual(["Mark unread", "Trash", "Spam"]);
+  await press(/^Desk/);
+  await press("Think");
+  await press("Spam");
+  expect(onMove.mock.calls).toEqual([["think"], ["spam"]]);
+});
+
+test.each([
+  ["trash", "Spam"],
+  ["spam", "Trash"],
+])("a thread in %s is offered only %s", (here, other) => {
+  show([message({ direction: "out" })], { here });
+  expect(names("main")[0]).toBe(other);
+  expect(names("main").filter((name) => name === "Trash" || name === "Spam")).toEqual([other]);
+});
+
+test("there is nothing to move until the thread is there", () => {
+  showState({ account: "home", thread: "abc", state: "loading" }, "Hello");
+  expect(screen.queryAllByRole("button")).toEqual([]);
 });

@@ -19,6 +19,17 @@ p {
   margin: 0;
 }
 
+/* What the focus goes to is never under what stays in sight at the top and the bottom. */
+html {
+  scroll-padding: calc(var(--band-height) + var(--space)) 0 var(--space-end);
+}
+
+/* The whole page behind Waiting has its colour, and so has its tab. */
+:root:has(.waiting [aria-current]) {
+  --page: var(--page-waiting);
+  --lift: var(--lift-waiting);
+}
+
 h1 {
   font-size: var(--title);
   line-height: var(--title-line);
@@ -38,26 +49,136 @@ h1:focus {
   border-radius: var(--radius-small);
 }
 
+svg {
+  flex: none;
+  width: var(--icon);
+  height: var(--icon);
+  fill: none;
+  stroke: currentColor;
+  stroke-width: var(--icon-width);
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
 header {
+  position: sticky;
+  z-index: 3;
+  top: 0;
   background: var(--band);
   color: var(--band-ink);
 }
 
 .bar {
-  display: flex;
+  position: relative;
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
   align-items: center;
   gap: var(--space);
-  max-width: var(--page-width);
+  max-width: var(--band-width);
   height: var(--band-height);
   margin: auto;
-  padding: 0 var(--space);
+  padding: 0 var(--space-large);
 }
 
 .brand {
-  margin-inline-end: auto;
   font-size: var(--brand);
   font-weight: var(--weight-brand);
   letter-spacing: var(--brand-spacing);
+}
+
+.tabs {
+  align-self: end;
+}
+
+.tabs ul {
+  display: flex;
+  gap: var(--space-hair);
+}
+
+.tabs a {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-small);
+  height: var(--tab-height);
+  padding: var(--space-hair) var(--tab-space) 0;
+  border-radius: var(--radius-tab);
+  color: var(--band-quiet);
+  font-weight: var(--weight-strong);
+  text-decoration: none;
+}
+
+.tabs a[aria-current] {
+  background: var(--page);
+  color: var(--ink);
+}
+
+.tabs b {
+  min-width: var(--count);
+  padding: 0 var(--space-tiny);
+  border-radius: var(--radius-full);
+  background: var(--band-count);
+  color: var(--band-count-ink);
+  font-size: var(--tiny);
+  font-weight: var(--weight-title);
+  line-height: var(--count);
+  text-align: center;
+}
+
+.tabs [aria-current] b {
+  background: var(--new);
+  color: var(--new-ink);
+}
+
+/* In the band, whose colour is the same in light and dark. */
+.tools :focus-visible,
+.tabs a:not([aria-current]):focus-visible {
+  outline-color: var(--band-count);
+}
+
+.tabs a:focus-visible {
+  outline-offset: calc(-1 * var(--ring) - var(--ring-gap));
+}
+
+.tools {
+  display: flex;
+  justify-self: end;
+}
+
+.tools button {
+  display: grid;
+  place-items: center;
+  width: var(--touch);
+  padding: 0;
+  border-radius: var(--radius-inner);
+  background: none;
+  color: inherit;
+}
+
+.tools button[aria-expanded="true"] {
+  background: var(--band-press);
+}
+
+.menu {
+  position: absolute;
+  top: calc(100% + var(--space-tiny));
+  inset-inline-end: var(--space-large);
+  width: var(--menu-width);
+  padding: var(--space-small);
+  border-radius: var(--radius);
+  background: var(--card);
+  box-shadow: var(--lift), var(--lift-menu);
+  color: var(--ink);
+}
+
+.tools .menu button {
+  justify-items: start;
+  width: 100%;
+  padding: 0 var(--space-row);
+}
+
+.menu button:focus-visible {
+  outline-color: var(--focus);
 }
 
 main {
@@ -133,6 +254,8 @@ button {
   grid-template-columns: minmax(0, 1fr);
   gap: var(--space);
   max-width: var(--page-width);
+  padding-top: var(--space-page);
+  padding-bottom: calc(var(--space-end) + env(safe-area-inset-bottom, 0px));
 }
 
 .page section {
@@ -145,7 +268,6 @@ h2 {
   overflow-wrap: anywhere;
 }
 
-h1 small,
 h2 small {
   margin-inline-start: var(--space-tiny);
   color: var(--quiet-ink);
@@ -169,18 +291,256 @@ ul {
   list-style: "";
 }
 
+/* The parts of Waiting, as one control. */
+.parts {
+  display: flex;
+  gap: var(--space-hair);
+  width: fit-content;
+  padding: var(--space-hair);
+  border-radius: var(--radius);
+  background: var(--card);
+  box-shadow: var(--lift);
+}
+
+/* The parts of Everything: beside the list where there is room, and over it where there isn't. */
+.places {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-tiny);
+}
+
+.parts a,
+.places a {
+  display: grid;
+  align-items: center;
+  min-height: var(--touch);
+  padding: 0 var(--tab-space);
+  border-radius: var(--radius-inner);
+  font-weight: var(--weight-strong);
+  text-decoration: none;
+}
+
+.parts a {
+  color: var(--quiet-ink);
+}
+
+.places a {
+  background: var(--card);
+  box-shadow: inset 0 0 0 var(--hairline) var(--edge);
+  color: inherit;
+}
+
+.parts a[aria-current],
+.places a[aria-current] {
+  background: var(--button);
+  color: var(--button-ink);
+}
+
+@media (min-width: 67.5rem) {
+  .everything {
+    position: relative;
+  }
+
+  .places {
+    position: absolute;
+    top: var(--space-page);
+    inset-inline-start: 100%;
+    display: grid;
+    gap: var(--ring-gap);
+    width: var(--side-width);
+  }
+
+  .places a {
+    padding: 0 var(--space-row);
+  }
+
+  .places a:not([aria-current]) {
+    background: none;
+    box-shadow: none;
+  }
+}
+
+.row {
+  position: relative;
+  overflow: hidden;
+  border-radius: var(--radius);
+  background: var(--card);
+  box-shadow: var(--lift);
+}
+
+.face {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) var(--move-column);
+}
+
+.move {
+  display: grid;
+  place-content: center;
+  place-self: center start;
+  justify-items: center;
+  gap: var(--hairline);
+  width: var(--move);
+  height: var(--move);
+  padding: 0;
+  border-radius: var(--radius-inner);
+  background: none;
+  color: var(--quiet-ink);
+  font-size: var(--tiny);
+  line-height: var(--label-line);
+}
+
+.moving .move {
+  background: var(--quiet-fill);
+  color: var(--ink);
+}
+
+.boxes {
+  display: flex;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: var(--button);
+  color: var(--button-ink);
+}
+
+.boxes button {
+  display: grid;
+  flex: 1;
+  place-content: center;
+  justify-items: center;
+  gap: var(--ring);
+  min-width: 0;
+  padding: 0;
+  background: none;
+  color: inherit;
+  font-size: var(--label);
+  line-height: var(--label-line);
+}
+
+.boxes button + button {
+  border-inline-start: var(--hairline) solid var(--button-line);
+}
+
+.boxes button[aria-disabled="true"] {
+  background: var(--button-off);
+  color: var(--button-off-ink);
+  cursor: default;
+}
+
+.boxes small {
+  font-size: var(--tiny);
+  font-weight: var(--weight-quiet);
+}
+
+.boxes button:focus-visible {
+  outline-color: currentColor;
+  outline-offset: calc(-1 * var(--ring) - var(--ring-gap));
+}
+
+/* The row lies over the end of the card. There is room for the rest of it, with "Move" beside the row. */
+.row .boxes {
+  position: absolute;
+  inset-block: 0;
+  inset-inline-end: 0;
+  width: calc(5 * var(--box));
+}
+
+.moving .face {
+  margin-inline-end: calc(5 * var(--box));
+}
+
+/* Where an open thread can go, always in sight. */
+.foot {
+  position: fixed;
+  z-index: 1;
+  inset: auto 0 0;
+  padding: var(--space-small) var(--space) calc(var(--space-row) + env(safe-area-inset-bottom, 0px));
+  border-top: var(--hairline) solid var(--edge);
+  background: var(--page);
+}
+
+.foot .boxes {
+  max-width: calc(var(--page-width) - 2 * var(--space));
+  margin: auto;
+  overflow: hidden;
+  border-radius: var(--radius);
+}
+
+.foot button {
+  min-height: var(--box);
+}
+
+/* What was moved, and "Undo". The page fades out behind it. */
+.moved {
+  position: fixed;
+  z-index: 2;
+  inset: auto 0 0;
+  display: grid;
+  justify-items: center;
+  padding: var(--space-large) var(--space-row)
+    calc(var(--tab-space) + env(safe-area-inset-bottom, 0px));
+  background: linear-gradient(transparent, var(--page) 45%);
+  pointer-events: none;
+}
+
+.foot ~ .moved {
+  bottom: calc(var(--box) + var(--space));
+  background: none;
+}
+
+.line {
+  display: flex;
+  align-items: center;
+  gap: var(--space-tiny);
+  max-width: min(100%, var(--line-width));
+  min-height: var(--box-wide);
+  padding: var(--space-hair) var(--space-tiny) var(--space-hair) var(--space);
+  border-radius: var(--radius);
+  background: var(--band);
+  box-shadow: var(--lift-line);
+  color: var(--band-ink);
+  font-size: var(--small);
+  line-height: var(--subject-line);
+  pointer-events: auto;
+}
+
+.line p {
+  display: -webkit-box;
+  padding-inline-end: var(--space-small);
+  overflow: hidden;
+  overflow-wrap: anywhere;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+}
+
+.line button {
+  min-width: var(--touch);
+  padding: 0 var(--space-row);
+  color: var(--undo);
+  font-weight: var(--weight-title);
+  text-decoration: none;
+}
+
+.line :focus-visible {
+  outline-color: currentColor;
+}
+
 .thread {
   color: inherit;
   text-decoration: none;
   display: grid;
   grid-template-columns: var(--mark) minmax(0, 1fr) auto;
   column-gap: var(--space-row);
-  padding: var(--space-row) var(--space);
+  padding: var(--space-row) var(--space-tiny) var(--space-row) var(--space);
   /* Text with piles of accents could reach the threads beside it. */
   overflow: hidden;
+}
+
+/* The card cuts off what is outside it. */
+.thread:focus-visible {
+  outline-offset: calc(-1 * var(--ring));
   border-radius: var(--radius);
-  background: var(--card);
-  box-shadow: var(--lift);
 }
 
 .mark {
@@ -276,6 +636,14 @@ time {
   -webkit-line-clamp: 2;
 }
 
+.where {
+  grid-column: 2 / -1;
+  margin-top: var(--space-hair);
+  color: var(--quiet-ink);
+  font-size: var(--label);
+  font-weight: var(--weight-strong);
+}
+
 .unread .names {
   font-weight: var(--weight-strong);
 }
@@ -291,6 +659,22 @@ time {
   background: var(--new);
   color: var(--new-ink);
   font-size: var(--tiny);
+}
+
+.reading .back {
+  margin-bottom: calc(-1 * var(--space-row));
+}
+
+.reading .actions {
+  margin-top: calc(-1 * var(--space-small));
+  gap: 0 var(--space-large);
+  color: var(--quiet-ink);
+  font-size: var(--small);
+}
+
+.reading .actions button {
+  min-width: var(--touch);
+  text-align: start;
 }
 
 .back {
@@ -399,4 +783,99 @@ time {
   width: 100%;
   border: 0;
   border-radius: var(--radius-small);
+}
+
+@media (min-width: 67.5rem) {
+  .foot .boxes button {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: var(--space-small);
+    min-height: var(--box-wide);
+    font-size: var(--small);
+  }
+}
+
+/* The tabs go under the name, and the cards nearly to the edges. */
+@media (max-width: 47.5rem) {
+  header:has(nav) .bar {
+    grid-template-columns: 1fr auto;
+    grid-template-rows: 1fr 1fr;
+    gap: 0;
+    padding: 0 var(--space-tiny);
+  }
+
+  .brand {
+    padding-inline-start: var(--space-row);
+  }
+
+  .tools {
+    grid-area: 1 / 2;
+  }
+
+  .tabs {
+    grid-area: 2 / 1 / 3 / -1;
+  }
+
+  .tabs ul {
+    gap: 0;
+  }
+
+  .tabs li {
+    flex: 1 1 auto;
+  }
+
+  .tabs a {
+    font-size: var(--small);
+    gap: var(--space-tiny);
+  }
+
+  .menu {
+    top: calc(50% + var(--ring-gap));
+    inset-inline-end: var(--space-tiny);
+  }
+
+  .page {
+    padding-inline: var(--space-row);
+  }
+
+  .parts {
+    width: auto;
+  }
+
+  .parts a,
+  .places a {
+    flex: 1 1 auto;
+    padding: 0 var(--space-small);
+    font-size: var(--small);
+    text-align: center;
+  }
+
+  .thread {
+    padding-inline-start: var(--space-row);
+  }
+
+  .message {
+    padding-inline: var(--space-row);
+  }
+
+  .reading .back,
+  .reading h1,
+  .reading .actions {
+    margin-inline: var(--space-tiny);
+  }
+
+  /* There is only room for "Move" and the row, so the rest of the card slides away. */
+  .moving .thread {
+    visibility: hidden;
+  }
+
+  .moving .face {
+    margin: 0;
+    transform: translateX(calc(-5 * var(--box)));
+  }
+
+  .foot {
+    padding-inline: var(--space-row);
+  }
 }

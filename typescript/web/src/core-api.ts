@@ -1,5 +1,5 @@
 // Made by openapi-typescript 7.13.0 from api/openapi.yaml in jmail-core, at commit
-// 7f7133f0c59b12ea501143b9d6091eac159683c2.
+// e1b476a8dc7510fd5b5cea136432e0494775a029.
 // docs/ARCHITECTURE.md says how to make it again.
 
 /**
@@ -40,8 +40,8 @@ export interface paths {
     };
     /**
      * What a client needs to open, in one call
-     * @description Gives who the caller is, each account that they are a member of, with the first page of its inbox, and the types of
-     *     message that there are. A caller whose login belongs to no user, or who has no account, gets a 403.
+     * @description Gives who the caller is, each account that they are a member of, with the first page of its inbox, and the places and
+     *     the types of message that there are. A caller whose login belongs to no user, or who has no account, gets a 403.
      */
     get: operations["startup"];
     put?: never;
@@ -90,8 +90,9 @@ export interface paths {
       cookie?: never;
     };
     /**
-     * Lists the newest threads of the inbox, of everything or of what is unread
-     * @description Gives up to 50, the one with the latest message first. An account that isn't the caller's gets a 404.
+     * Lists the newest threads of a place, of everything or of what is unread
+     * @description Gives up to 50, the one with the latest message first. An account that isn't the caller's gets a 404, and a list that
+     *     there isn't a 400.
      */
     get: operations["listThreads"];
     put?: never;
@@ -189,16 +190,22 @@ export interface paths {
     get?: never;
     put?: never;
     /**
-     * Marks threads read or unread
-     * @description A thread is unread if the newest message that came in is, so that is the message this marks. Its other messages stay
-     *     as they are, and so does a thread that no message came to. The reply gives each thread as it is now, which may not be
+     * Moves threads, or marks them read or unread
+     * @description Each thread has either `place`, to move it there, or `read`. The reply gives each one as it is now, which may not be
      *     as asked.
      *
-     *     The changes to all the threads are saved together, or none is. A thread that isn't there has a `problem` in its result,
-     *     and the others still change. An account that isn't the caller's gets a 404.
+     *     A thread is in one place at a time. To undo a move, move it back to where it was, which is `from` in its new place's
+     *     label. A thread that is in the place already stays as it is.
      *
-     *     For 24 hours, a repeat with the same `Idempotency-Key` changes nothing, and gives the threads as they are then. After
-     *     an error in the 500s, or no answer, the change may have been made: send it again with the same key.
+     *     A thread is unread if the newest message that came in is, so that is the message that `read` marks. Its other messages
+     *     stay as they are, and so does a thread that no message came to.
+     *
+     *     The changes to all the threads are saved together, or none is. If a thread isn't there, or can't move because a newer
+     *     message has come in, its result has a `problem`, and the others still change. An account that isn't the caller's gets
+     *     a 404.
+     *
+     *     For 24 hours, a repeat with the same `Idempotency-Key` changes nothing, and gives the same result for each thread,
+     *     with the thread as it is then. After an error in the 500s, or no answer, the change may have been made: send it again with the same key.
      *
      *     A 409 that names `Idempotency-Key` means that the key was used for another request. A 409 with no `fields` means that
      *     other changes kept getting in the way, and nothing was changed: try again.
@@ -532,6 +539,25 @@ export interface components {
        */
       accounts: components["schemas"]["Account"][];
       /**
+       * @description Every place that a thread can be in, which are the same for each account, in their `order`
+       * @example [
+       *       {
+       *         "id": "inbox",
+       *         "icon": "inbox",
+       *         "order": 1,
+       *         "canMoveTo": true
+       *       },
+       *       {
+       *         "id": "desk",
+       *         "icon": "desk",
+       *         "tab": "waiting",
+       *         "order": 4,
+       *         "canMoveTo": true
+       *       }
+       *     ]
+       */
+      places: components["schemas"]["Place"][];
+      /**
        * @description Every type of message that there is, in the order of their names
        * @example [
        *       {
@@ -557,6 +583,40 @@ export interface components {
        * @example Sam Sample
        */
       name: string;
+    };
+    /**
+     * @description A place that threads can be in. Its name is in the words, as `label.` and its ID. There may be new ones. `icon`, `tab`
+     *     and `order` are suggestions for showing it
+     */
+    Place: {
+      /**
+       * @description Its ID, as a thread has it
+       * @example desk
+       */
+      id: string;
+      /**
+       * @description The name of a picture, such as `inbox` or `calendar`. Each client draws its own. There may be new ones, and then
+       *     show none
+       * @example desk
+       */
+      icon: string;
+      /**
+       * @description The tab to show it under, with the others that have the same. The tab's name is in the words, as `tab.` and this. A
+       *     place with none has no such field
+       * @example waiting
+       */
+      tab?: string;
+      /**
+       * Format: int64
+       * @description Where it goes among the others, from 1
+       * @example 4
+       */
+      order: number;
+      /**
+       * @description Whether a person can move a thread there yet
+       * @example true
+       */
+      canMoveTo: boolean;
     };
     /** @description What a client needs to show messages of a type. Its name and other phrases are in the words */
     MessageType: {
@@ -763,6 +823,44 @@ export interface components {
        * @example inbox
        */
       place: string;
+      /**
+       * @description The labels that are on it, in the order of their IDs. Its place is one of them. `all` and `unread` aren't, as they
+       *     are worked out
+       * @example [
+       *       {
+       *         "id": "archive",
+       *         "by": "you",
+       *         "at": "2026-12-30T00:15:00.123Z",
+       *         "from": "inbox"
+       *       }
+       *     ]
+       */
+      labels: components["schemas"]["ThreadLabel"][];
+    };
+    /** @description A label that is on a thread, and how it got there */
+    ThreadLabel: {
+      /**
+       * @description The label's ID
+       * @example archive
+       */
+      id: string;
+      /**
+       * @description Who put it on. `you` is anybody with access to the account, and `core` is this service itself. Any other is the ID
+       *     of a rule
+       * @example you
+       */
+      by: string;
+      /**
+       * Format: date-time
+       * @description When it was put on, in UTC
+       * @example 2026-12-30T00:15:00.123Z
+       */
+      at: string;
+      /**
+       * @description For its place, the ID of the one before. Its first place has none
+       * @example inbox
+       */
+      from?: string;
     };
     /** @description How many messages a thread has of one type */
     TypeCount: {
@@ -1063,7 +1161,7 @@ export interface components {
        */
       threads: components["schemas"]["ThreadChange"][];
     };
-    /** @description A change to one thread */
+    /** @description A change to one thread. It has either `place` or `read` */
     ThreadChange: {
       /**
        * @description The thread to change
@@ -1071,15 +1169,21 @@ export interface components {
        */
       id: string;
       /**
+       * @description The ID of the place to move it to: `inbox`, `now`, `listen`, `desk`, `think`, `archive`, `trash` or `spam`. Startup
+       *     says which there are, and that nothing can be moved to `day` yet
+       * @example archive
+       */
+      place?: string;
+      /**
        * @description Whether to mark it read or unread
        * @example true
        */
-      read: boolean;
+      read?: boolean;
       /**
        * Format: date-time
-       * @description The `lastAt` of the thread as the client has it. Marking read needs it, and otherwise it counts for nothing. If a
-       *     newer message has come in since, that one stays as it is, and so does the thread. The newest one that came in by
-       *     then is marked read
+       * @description The `lastAt` of the thread as the client has it. Moving it needs this, and so does marking it read. Otherwise it
+       *     counts for nothing. If a newer message has come in since, the thread doesn't move. Or if it was to be marked read,
+       *     that message stays as it is, and so does the thread, and the newest one that came in by then is marked read
        * @example 2026-12-30T00:15:00.123Z
        */
       seen?: string;
@@ -1097,7 +1201,7 @@ export interface components {
        */
       threads: components["schemas"]["ModifiedThread"][];
     };
-    /** @description A thread after the change, or why there is none. It has either `thread` or `problem` */
+    /** @description A thread as it is now, and why if it didn't change */
     ModifiedThread: {
       /**
        * @description The thread, as it was asked for
@@ -1106,11 +1210,12 @@ export interface components {
       id: string;
       thread?: components["schemas"]["ListedThread"];
       /**
-       * @description There is no such thread
+       * @description `notFound` means that there is no such thread, and then there is no `thread` either. `conflict` means that it didn't
+       *     move, as a newer message had come in than the client knew of
        * @example notFound
        * @enum {string}
        */
-      problem?: "notFound";
+      problem?: "notFound" | "conflict";
     };
     /** @description The files to link to */
     WantedFiles: {
@@ -1997,10 +2102,10 @@ export interface operations {
     parameters: {
       query: {
         /**
-         * @description Which list. `all` is everything but trash and spam
+         * @description Which list: the ID of a place, as startup gives them, or `all` or `unread`. Those two leave out trash and spam
          * @example inbox
          */
-        list: "inbox" | "all" | "unread";
+        list: string;
       };
       header?: never;
       path: {
