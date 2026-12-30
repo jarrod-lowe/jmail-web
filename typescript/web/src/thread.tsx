@@ -1,23 +1,13 @@
-import {
-  type Ref,
-  useCallback,
-  useEffect,
-  useId,
-  useLayoutEffect,
-  useMemo,
-  useRef,
-  useState,
-} from "react";
+import { type Ref, useCallback, useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import type { Body, Message } from "./core";
 import { fullTime, shortTime } from "./dates";
-import { traits } from "./email";
-import { EmailFrame } from "./frame";
+import { Files, type GetLinks } from "./files";
 import { shownName, visible } from "./names";
-import { Band, Button, Link, Listing, Mark } from "./parts";
+import { Band, Button, Failed, Link, Listing, Mark } from "./parts";
+import { Email } from "./pictures";
 import type { OpenThread, Session } from "./session";
 
 const MOST_PEOPLE = 3;
-const MOST_FILES = 10;
 
 export function ThreadPage({
   open,
@@ -25,6 +15,7 @@ export function ThreadPage({
   onInbox,
   onAgain,
   onBody,
+  onLinks,
   onLogOut,
 }: {
   open: OpenThread;
@@ -33,6 +24,7 @@ export function ThreadPage({
   onInbox: () => void;
   onAgain: () => void;
   onBody: Session["body"];
+  onLinks: Session["links"];
   onLogOut: () => void;
 }) {
   const heading = useRef<HTMLHeadingElement>(null);
@@ -71,21 +63,16 @@ export function ThreadPage({
           <Failed what="Couldn’t get this conversation." onAgain={onAgain} />
         )}
         {open.state === "shown" && (
-          <Messages account={open.account} read={open.read} now={open.now} onBody={onBody} />
+          <Messages
+            account={open.account}
+            read={open.read}
+            now={open.now}
+            onBody={onBody}
+            onLinks={onLinks}
+          />
         )}
       </main>
     </>
-  );
-}
-
-function Failed({ what, onAgain }: { what: string; onAgain: () => void }) {
-  return (
-    <div className="notice" role="alert">
-      <p>{what}</p>
-      <Button onPress={onAgain} quiet>
-        Try again
-      </Button>
-    </div>
   );
 }
 
@@ -95,11 +82,13 @@ function Messages({
   read: { messages, more },
   now,
   onBody,
+  onLinks,
 }: {
   account: string;
   read: Extract<OpenThread, { state: "shown" }>["read"];
   now: Date;
   onBody: Session["body"];
+  onLinks: Session["links"];
 }) {
   const [newest] = messages;
   const isOpen = (message: Message) =>
@@ -136,6 +125,7 @@ function Messages({
           now={now}
           startsOpen={isOpen(message)}
           onBody={onBody}
+          onLinks={onLinks}
           onShown={settle}
         />
       ))}
@@ -150,6 +140,7 @@ function Card({
   now,
   startsOpen,
   onBody,
+  onLinks,
   onShown,
 }: {
   ref: Ref<HTMLElement>;
@@ -158,12 +149,18 @@ function Card({
   now: Date;
   startsOpen: boolean;
   onBody: Session["body"];
+  onLinks: Session["links"];
   onShown: () => void;
 }) {
   const [open, setOpen] = useState(startsOpen);
   const [trusted, setTrusted] = useState(!message.suspect);
-  // Here, so that a message that is closed and opened again has it.
+  // These two are here, so that a message that is closed and opened again has them.
   const [body, setBody] = useState(message.content.body);
+  const [remote, setRemote] = useState(false);
+  const getLinks: GetLinks = useCallback(
+    (files) => onLinks(account, message.id, files),
+    [onLinks, account, message.id],
+  );
   const id = useId();
   const senders = message.participants.filter(({ role }) => role === "from");
   const names = senders.map(shownName);
@@ -188,7 +185,7 @@ function Card({
             <div className="notice">
               <p>
                 <strong>This may be spam or a forgery.</strong> Don’t trust who it says it is from,
-                or its links.
+                or its links or files.
               </p>
               {!trusted && (
                 <Button onPress={() => setTrusted(true)} quiet>
@@ -200,11 +197,19 @@ function Card({
           {trusted && (
             <>
               {body ? (
-                <Says body={body} title={`Message from ${name}`} onShown={onShown} />
+                <Says
+                  body={body}
+                  title={`Message from ${name}`}
+                  remote={remote}
+                  onRemote={() => setRemote(true)}
+                  getLinks={getLinks}
+                  onShown={onShown}
+                />
               ) : (
                 <Fetch account={account} message={message} onBody={onBody} onGot={setBody} />
               )}
               <Notes message={message} body={body} />
+              <Files message={message} getLinks={getLinks} />
             </>
           )}
         </>
@@ -276,11 +281,14 @@ function Fetch({
 
 function Says({
   body: { text, html },
-  title,
   onShown,
+  ...email
 }: {
   body: Body;
   title: string;
+  remote: boolean;
+  onRemote: () => void;
+  getLinks: GetLinks;
   onShown: () => void;
 }) {
   const [sealed, setSealed] = useState(Boolean(html));
@@ -290,9 +298,7 @@ function Says({
     }
   }, [sealed, onShown]);
   if (html && sealed) {
-    return (
-      <EmailFrame html={html} title={title} onShown={onShown} onFailed={() => setSealed(false)} />
-    );
+    return <Email {...email} html={html} onShown={onShown} onFailed={() => setSealed(false)} />;
   }
   return visible(text) ? (
     <p className="text">
@@ -305,28 +311,13 @@ function Says({
 
 /** What the user should know that isn't there. */
 function Notes({ message, body }: { message: Message; body: Body | undefined }) {
-  const { files, fileCount, truncated, lossy } = message;
-  const html = body?.html;
-  const pictures = useMemo(() => Boolean(html) && traits(html ?? "").pictures, [html]);
+  const { files, truncated, lossy } = message;
   const long =
-    truncated || body?.cut || (body && !html && files.some(({ role }) => role === "body"));
-  const names = files
-    .filter(({ role }) => role === "attachment")
-    .map(({ name }) => (name !== undefined && visible(name) ? name : "a file with no name"));
+    truncated || body?.cut || (body && !body.html && files.some(({ role }) => role === "body"));
   return (
     <div className="quiet notes">
       {long && <p>This message is too long to show in full.</p>}
       {lossy && <p>Some of this message couldn’t be read.</p>}
-      {pictures && <p>Pictures aren’t shown yet.</p>}
-      {names.length > 0 && (
-        <p>
-          {/* Core lists no more than 100 files. */}
-          {names.length}
-          {fileCount > files.length && " or more"} {names.length === 1 ? "file" : "files"}:{" "}
-          <Listing texts={names.slice(0, MOST_FILES)} more={names.length - MOST_FILES} />. Files
-          can’t be opened yet.
-        </p>
-      )}
     </div>
   );
 }

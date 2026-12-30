@@ -94,6 +94,7 @@ function Mail({
       onInbox={session.goToInbox}
       onAgain={() => void session.again()}
       onBody={session.body}
+      onLinks={session.links}
       onLogOut={onLogOut}
     />
   );

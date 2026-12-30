@@ -29,6 +29,18 @@ export function Button({
   );
 }
 
+/** Says that something didn't come, with a way to ask again. */
+export function Failed({ what, onAgain }: { what: string; onAgain: () => void }) {
+  return (
+    <div className="notice" role="alert">
+      <p>{what}</p>
+      <Button onPress={onAgain} quiet>
+        Try again
+      </Button>
+    </div>
+  );
+}
+
 /** A link to a page of the app. The browser opens it by itself if the user wants it in a new tab. */
 export function Link({
   to,
