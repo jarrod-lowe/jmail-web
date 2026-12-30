@@ -323,6 +323,41 @@ test("a token that can't be had now doesn't end the tries", async () => {
   expect(world.live.open()).toHaveLength(1);
 });
 
+test("a token that the service doesn't take is renewed, but not at each failure", async () => {
+  world.live.works = false;
+  await show();
+  const tokens = new Set<unknown>();
+  const fail = async () => {
+    const last = world.live.sockets.at(-1);
+    if (last?.readyState === WebSocket.CONNECTING) {
+      tokens.add(last.token);
+      await after(() => last.drop());
+    }
+  };
+  await fail();
+  await wait(5_000);
+  await fail();
+  expect(tokens.size).toBe(2);
+  for (let time = 0; time < 40; time += 1) {
+    await wait(5_000);
+    await fail();
+  }
+  expect(tokens.size).toBe(2);
+  for (let time = 0; time < 40; time += 1) {
+    await wait(5_000);
+    await fail();
+  }
+  expect(tokens.size).toBe(3);
+});
+
+test("a connection that breaks after the service took it doesn't renew the login", async () => {
+  await show();
+  await drop();
+  await wait(5_000);
+  const [first, second] = world.live.sockets;
+  expect(second?.token).toBe(first?.token);
+});
+
 test("a connection that says nothing for too long is replaced", async () => {
   await show();
   await wait(4 * MINUTE);

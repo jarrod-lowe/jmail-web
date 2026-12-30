@@ -111,7 +111,9 @@ over a WebSocket to AWS AppSync Events. The owner agreed on 2026-12-31 how the p
   user comes back. One that is silent for longer than AWS says it may be counts as broken.
 - **After a minute without updates the page says so,** beside "Refresh".
 - **The connection never outlives the login.** It closes at a logout, in every tab, before Cognito is told. AWS doesn't end it
-  by itself when a login ends. Each new connection and channel gets a fresh access token.
+  by itself when a login ends. Each new connection and channel gets a token that still works.
+- **If a connection fails before AWS takes it, the next one gets another token,** as this one may have been refused. The
+  browser can't tell that from a network that failed, so that happens at most every 5 minutes.
 - **`src/live.ts` has AppSync's protocol,** and `src/pace.ts` decides when to fetch.
 
 **The library that connects again is [partysocket](https://www.npmjs.com/package/partysocket)** (the owner, 2026-12-31), at

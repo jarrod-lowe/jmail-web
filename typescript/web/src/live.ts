@@ -37,6 +37,8 @@ const WAIT = 15_000;
 const SILENCE = 300_000;
 /** A channel that is refused, or that nothing is heard of, is asked for again after this. */
 const ASK_AGAIN = 60_000;
+/** The least time between two renewals of a token that may have been refused. */
+const RENEW_AGAIN = 300_000;
 
 /**
  * The protocol is AppSync's:
@@ -65,17 +67,33 @@ export function openLive(
   let again: ReturnType<typeof setInterval> | undefined;
   let quietFor = WAIT;
   let deadline = 0;
+  /** The token of this try, and one that a try failed with before the service took it. */
+  let used: string | undefined;
+  let suspect: string | undefined;
+  let renewed = -RENEW_AGAIN;
 
-  /** What proves who this is. */
-  async function proof(): Promise<{ host: string; Authorization: string }> {
+  /** What proves who this is. It isn't with the token `not`. */
+  async function proof(not?: string): Promise<{ host: string; Authorization: string }> {
     try {
-      return { host: settings.host, Authorization: await token() };
+      return { host: settings.host, Authorization: await token(not) };
     } catch (error) {
       if (error instanceof LoginEnded && wanted.length > 0) {
         hears.ended(error);
       }
       throw error;
     }
+  }
+
+  /**
+   * The token that a try mustn't use again. The browser doesn't say whether the service refused it or the network
+   * failed, so this is only now and then. Otherwise each failure of the network would renew the login.
+   */
+  function refused(): string | undefined {
+    if (suspect === undefined || performance.now() - renewed < RENEW_AGAIN) {
+      return undefined;
+    }
+    renewed = performance.now();
+    return suspect;
   }
 
   function start(): void {
@@ -87,7 +105,10 @@ export function openLive(
           throw new Error("this connection isn't wanted any more");
         }
         waiting = false;
-        return ["aws-appsync-event-ws", `header-${base64url(await proof())}`];
+        used = undefined;
+        const own = await proof(refused());
+        used = own.Authorization;
+        return ["aws-appsync-event-ws", `header-${base64url(own)}`];
       },
       {
         WebSocket: Socket,
@@ -147,6 +168,9 @@ export function openLive(
   }
 
   function lost(): void {
+    if (!taken) {
+      suspect = used ?? suspect;
+    }
     clear();
     waiting = true;
     tell();
@@ -163,6 +187,7 @@ export function openLive(
     if (type === "connection_ack") {
       quietFor = isWait(connectionTimeoutMs) ? connectionTimeoutMs : SILENCE;
       taken = true;
+      suspect = undefined;
       askAll();
       clearInterval(again);
       again = setInterval(askAgain, ASK_AGAIN);
