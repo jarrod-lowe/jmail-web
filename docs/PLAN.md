@@ -110,8 +110,8 @@ order](https://github.com/jarrod-lowe/jmail-core/blob/main/docs/design/IMPLEMENT
 
 ### One message, read or unread
 
-**Built** (2026-12-31), as agreed with the owner on that day, from sketches. It needs core 5.6, and **core has to be deployed
-first**.
+**Done** (2027-01-01), as agreed with the owner on 2026-12-31, from sketches. They tried it in `test`, and it worked. It needs
+core 5.6, and **core has to be deployed first**.
 
 - **A thread is unread if any message that came in is.** Until then, only the newest counted.
 - **Each unfolded message that came in has "Mark unread",** beside its addresses. Pressing it stays in the thread. The message
@@ -122,6 +122,17 @@ first**.
 - **A suspect message that is unread stays so** until the user presses "Show it anyway" or "Mark read" on it. The app can't know
   of one that is on an older page, so that is marked with the rest.
 - **The list, the counts and Unread follow at once.** If core refuses, the message goes back to how it was, and a line says so.
+
+### The controls of a long thread
+
+**Built** (2027-01-01), as agreed with the owner on that day, from sketches. In a long thread they had to scroll all the way up
+to reach the controls.
+
+- **One row under the tabs stays there while the thread scrolls:** the way back to the list, Unread, Flag, Label, Trash and
+  Spam. It replaces three rows, two of them under the title. Moving was in reach already, at the bottom.
+- **Each is an icon and a word,** also the way back. They are quieter than the row of places, so that moving stands out.
+- **The title and the thread's labels scroll away,** to keep the row small.
+- **In a very low window, such as a phone on its side, the row scrolls away too,** as little of the email would show.
 
 ### Web 9: places
 
@@ -140,7 +151,8 @@ owner's phone.
 - **The swipe is our own code, with no library.** Those we looked at only measure the finger, and the hard parts would still
   be ours.
 - **Nothing has a button to go back to Sweep.** Only Undo puts a thread there again.
-- **Trash and Spam are quiet buttons,** in an open thread only.
+- **Trash and Spam are quiet buttons,** in an open thread only. Since 2027-01-01 they are in [the row at its
+  top](#the-controls-of-a-long-thread).
 - **After a move you are back at the list.** A line there offers to undo it for about 10 seconds, and nothing asks "are you
   sure".
 - **A move and its undo are ordinary moves.** Core decides on them with its rules, so the app shows the place that core
@@ -187,7 +199,8 @@ deployed first**: the app can't open without `labels` in core's answer.
 
 - **A card shows the thread's first two labels,** in the order of their names, and "+1" for how many more there are. A thread
   that is flagged has a small star before the time.
-- **An open thread has "Flag" and "Label" under its title,** and its labels beside them.
+- **An open thread has "Flag" and "Label" in [the row at its top](#the-controls-of-a-long-thread),** and its labels under its
+  title. Until 2027-01-01, the two were beside the labels.
 - **"Label" opens a list to tick,** where typing finds a label or makes a new one. The ticks take effect together when it
   closes, however it is closed. Then a line says what changed, with "Undo", as after a move.
 - **Undoing a label that was just made takes it off the thread,** and the label itself stays.

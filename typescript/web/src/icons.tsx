@@ -1,6 +1,7 @@
 /** The lines of each icon, in a box of 24 by 24. They take the colour of the words beside them. */
 const LINES = {
   archive: "M3.5 5h17v4h-17zM5 9v11h14V9M10 13h4",
+  back: "M15 5l-7 7 7 7",
   close: "M5 5l14 14M19 5L5 19",
   desk: "M3 5h18v11H3zM9 20h6M12 16v4",
   down: "M5 9l7 7 7-7",

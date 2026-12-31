@@ -998,32 +998,9 @@ time {
 .on {
   display: flex;
   flex-wrap: wrap;
-  align-items: center;
-  gap: 0 var(--space);
-  margin-top: calc(-1 * var(--space-row));
-}
-
-.on button {
-  display: flex;
-  align-items: center;
-  gap: var(--space-tiny);
-  min-width: var(--touch);
-  padding: 0;
-  background: none;
-  color: var(--quiet-ink);
-  font-size: var(--small);
-}
-
-.on button svg {
-  width: var(--icon-small);
-  height: var(--icon-small);
-}
-
-.on ul {
-  display: flex;
-  flex-wrap: wrap;
   gap: var(--space-tiny);
   min-width: 0;
+  margin-top: calc(-1 * var(--space-small));
 }
 
 .on li {
@@ -1273,27 +1250,87 @@ dialog input::placeholder {
   display: contents;
 }
 
-.reading .back {
-  margin-bottom: calc(-1 * var(--space-row));
+.reading {
+  max-width: none;
+  padding: 0;
 }
 
-.reading .actions {
-  margin-top: calc(-1 * var(--space-small));
-  gap: 0 var(--space-large);
-  color: var(--quiet-ink);
-  font-size: var(--small);
+.reading .page {
+  margin: auto;
+  padding: var(--space) var(--space) calc(var(--space-end) + env(safe-area-inset-bottom, 0px));
 }
 
-.reading .actions button {
-  min-width: var(--touch);
-  text-align: start;
+/* What can be done with an open thread, except moving it, which is at the bottom. */
+.keep {
+  border-bottom: var(--hairline) solid var(--edge);
+  background: var(--page);
 }
 
-.back {
+/* It stays in sight, but not in a window that is very low, such as that of a phone on its side. */
+@media (min-height: 30rem) {
+  .keep {
+    position: sticky;
+    z-index: 1;
+    top: var(--band-height);
+  }
+
+  :root:has(.keep) {
+    scroll-padding-top: calc(var(--band-height) + var(--keep-height) + var(--space));
+  }
+}
+
+.keep,
+.keep fieldset {
   display: flex;
   align-items: center;
-  justify-self: start;
+}
+
+.keep {
+  justify-content: space-between;
+  gap: var(--space);
+  min-height: var(--keep-height);
+  padding-inline: max(var(--space), (100% - var(--page-width)) / 2 + var(--space));
+}
+
+.keep fieldset {
+  flex: none;
+  gap: var(--space-large);
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.keep :is(a, button) {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-tiny);
+  min-width: var(--touch);
   min-height: var(--touch);
+  padding: 0;
+  background: none;
+  color: var(--quiet-ink);
+  font-size: var(--small);
+  font-weight: var(--weight-strong);
+  text-decoration: none;
+}
+
+.keep svg {
+  width: var(--icon-small);
+  height: var(--icon-small);
+}
+
+.keep [aria-pressed="true"] svg {
+  fill: var(--star);
+  stroke: var(--star);
+}
+
+.back bdi {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .message {
@@ -1550,11 +1587,39 @@ dialog input::placeholder {
     padding-inline: var(--space-row);
   }
 
-  .reading .back,
+  .reading .page {
+    padding-inline: var(--space-row);
+  }
+
   .reading h1,
-  .reading .actions,
   .on {
     margin-inline: var(--space-tiny);
+  }
+
+  /* The words go under the icons, as in the row at the bottom. */
+  .keep {
+    gap: var(--space-small);
+    padding-inline: var(--space-tiny);
+  }
+
+  .keep fieldset {
+    gap: 0;
+  }
+
+  .keep :is(a, button) {
+    flex-direction: column;
+    gap: 0;
+    font-size: var(--tiny);
+    line-height: var(--subject-line);
+  }
+
+  .keep button {
+    width: var(--keep-button);
+    min-width: 0;
+  }
+
+  .keep .back {
+    min-width: var(--keep-button);
   }
 
   /* There is only room for "Move" and the row, so the rest of the card slides away. */

@@ -18,7 +18,7 @@ import { isFlagged, labelsOn, type OwnLabel } from "./labels";
 import { type List, QUIET } from "./lists";
 import { Boxes, LineButton } from "./move";
 import { shownName, visible } from "./names";
-import { Actions, Button, Failed, Link, Listing, Mark, OlderButton, Subject } from "./parts";
+import { Button, Deed, Failed, Link, Listing, Mark, OlderButton, Subject } from "./parts";
 import { Email } from "./pictures";
 import type { Older, OpenThread, Session } from "./session";
 
@@ -89,6 +89,7 @@ export function ThreadPage({
   const known = title !== undefined;
   const here = now?.place;
   const isOn = now !== undefined && isFlagged(now);
+  const own = now ? labelsOn(now, labels) : [];
   useLayoutEffect(() => {
     // Newer browsers return a promise, which React would take for what cleans up.
     window.scrollTo(0, 0);
@@ -100,78 +101,73 @@ export function ThreadPage({
   }, [known]);
   return (
     <>
-      <main className="page reading">
-        <Link to={list.path} className="link back" onPress={onList}>
-          <span aria-hidden="true">‹&nbsp;</span>
-          <bdi>{name}</bdi>
-        </Link>
-        {known && (
-          <h1 ref={heading} tabIndex={-1}>
-            <Subject text={title} />
-          </h1>
-        )}
-        {open.state === "loading" && <output>Loading…</output>}
-        {open.state === "gone" && <p role="alert">This conversation isn’t there any more.</p>}
-        {open.state === "failed" && (
-          <Failed what="Couldn’t get this conversation." onAgain={onAgain} />
-        )}
-        {open.state === "shown" && (
-          <>
-            <Actions>
+      <main className="reading">
+        <div className="keep">
+          <Link to={list.path} className="back" onPress={onList}>
+            <Icon name="back" />
+            <bdi>{name}</bdi>
+          </Link>
+          {open.state === "shown" && (
+            <fieldset aria-label="This conversation">
               {/* Core marks the newest message that came in, so without one there is nothing to mark. */}
               {open.read.messages.some(({ direction }) => direction === "in") && (
-                <Button onPress={onUnread} quiet>
-                  Mark unread
-                </Button>
+                <Deed icon="mail" onPress={onUnread} name="Mark unread">
+                  Unread
+                </Deed>
               )}
-              {QUIET.filter(({ id }) => id !== here && canMoveTo.has(id)).map((quiet) => (
-                <Button key={quiet.id} onPress={() => onMove(quiet.id)} quiet>
-                  {quiet.name}
-                </Button>
-              ))}
-            </Actions>
-            <div className="on">
-              {/* Its name stays the same, as a screen reader says whether it is pressed. */}
-              <button
-                type="button"
-                className={isOn ? "flagged" : undefined}
-                aria-label="Flagged"
-                aria-pressed={isOn}
-                onClick={onFlag}
-              >
-                <Icon name="flag" />
+              <Deed icon="flag" onPress={onFlag} name="Flagged" isOn={isOn}>
                 {isOn ? "Flagged" : "Flag"}
-              </button>
-              <button type="button" aria-haspopup="dialog" onClick={onLabel}>
-                <Icon name="tag" />
+              </Deed>
+              <Deed icon="tag" onPress={onLabel} opens>
                 Label
-              </button>
-              {now && (
-                <ul aria-label="Labels">
-                  {labelsOn(now, labels).map((label) => (
+              </Deed>
+              {QUIET.filter(({ id }) => id !== here && canMoveTo.has(id)).map((quiet) => (
+                <Deed key={quiet.id} icon={quiet.id} onPress={() => onMove(quiet.id)}>
+                  {quiet.name}
+                </Deed>
+              ))}
+            </fieldset>
+          )}
+        </div>
+        <div className="page">
+          {known && (
+            <h1 ref={heading} tabIndex={-1}>
+              <Subject text={title} />
+            </h1>
+          )}
+          {open.state === "loading" && <output>Loading…</output>}
+          {open.state === "gone" && <p role="alert">This conversation isn’t there any more.</p>}
+          {open.state === "failed" && (
+            <Failed what="Couldn’t get this conversation." onAgain={onAgain} />
+          )}
+          {open.state === "shown" && (
+            <>
+              {own.length > 0 && (
+                <ul className="on" aria-label="Labels">
+                  {own.map((label) => (
                     <li key={label.id}>
                       <Chip name={label.name} />
                     </li>
                   ))}
                 </ul>
               )}
-            </div>
-            <Messages
-              account={open.account}
-              read={open.read}
-              now={open.now}
-              unread={unread}
-              notices={notices}
-              onBody={onBody}
-              onLinks={onLinks}
-              onSaw={onSaw}
-              older={open.older}
-              onOlder={onOlder}
-              onTrust={onTrust}
-              onMark={onMark}
-            />
-          </>
-        )}
+              <Messages
+                account={open.account}
+                read={open.read}
+                now={open.now}
+                unread={unread}
+                notices={notices}
+                onBody={onBody}
+                onLinks={onLinks}
+                onSaw={onSaw}
+                older={open.older}
+                onOlder={onOlder}
+                onTrust={onTrust}
+                onMark={onMark}
+              />
+            </>
+          )}
+        </div>
       </main>
       {open.state === "shown" && (
         <div className="foot">
