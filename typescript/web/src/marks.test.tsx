@@ -370,3 +370,66 @@ test("older messages that somebody marked unread since stay so", async () => {
   await olderOnes();
   expect([dots(), world.marks]).toEqual([["Ben"], []]);
 });
+
+const refresh = () => click(screen.getByRole("button", { name: "Refresh" }));
+
+test("Refresh leaves alone what is unread, and marks only what is new to the app", async () => {
+  await show([from("Ana"), from("Ben"), from("Eve", suspect)]);
+  await press("Ana");
+  world.marks.length = 0;
+  // Ben was marked on another device, and the page hasn't heard of it.
+  has(
+    [
+      from("Mal", suspect),
+      from("Cat", unread),
+      from("Ana", unread),
+      from("Ben", unread),
+      from("Eve", suspect),
+    ],
+    { arrived: 3 },
+  );
+  await refresh();
+  expect(dots()).toEqual(["Eve", "Ben", "Ana", "Mal"]);
+  expect([world.marks, world.changes]).toEqual([[marks(true, "Cat")], []]);
+  await refresh();
+  expect(dots()).toEqual(["Eve", "Ben", "Ana", "Mal"]);
+  expect(world.marks).toHaveLength(1);
+  await leave();
+  await open();
+  expect([dots(), inCore()]).toEqual([
+    ["Eve", "Mal"],
+    ["Mal", "Eve"],
+  ]);
+});
+
+test("Refresh that fails, or is pressed twice, keeps the marks too", async () => {
+  await show([from("Ana"), from("Ben")]);
+  await press("Ana");
+  world.next.set(CALL, () => {
+    throw new TypeError("no network");
+  });
+  await refresh();
+  await click(screen.getByRole("button", { name: "Try again" }));
+  expect(dots()).toEqual(["Ana"]);
+  const give = hold(CALL, () => Response.json(world.reads.get("kiaora")));
+  await refresh();
+  await refresh();
+  await give();
+  await wait(5_000);
+  expect([dots(), inCore(), world.changes]).toEqual([["Ana"], ["Ana"], []]);
+});
+
+test("older messages keep their marks after Refresh", async () => {
+  world.most = 1;
+  await show([from("Eve", { ...suspect, ...at(9) }), from("Ben", { ...unread, ...at(8) })]);
+  await olderOnes();
+  await press("Ben");
+  await refresh();
+  // Then only the newest shows.
+  await refresh();
+  await olderOnes();
+  expect([dots(), inCore()]).toEqual([
+    ["Ben", "Eve"],
+    ["Eve", "Ben"],
+  ]);
+});

@@ -116,7 +116,8 @@ first**.
 - **A thread is unread if any message that came in is.** Until then, only the newest counted.
 - **Each unfolded message that came in has "Mark unread",** beside its addresses. Pressing it stays in the thread. The message
   gets a dot, also when it is folded, and the button becomes "Mark read".
-- **The mark stays when the user leaves.** Opening the thread again marks it read again, and so does "Refresh" there.
+- **The mark stays until the user next opens the thread,** which marks it read again. "Refresh" there isn't opening it, so
+  what is unread stays so, and only messages that are new to the app are marked.
 - **Opening a thread marks all its messages read that had arrived,** also those that are folded.
 - **A suspect message that is unread stays so** until the user presses "Show it anyway" or "Mark read" on it. The app can't know
   of one that is on an older page, so that is marked with the rest.
