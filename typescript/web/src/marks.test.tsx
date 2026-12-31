@@ -433,3 +433,51 @@ test("older messages keep their marks after Refresh", async () => {
     ["Eve", "Ben"],
   ]);
 });
+
+const LATER = { lastAt: "2026-12-30T01:00:00Z", arrived: 3 };
+
+test("a new message that the user marks before the newest is in sight stays as they marked it", async () => {
+  await show([from("Ana")]);
+  has([from("Cat", unread), from("Ben", unread), from("Ana")], LATER);
+  await says();
+  await press("Ben");
+  expect([dots(), button("Ben")?.textContent]).toEqual([["Ben"], "Mark read"]);
+  await after(seeAll);
+  expect(world.marks).toEqual([marks(false, "Ben"), marks(true, "Cat")]);
+  expect([dots(), inCore()]).toEqual([["Ben"], ["Ben"]]);
+  await leave();
+  await open();
+  expect([dots(), inCore()]).toEqual([[], []]);
+});
+
+test("a mark on a new message that wasn't in sight holds through Refresh", async () => {
+  await show([from("Ana")]);
+  has([from("Cat", unread), from("Ben", unread), from("Ana")], LATER);
+  await says();
+  await press("Ben");
+  await refresh();
+  await refresh();
+  expect([dots(), inCore()]).toEqual([["Ben"], ["Ben"]]);
+});
+
+test("a new suspect message can be marked read before the newest is in sight", async () => {
+  await show([from("Ana")]);
+  has([from("Cat", unread), from("Eve", suspect), from("Ana")], LATER);
+  await says();
+  expect([dots(), button("Eve")?.textContent]).toEqual([["Eve"], "Mark read"]);
+  await press("Eve");
+  await after(seeAll);
+  expect(world.marks).toEqual([marks(true, "Eve"), marks(true, "Cat")]);
+});
+
+test("Show it anyway, and coming back to the tab, leave alone a mark on another message", async () => {
+  const tab = await show([from("Ana"), from("Eve", suspect)]);
+  await press("Ana");
+  await click(screen.getByRole("button", { name: "Show it anyway" }));
+  const away = vi.spyOn(page, "visibilityState", "get").mockReturnValue("hidden");
+  await after(tab.comeBack);
+  away.mockRestore();
+  await after(tab.comeBack);
+  await wait(5_000);
+  expect([dots(), inCore()]).toEqual([["Ana"], ["Ana"]]);
+});

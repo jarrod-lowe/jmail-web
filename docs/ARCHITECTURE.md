@@ -186,6 +186,8 @@ exactly 1.3.0. Its code is in Cloudflare's PartyKit repository, npm lists one pu
 - **Once it has been in sight, that message is marked read, and no other** (the owner, 2026-12-31). So a mark that the user
   made on another message stays, here or on another device. A [suspect one](PLAN.md#one-message-read-or-unread) waits for the
   user. This supersedes "the thread is marked read".
+- **What the user marked by hand the app never marks itself,** until the thread is opened again. That goes for a new message
+  that they marked before it counted as seen, too.
 - **A dot shows which messages are unread,** also if that changed on another device. Core gives the newest 50 again, so the dots
   of older ones stay as they were. What is unfolded doesn't change with it.
 

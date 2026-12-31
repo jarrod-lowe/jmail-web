@@ -114,7 +114,7 @@ export interface LoggedIn {
   thread: OpenThread | undefined;
   /** The open thread as it is now, once core has given it. */
   opened: Thread | undefined;
-  /** Its messages that are unread and that the user has seen, by their IDs. */
+  /** Its messages that show as unread, by their IDs. A new one that isn't in sight yet mostly doesn't. */
   unread: ReadonlySet<string>;
 }
 
@@ -169,11 +169,6 @@ type ShownThread = Extract<OpenThread, { state: "shown" }>;
 
 /** Whether the open thread was marked read: not yet, all of it, or only the messages that core has given. */
 type Marked = "no" | "all" | "some";
-/** What the user had seen of a thread before they got it again, by the IDs, and how it was marked. */
-interface Known {
-  ids: ReadonlySet<string>;
-  marked: Marked;
-}
 
 /** What the page shows. */
 export type Screen =
@@ -291,8 +286,13 @@ export function createSession(page: Document, browser: Browser): Session {
   /** Whether the page shows how many threads each label is on. */
   let counting = false;
   let marked: Marked = "no";
-  /** There once the user got the open thread again. */
-  let known: Known | undefined;
+  /** What `marked` was before the user got the open thread again, if they did. */
+  let wasMarked: Marked | undefined;
+  /**
+   * The messages of the open thread that only the user marks from now on, by their IDs: those that they marked, and
+   * those that they had seen before they got the thread again.
+   */
+  const left = new Set<string>();
 
   function put(next: Screen): void {
     screen = next.name === "loggedIn" ? asSeen(next) : next;
@@ -338,9 +338,14 @@ export function createSession(page: Document, browser: Browser): Session {
       opened: thread?.state === "shown" ? asOpened(thread) : undefined,
       unread: new Set(
         thread?.state === "shown"
-          ? unreadIn(thread, thread.seen.messages)
-              // The others are about to be marked read.
-              .filter(({ id, suspect }) => suspect || marked !== "no" || known?.ids.has(id))
+          ? unreadIn(thread)
+              // The others are about to be marked read, once they are in sight.
+              .filter(
+                (one) =>
+                  one.suspect ||
+                  left.has(one.id) ||
+                  (marked !== "no" && thread.seen.messages.includes(one)),
+              )
               .map(({ id }) => id)
           : [],
       ),
@@ -761,14 +766,16 @@ export function createSession(page: Document, browser: Browser): Session {
   async function again(): Promise<void> {
     const shown = opened();
     if (shown && marked !== "no") {
-      const seen = shown.seen.messages.map(({ id }) => id);
-      known = { ids: new Set([...(known?.ids ?? []), ...seen]), marked };
+      wasMarked = marked;
+      for (const { id } of shown.seen.messages) {
+        left.add(id);
+      }
     }
-    await arrive(known);
+    await arrive(wasMarked);
   }
 
-  /** Shows the page that the address is for, once somebody is logged in. `before` is for a thread that was open already. */
-  async function arrive(before?: Known): Promise<void> {
+  /** Shows the page that the address is for, once somebody is logged in. `before` is what `marked` was, for a thread that was open already. */
+  async function arrive(before?: Marked): Promise<void> {
     if (screen.name !== "loggedIn" || !jmail) {
       return;
     }
@@ -777,7 +784,10 @@ export function createSession(page: Document, browser: Browser): Session {
     const at = threadAt(pathname);
     const { show, fail } = beginPart("address");
     marked = "no";
-    known = before;
+    wasMarked = before;
+    if (before === undefined) {
+      left.clear();
+    }
     threadPace.stop();
     const list = listAt(at ? browser.history.state : pathname) ?? SWEEP;
     const waiting = WAITING.lists.includes(list) ? list : screen.waiting;
@@ -1522,8 +1532,8 @@ export function createSession(page: Document, browser: Browser): Session {
       return;
     }
     const { messages } = shown.seen;
-    if (known) {
-      ({ marked } = known);
+    if (wasMarked !== undefined) {
+      marked = wasMarked;
       markSeen(messages);
       return;
     }
@@ -1548,7 +1558,7 @@ export function createSession(page: Document, browser: Browser): Session {
     const shown = opened();
     if (shown) {
       const those = unreadIn(shown, messages).filter(
-        ({ id, suspect }) => !suspect && !known?.ids.has(id),
+        ({ id, suspect }) => !suspect && !left.has(id),
       );
       void markMessages(shown, those, true);
     }
@@ -1574,6 +1584,7 @@ export function createSession(page: Document, browser: Browser): Session {
       return;
     }
     const turn = turns.screen;
+    left.add(message.id);
     dismiss();
     const why = await markMessages(shown, [message], read);
     if (why !== undefined && turn === turns.screen && screen.name === "loggedIn") {
