@@ -193,6 +193,8 @@ function Mail({
               onManage={manage}
             />
           }
+          many={session}
+          onManage={manage}
           onGo={session.go}
           onMove={(at, one, place) => void session.move(at, one, place)}
           onOlder={(account) => void session.older(account)}
@@ -210,7 +212,7 @@ function Mail({
       {shown?.what === "pick" && thread && opened && (
         <PickLabels
           labels={ofThread?.labels ?? []}
-          thread={opened}
+          threads={[opened]}
           onPicked={(picked) => {
             const { account, thread: id } = thread;
             void session.label({ account, thread: id }, opened, picked);

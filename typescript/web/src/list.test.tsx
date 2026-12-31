@@ -11,6 +11,13 @@ afterEach(cleanup);
 const nothing = () => undefined;
 const opened = vi.fn<(path: string) => void>();
 const moved = vi.fn<(at: object, thread: object, place: string) => void>();
+const many = {
+  moveAll: async () => undefined,
+  flagAll: async () => undefined,
+  readAll: async () => undefined,
+  labelAll: async () => undefined,
+  tell: () => undefined,
+};
 const onOlder = vi.fn<(account: string) => void>();
 const canMoveTo = new Set(["now", "listen", "desk", "think", "archive"]);
 
@@ -40,6 +47,8 @@ function show(
       failed={state.failed ?? false}
       canMoveTo={canMoveTo}
       left={keepLeft()("inbox")}
+      many={many}
+      onManage={nothing}
       onGo={opened}
       onMove={moved}
       onOlder={onOlder}

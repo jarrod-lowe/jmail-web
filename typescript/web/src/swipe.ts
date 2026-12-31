@@ -48,9 +48,12 @@ export function useSwipe(
   list: RefObject<HTMLElement | null>,
   open: string | undefined,
   setOpen: (path: string | undefined) => void,
+  /** A finger does nothing here for now. */
+  isOff = false,
 ): Sliding | undefined {
   const [sliding, setSliding] = useState<Sliding>();
   const getOpen = useEffectEvent(() => open);
+  const isNotUsed = useEffectEvent(() => isOff);
 
   useEffect(() => {
     let gesture: Gesture | undefined;
@@ -66,7 +69,7 @@ export function useSwipe(
       const { target, clientX: x, clientY: y } = event;
       const row = target instanceof Element ? target.closest<HTMLElement>(".row") : null;
       const path = row?.querySelector("a.thread")?.getAttribute("href");
-      if (event.pointerType === "mouse" || event.button !== 0 || !row || !path) {
+      if (isNotUsed() || event.pointerType === "mouse" || event.button !== 0 || !row || !path) {
         return;
       }
       if (!(target instanceof Element && list.current?.contains(row))) {

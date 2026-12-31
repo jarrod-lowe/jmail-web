@@ -84,6 +84,9 @@
   --space-page: 1.75rem;
   /* Under the last card, so that the line or the row at the bottom hides nothing. */
   --space-end: 8.125rem;
+  /* The same under the bar for chosen threads. */
+  --space-end-chooser: 12.5rem;
+  --chooser-top: 2.875rem;
   --band-height: 4.75rem;
   --band-width: 77.5rem;
   --tab-height: 3.5rem;
@@ -97,6 +100,7 @@
   --mark: 2.25rem;
   --icon: 1.25rem;
   --icon-width: 1.8;
+  --tick-width: 3;
   --count: 1.375rem;
   /* A label on a card, and where there is more room. */
   --chip: 9.375rem;
@@ -115,6 +119,9 @@
   --check-height: 0.75rem;
   --check-line: 2.5px;
   --edge-strong: 1.5px;
+  /* Around a chosen card, and a round mark that can be ticked. */
+  --chosen-line: 2.5px;
+  --empty-line: 2px;
   /* The "Move" button and its column, and each place in a card's row. */
   --move: 3rem;
   --move-column: 3.875rem;
