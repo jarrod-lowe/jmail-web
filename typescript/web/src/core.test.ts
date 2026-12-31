@@ -223,7 +223,7 @@ test.each<[string, unknown[]]>([
 const answered = (changes: object = {}) => ({
   threads: [{ id: "abc", thread: thread({ id: "abc" }), ...changes }],
 });
-const change = { id: "abc", read: true, seen: "2026-12-30T00:15:00.123Z" };
+const change = { id: "abc", read: true, arrived: 1 };
 const modified = (given: unknown) => () => Response.json(given);
 const keys = (get: ReturnType<typeof core>["get"]) =>
   get.mock.calls.map(([, init]) => new Headers(init?.headers).get("idempotency-key"));
@@ -305,7 +305,7 @@ test("a login that has ended isn't tried again", async () => {
 test("a move goes to core as it is, and core can refuse it with the thread as it is now", async () => {
   const given = answered({ problem: "conflict" });
   const { get, opened } = core(modified(given));
-  const move = { id: "abc", place: "desk", seen: "2026-12-30T00:15:00.123Z" };
+  const move = { id: "abc", place: "desk", arrived: 1 };
   expect(await opened.modify("home", move)).toEqual(given.threads[0]);
   expect(get.mock.calls[0]?.[1]?.body).toBe(JSON.stringify({ threads: [move] }));
 });

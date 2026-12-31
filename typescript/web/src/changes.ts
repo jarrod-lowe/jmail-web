@@ -140,7 +140,7 @@ function isAt(at: ThreadAddress) {
 
 /** What to send to core for a change. `known` is the thread as the user knew it, which says what messages they saw. */
 export function toSend({ at, what }: Change, known: Thread): ThreadChange {
-  return { id: at.thread, ...what, seen: known.lastAt };
+  return { id: at.thread, ...what, arrived: known.arrived };
 }
 
 function changed(thread: Thread, what: What): Thread {

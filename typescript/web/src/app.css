@@ -375,6 +375,8 @@ ul {
   border-radius: var(--radius);
   background: var(--card);
   box-shadow: var(--lift);
+  /* Sideways is for the card's own swipe. */
+  touch-action: pan-y pinch-zoom;
 }
 
 .face {
@@ -457,6 +459,29 @@ ul {
 
 .moving .face {
   margin-inline-end: calc(5 * var(--box));
+}
+
+/* A finger uncovers the row. swipe.ts sets how much of it shows. */
+.sliding .face {
+  margin-inline-end: var(--shown);
+}
+
+.sliding .face,
+.gliding .face {
+  position: relative;
+  z-index: 1;
+  background: var(--card);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .gliding .face {
+    transition: var(--glide);
+    transition-property: margin, transform;
+  }
+
+  .gliding .thread {
+    transition: visibility var(--glide);
+  }
 }
 
 /* Where an open thread can go, always in sight. */
@@ -923,6 +948,11 @@ time {
   .moving .face {
     margin: 0;
     transform: translateX(calc(-5 * var(--box)));
+  }
+
+  .sliding .face {
+    margin: 0;
+    transform: translateX(calc(-1 * var(--shown)));
   }
 
   .foot {

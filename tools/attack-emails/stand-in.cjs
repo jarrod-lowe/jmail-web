@@ -27,7 +27,7 @@ const HEADERS = {
 };
 
 const listed = (id, subject, more = {}) => ({
-  id, rev: "R", subject, preview: "", unread: false, lastAt: "2026-12-30T00:15:00Z", count: 1, types: [], place: "inbox",
+  id, rev: "R", subject, preview: "", unread: false, lastAt: "2026-12-30T00:15:00Z", count: 1, arrived: 1, types: [], place: "inbox",
   people: [{ kind: "email", value: "someone@example.com", name: "Someone" }], ...more,
 });
 const message = (id, body, more = {}) => ({
