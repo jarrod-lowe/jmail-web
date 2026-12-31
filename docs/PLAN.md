@@ -76,7 +76,7 @@ order](https://github.com/jarrod-lowe/jmail-core/blob/main/docs/design/IMPLEMENT
 | 1. Web 8 | [Mark threads read and unread](#web-8-read-and-unread) | Core 5.1, done | |
 | 2. Web 9 | [See each place, and move threads between them](#web-9-places) | Core 5.2, done | |
 | 3 | [See mail older than the newest 50, and a count on each place](#step-3-older-mail-and-counts) | Core 5.4, 5.7 and 10.4, done | |
-| 4 | [Use your own labels and flags](#step-4-labels-and-flags), and [change many threads at once](#many-threads-at-once) | Core 5.5 | |
+| 4 | [Use your own labels and flags](#step-4-labels-and-flags), and [change many threads at once](#many-threads-at-once) | Core 5.5, done | |
 | 5 | Have your own rules label and move new mail, through core's API and not in the app | Core 6.14, 6.15, 6.23 and 6.18 | |
 | 6 | Search | Core 6.1 to 6.6, and 6.8 | R17 to R21, and R23 |
 | 7 | Write drafts, reply and send | Core 12.1, 12.4 and 12.8, and email 12.5 | R17 to R20, and permission to send through SES |
@@ -185,7 +185,8 @@ deployed first**: the app can't open without `labels` in core's answer.
 
 #### Many threads at once
 
-Agreed with the owner on 2026-12-31, from sketches. **It is built, and still to be tried in `test`** (2026-12-31).
+Agreed with the owner on 2026-12-31, from sketches. **It works in `test`,** where the owner tried it
+(2026-12-31).
 
 - **A tap on a card's round letter chooses it.** From then on a tap anywhere on a card chooses it or not, and opens nothing.
   "Move" is hidden, and a swipe does nothing.
