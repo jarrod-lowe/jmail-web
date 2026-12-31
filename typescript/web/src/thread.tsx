@@ -1,9 +1,10 @@
 import { type Ref, useCallback, useEffect, useId, useLayoutEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import type { Body, Message } from "./core";
 import { fullTime, shortTime } from "./dates";
 import { Files, type GetLinks } from "./files";
 import { type List, QUIET } from "./lists";
-import { Boxes } from "./move";
+import { Boxes, LineButton } from "./move";
 import { shownName, visible } from "./names";
 import { Actions, Button, Failed, Link, Listing, Mark, Subject } from "./parts";
 import { Email } from "./pictures";
@@ -17,6 +18,7 @@ export function ThreadPage({
   list,
   here,
   canMoveTo,
+  notices,
   onList,
   onAgain,
   onBody,
@@ -35,6 +37,8 @@ export function ThreadPage({
   here: string | undefined;
   /** The places that core can move a thread to. */
   canMoveTo: ReadonlySet<string>;
+  /** Where the notices are, over the bottom of the page. */
+  notices: HTMLElement | null;
   onList: () => void;
   onAgain: () => void;
   onBody: Session["body"];
@@ -94,6 +98,7 @@ export function ThreadPage({
               account={open.account}
               read={open.read}
               now={open.now}
+              notices={notices}
               onBody={onBody}
               onLinks={onLinks}
               onSaw={onSaw}
@@ -112,17 +117,23 @@ export function ThreadPage({
 }
 
 const stay = () => undefined;
+const toggleOf = (card: HTMLElement | null | undefined) => card?.querySelector("button");
 /** How much of a new message's first line has to be in sight before it counts as seen. */
 const LEGIBLE = 0.9;
 
+/** Says how many new messages are further down. Not who they are from, as one may be a forgery. */
+const saysBelow = (many: number) =>
+  many === 1 ? "New message below" : `${many} new messages below`;
+
 /**
  * The oldest is on top, and the page starts at the first one that is open. What comes in later is added at the bottom,
- * and never moves the page.
+ * and never moves the page. A notice says so until it has been in sight.
  */
 function Messages({
   account,
   read: { messages, more },
   now,
+  notices,
   onBody,
   onLinks,
   onSaw,
@@ -131,6 +142,7 @@ function Messages({
   account: string;
   read: Extract<OpenThread, { state: "shown" }>["read"];
   now: Date;
+  notices: HTMLElement | null;
   onBody: Session["body"];
   onLinks: Session["links"];
   onSaw: Session["saw"];
@@ -145,32 +157,47 @@ function Messages({
   const [start] = useState(() => list.findIndex(isOpen));
   const [count] = useState(messages.length);
   const isNew = messages.length > count;
+  // How many have been in sight, from the top, of how many. Those that just came count once the browser has said
+  // whether they are in sight. `said` is how many were further down when the last ones came.
+  const [sight, setSight] = useState({ seen: count, of: count, said: 0 });
+  const below = sight.of - sight.seen;
 
-  const first = useRef<HTMLElement>(null);
+  const cards = useRef<(HTMLElement | null)[]>([]);
   const top = useRef(0);
   // Again when an email has got its height, as the page may have been too short to go far enough. It stops once
   // the user has scrolled.
   const settle = useCallback(() => {
     if (Math.abs(window.scrollY - top.current) <= 1) {
-      first.current?.scrollIntoView();
+      // With nothing above it, the page stays at its top.
+      if (start > 0) {
+        cards.current[start]?.scrollIntoView();
+      }
       top.current = window.scrollY;
     }
-  }, []);
+  }, [start]);
   useLayoutEffect(settle, [settle]);
 
-  const last = useRef<HTMLElement>(null);
   useEffect(() => {
-    const heading = last.current?.querySelector("h2");
-    if (!isNew || !newest || !heading) {
+    const came = cards.current.slice(count);
+    if (!newest || came.length === 0) {
       return undefined;
     }
     // The row of places covers the bottom of the page. Above the top counts, as the End key can go past the heading.
     const { scrollPaddingBottom } = getComputedStyle(document.documentElement);
     const covered = Number.parseFloat(scrollPaddingBottom) || 0;
     const watcher = new IntersectionObserver(
-      (seen) => {
-        // The first word of it comes whatever part is in sight.
-        if (seen.some(({ intersectionRatio }) => intersectionRatio >= LEGIBLE)) {
+      (entries) => {
+        // The first word of each comes whatever part is in sight.
+        const inSight = entries.filter(({ intersectionRatio }) => intersectionRatio >= LEGIBLE);
+        const last = came.findLastIndex((card) =>
+          inSight.some(({ target }) => card?.contains(target)),
+        );
+        const of = count + came.length;
+        setSight((before) => {
+          const seen = Math.max(before.seen, count + last + 1);
+          return { seen, of, said: of > before.of ? of - seen : before.said };
+        });
+        if (last === came.length - 1) {
           onSaw(newest);
         }
       },
@@ -180,7 +207,12 @@ function Messages({
     const watch = () => {
       watcher.disconnect();
       if (document.visibilityState === "visible") {
-        watcher.observe(heading);
+        for (const card of came) {
+          const heading = card?.querySelector("h2");
+          if (heading) {
+            watcher.observe(heading);
+          }
+        }
       }
     };
     watch();
@@ -189,14 +221,15 @@ function Messages({
       document.removeEventListener("visibilitychange", watch);
       watcher.disconnect();
     };
-  }, [isNew, newest, onSaw]);
-  const cardRef = (place: number) => {
-    if (place >= count && place === list.length - 1) {
-      return last;
-    }
-    // With nothing above it, the page stays at its top.
-    return place === start && place > 0 ? first : null;
+  }, [count, newest, onSaw]);
+
+  const goBelow = () => {
+    const card = cards.current[sight.seen];
+    const { matches: still } = window.matchMedia("(prefers-reduced-motion: reduce)");
+    card?.scrollIntoView({ behavior: still ? "auto" : "smooth" });
+    toggleOf(card)?.focus({ preventScroll: true });
   };
+  const getNewest = useCallback(() => toggleOf(cards.current.at(-1)), []);
   return (
     <>
       {more && (
@@ -207,7 +240,9 @@ function Messages({
       {list.map((message, place) => (
         <Card
           key={message.id}
-          ref={cardRef(place)}
+          ref={(card) => {
+            cards.current[place] = card;
+          }}
           account={account}
           message={message}
           now={now}
@@ -218,6 +253,20 @@ function Messages({
           onShown={isNew ? stay : settle}
         />
       ))}
+      {/* It is always there, as a screen reader says only what changes in it. The key puts the same words in again. */}
+      <output className="unseen">
+        {below > 0 && <span key={sight.of}>{saysBelow(sight.said)}</span>}
+      </output>
+      {below > 0 &&
+        notices &&
+        createPortal(
+          <div className="line below">
+            <LineButton onPress={goBelow} heir={getNewest}>
+              {saysBelow(below)}
+            </LineButton>
+          </div>,
+          notices,
+        )}
     </>
   );
 }

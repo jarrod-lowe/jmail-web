@@ -98,17 +98,28 @@ export function ProblemLine({
   );
 }
 
-function LineButton({ onPress, children }: { onPress: () => void; children: ReactNode }) {
+const heading = () => document.querySelector("h1");
+
+/** The only thing in a notice that can be pressed. `heir` gets the focus if the button goes while it has it. */
+export function LineButton({
+  onPress,
+  heir = heading,
+  children,
+}: {
+  onPress: () => void;
+  heir?: () => HTMLElement | null | undefined;
+  children: ReactNode;
+}) {
   const box = useRef<HTMLSpanElement>(null);
   useLayoutEffect(() => {
     const own = box.current;
     return () => {
       // The focus would be nowhere.
       if (own?.contains(document.activeElement)) {
-        document.querySelector<HTMLElement>("h1")?.focus({ preventScroll: true });
+        heir()?.focus({ preventScroll: true });
       }
     };
-  }, []);
+  }, [heir]);
   return (
     <span ref={box}>
       <Button onPress={onPress} quiet>
