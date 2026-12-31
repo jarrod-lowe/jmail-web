@@ -623,7 +623,7 @@ test("a thread is never saved on the device, or in the browser's history", async
 
 const MODIFY = "/v1/accounts/madeup1/threads:modify";
 const LAST = "2026-12-30T00:15:00.123Z";
-const read = { id: "kiaora", read: true, seen: LAST };
+const read = { id: "kiaora", read: true, arrived: 1 };
 const unread = { ...read, read: false };
 const kiaOra = (changes: Partial<Thread> = {}) =>
   thread({ id: "kiaora", subject: "Kia ora", unread: true, lastAt: LAST, ...changes });

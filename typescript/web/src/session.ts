@@ -198,7 +198,8 @@ export function createSession(page: Document, browser: Browser): Session {
   /** The open thread as it is now, but with only the messages that the user can see. */
   function asOpened(shown: ShownThread): Thread {
     const { thread } = shown.read;
-    return { ...changes.thread(shown, thread, shown.asked), lastAt: thread.lastAt };
+    const { lastAt, arrived } = thread;
+    return { ...changes.thread(shown, thread, shown.asked), lastAt, arrived };
   }
 
   /** Gets the accounts with their Sweep, and the places. */
