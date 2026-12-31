@@ -15,7 +15,7 @@ row of places, the counts, older mail, and labels and flags are built, but **not
 - **Being built:** [a first, simple app](docs/PLAN.md) that reads email. Its plan is agreed (the owner, 2026-12-31).
 - **Built, and still to be tried in `test`:** swiping a card to open its row of places, which was added to Web 9,
   [counts and older mail](docs/PLAN.md#step-3-older-mail-and-counts), and [labels and
-  flags](docs/PLAN.md#step-5-labels-and-flags).
+  flags](docs/PLAN.md#step-4-labels-and-flags).
 - **Agreed:** [what comes next](docs/PLAN.md#what-comes-next), and that prod waits until near the end, probably after sending
   works (the owner, 2026-12-31).
 - **Being tried:** a [clickable mock-up](mockups/three-stages/index.html) of the inbox, with invented mail. Open the file in a
