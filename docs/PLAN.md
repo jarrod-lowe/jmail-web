@@ -131,8 +131,8 @@ worked. The swipe came after that. It is **built, and still to be tried in `test
 
 Agreed with the owner on 2026-12-31. Two PRs: first the counts, then older mail.
 
-**The counts are built, and still to be tried in `test`** (2026-12-31). **The deploy needs core 10.4 in `test` first,** as the
-app can't open without `counts` in core's answer.
+**The counts are merged, and still to be tried in `test`** (2026-12-31). The app needs core 10.4, as it can't open without
+`counts` in core's answer.
 
 - **A place's number is how many threads are there,** read or not, as in the
   [mock-up](../mockups/three-stages/index.html). Before, Sweep's was only those that are unread. The number is in a coloured
@@ -142,8 +142,7 @@ app can't open without `counts` in core's answer.
 - **They add up all the accounts.** With several, each account's name has its own number beside it.
 - **A move or a read mark changes them at once,** and then they follow what core says.
 
-**Older mail is built, and still to be tried in `test`** (2026-12-31). It needs core 5.7 in `test`. Until then core doesn't say
-where the next page starts, and the app offers nothing older.
+**Older mail is built, and still to be tried in `test`** (2026-12-31). It needs core 5.7, which is there.
 
 - **Older threads come by themselves,** 50 at a time, when the user is within a screen of the end. If they can't be got, the
   page says so, with "Try again".

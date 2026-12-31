@@ -439,6 +439,27 @@ test("it counts those that haven't been in sight, and a screen reader hears only
   expect(world.changes).toHaveLength(1);
 });
 
+test("older messages that come above don't count as new, and leave the notice as it was", async () => {
+  const whole = [5, 4, 3, 2, 1].map((minute) =>
+    saying(`At ${minute}`, { sortAt: `2026-12-30T00:0${minute}:00Z` }),
+  );
+  world.most = 2;
+  await show(whole.slice(2));
+  world.most = 3;
+  has(whole, { unread: true, lastAt: LATER });
+  await says("kiaora");
+  await scrollToCard(2);
+  expect([texts().slice(-1), notice()]).toEqual([["At 5"], "New message below"]);
+  await press("Show older messages");
+  expect(texts()).toHaveLength(5);
+  expect([notice(), spoken()]).toEqual(["New message below", "2 new messages below"]);
+  const scroll = vi.spyOn(Element.prototype, "scrollIntoView");
+  await press("New message below");
+  expect(scroll.mock.instances).toEqual([cards()[4]]);
+  await scrollToCard(4);
+  expect(notice()).toBeUndefined();
+});
+
 test("a new message that is in sight as it arrives is never told of", async () => {
   await show();
   const told: (string | undefined)[] = [];
