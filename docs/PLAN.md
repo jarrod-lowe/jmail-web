@@ -63,9 +63,9 @@ email showed by itself [22 seconds](BACKLOG.md#check-how-long-an-email-takes-to-
 (2026-12-31): the owner tried it with a reply. They asked for "New message below" then, and that works in `test`
 too.
 
-**Web 6 is built, and not yet proved in `test`** (2026-12-31). The [browser test](ARCHITECTURE.md#the-browser-test-after-a-deploy)
-passed on a computer with stand-ins for core and Cognito, and failed with the app's script blocked. Core's part, the
-test login `web` and its account with a made-up email, is in `test`.
+**Web 6 is done** (2026-12-31): the [browser test](ARCHITECTURE.md#the-browser-test-after-a-deploy) passed in the pipeline after
+a deploy to `test`. For the other half, the pipeline's own script ran on a computer against the site in `test`, with the
+app's script blocked and a made-up token. Both tests failed, and so did the script. No broken page was deployed.
 
 **Live updates moved up to straight after Web 4** (the owner, 2026-12-31). Web 7 has its number because it was added last.
 
