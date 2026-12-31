@@ -498,8 +498,64 @@ ul {
 }
 
 .face {
+  position: relative;
   display: grid;
   grid-template-columns: minmax(0, 1fr) var(--move-column);
+}
+
+/* The round letter of a card. It is larger to press than it looks. */
+.pick {
+  position: absolute;
+  inset-block-start: calc(var(--space-row) - (var(--touch) - var(--mark)) / 2);
+  inset-inline-start: calc(var(--space) - (var(--touch) - var(--mark)) / 2);
+  display: grid;
+  place-items: center;
+  width: var(--touch);
+  height: var(--touch);
+  padding: 0;
+  border-radius: 50%;
+  background: none;
+  color: inherit;
+}
+
+/* While the user chooses, a press anywhere on the card is one on the letter. */
+.choosing .pick {
+  position: static;
+  grid-area: 1 / 1;
+  place-self: start;
+  margin-block-start: calc(var(--space-row) - (var(--touch) - var(--mark)) / 2);
+  margin-inline-start: calc(var(--space) - (var(--touch) - var(--mark)) / 2);
+}
+
+.choosing .pick::after {
+  position: absolute;
+  inset: 0;
+  content: "";
+}
+
+.choosing .thread {
+  grid-area: 1 / 1;
+}
+
+.choosing .move {
+  visibility: hidden;
+}
+
+.chosen {
+  box-shadow: 0 0 0 var(--chosen-line) var(--button);
+}
+
+.mark.ticked {
+  background: var(--button);
+  color: var(--button-ink);
+}
+
+.ticked svg {
+  stroke-width: var(--tick-width);
+}
+
+.empty {
+  box-shadow: inset 0 0 0 var(--empty-line) var(--edge);
 }
 
 .move {
@@ -623,6 +679,51 @@ ul {
   min-height: var(--box);
 }
 
+/* The bar for chosen threads. */
+:root:has(.chooser) {
+  --space-end: var(--space-end-chooser);
+}
+
+.chooser > * {
+  max-width: calc(var(--page-width) - 2 * var(--space));
+  margin-inline: auto;
+}
+
+.chooser .top {
+  gap: var(--space);
+  padding-inline: var(--space-hair);
+}
+
+.chooser strong {
+  margin-inline-end: auto;
+}
+
+.chooser .top button {
+  width: auto;
+  min-width: var(--touch);
+  margin: 0;
+  white-space: nowrap;
+  min-height: var(--touch);
+}
+
+.chooser .link[aria-disabled="true"] {
+  color: var(--quiet-ink);
+  text-decoration: none;
+  cursor: default;
+}
+
+.chooser .quiet {
+  padding: 0 var(--space-hair) var(--space-small);
+}
+
+.stop {
+  display: grid;
+  place-items: center;
+  padding: 0;
+  background: none;
+  color: inherit;
+}
+
 /* What was moved, and "Undo", or what couldn't be done. The page fades out behind it. */
 .moved {
   position: fixed;
@@ -644,6 +745,17 @@ ul {
 .foot ~ .moved {
   bottom: calc(var(--box) + var(--space));
   background: none;
+}
+
+.chooser ~ .moved {
+  bottom: calc(var(--box) + var(--space) + var(--chooser-top));
+}
+
+/* With the line that says why not all are chosen. */
+.chooser:has(.quiet) ~ .moved {
+  bottom: calc(
+    var(--box) + var(--space) + var(--chooser-top) + var(--space-large) + var(--space-hair)
+  );
 }
 
 /* The page is dark there. */
@@ -767,6 +879,11 @@ dialog .moved {
   align-items: center;
   gap: var(--space-tiny);
   font-size: var(--small);
+}
+
+/* The first column is for the letter, which lies over it. */
+.thread .who {
+  grid-column: 2;
 }
 
 .names {
@@ -1057,7 +1174,7 @@ dialog input::placeholder {
   cursor: inherit;
 }
 
-.ticks input:checked {
+.ticks input:is(:checked, :indeterminate) {
   border-color: var(--button);
   background: var(--button);
 }
@@ -1070,6 +1187,13 @@ dialog input::placeholder {
   border: solid var(--button-ink);
   border-width: 0 var(--check-line) var(--check-line) 0;
   transform: rotate(45deg);
+  content: "";
+}
+
+/* Only some of the threads have it. */
+.ticks input:indeterminate::before {
+  width: var(--check-height);
+  border-top: var(--check-line) solid var(--button-ink);
   content: "";
 }
 
@@ -1387,6 +1511,14 @@ dialog input::placeholder {
     padding-inline-start: var(--space-row);
   }
 
+  .pick {
+    inset-inline-start: calc(var(--space-row) - (var(--touch) - var(--mark)) / 2);
+  }
+
+  .choosing .pick {
+    margin-inline-start: calc(var(--space-row) - (var(--touch) - var(--mark)) / 2);
+  }
+
   .message {
     padding-inline: var(--space-row);
   }
@@ -1399,7 +1531,7 @@ dialog input::placeholder {
   }
 
   /* There is only room for "Move" and the row, so the rest of the card slides away. */
-  .moving .thread {
+  .moving :is(.thread, .pick) {
     visibility: hidden;
   }
 
@@ -1415,5 +1547,10 @@ dialog input::placeholder {
 
   .foot {
     padding-inline: var(--space-row);
+  }
+
+  /* There are six, and "Unread" is the longest. */
+  .chooser .boxes button {
+    font-size: var(--tiny);
   }
 }

@@ -1,4 +1,4 @@
-import { type ThreadAddress, threadPath } from "./address";
+import type { ThreadAddress } from "./address";
 import type { ModifiedThread, Thread, ThreadChange } from "./core";
 import { belongs, type Count } from "./lists";
 
@@ -165,9 +165,9 @@ export function openChanges(): Changes {
 }
 
 /** Finds what is about a thread. */
-function isAt(at: ThreadAddress) {
-  const path = threadPath(at);
-  return (one: { at: ThreadAddress }) => threadPath(one.at) === path;
+export function isAt(at: ThreadAddress) {
+  return (one: { at: ThreadAddress }) =>
+    one.at.thread === at.thread && one.at.account === at.account;
 }
 
 /** What to send to core for a change. `known` is the thread as the user knew it, which says what messages they saw. */
@@ -185,6 +185,42 @@ export function toSend({ at, what }: Change, known: Thread): ThreadChange {
 /** What takes a change of labels back. It has to have in it only what the change really put on or took off. */
 export function opposite({ putOn = [], takeOff = [] }: What): What {
   return { putOn: takeOff, takeOff: putOn };
+}
+
+/** What takes a change back, whatever it was. */
+export function reversed({ what, shown }: Change): What {
+  const { place, read } = what;
+  return {
+    ...opposite(what),
+    ...(place !== undefined && { place: shown.place }),
+    ...(read !== undefined && { read: !read }),
+  };
+}
+
+/** Whether core did what was asked. Its rules may have done something else, or nothing. */
+export function isAsAsked({ what, result }: Change): boolean {
+  const { place, read, putOn = [], takeOff = [] } = what;
+  const now = result?.thread;
+  if (!now || result?.problem !== undefined) {
+    return false;
+  }
+  const has = new Set(now.labels.map(({ id }) => id));
+  return (
+    (place === undefined || now.place === place) &&
+    (read === undefined || now.unread === !read) &&
+    putOn.every((id) => has.has(id)) &&
+    !takeOff.some((id) => has.has(id))
+  );
+}
+
+/** Whether core did nothing at all, so that there is nothing to take back. Without an answer nobody knows. */
+export function isUnmoved(change: Change): boolean {
+  const { what, shown, result } = change;
+  return (
+    result !== undefined &&
+    (result.problem !== undefined ||
+      (!isAsAsked(change) && (what.place === undefined || result.thread?.place === shown.place)))
+  );
 }
 
 function changed(thread: Thread, { read, place, putOn = [], takeOff = [] }: What): Thread {

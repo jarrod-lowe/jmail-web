@@ -122,7 +122,7 @@ test("the whole way: log in, see the inbox, log out, with no token anywhere it c
   look();
   expect(title()).toBe("Sweep");
   expect(screen.getByText("Kia ora")).toBeTruthy();
-  expect(buttons()).toEqual(["Refresh", "Menu", "Move: Kia ora"]);
+  expect(buttons()).toEqual(["Refresh", "Menu", "Choose: Kia ora", "Move: Kia ora"]);
 
   await logOut();
   look();

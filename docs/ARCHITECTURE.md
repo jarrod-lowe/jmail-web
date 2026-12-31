@@ -85,7 +85,10 @@ on core's API, which needs no login. `web` is this client's name there. Any othe
   back to how it was. Until there is a [queue that is kept](#offline), a change is tried twice and not saved.
 - **Changes to one thread go to core in order,** each after the answer to the one before.
 - **One request can change many threads** of an account, and core answers for each of them. `changeThreads` in
-  `src/session.ts` is the only way to change any, and so far each of its callers gives it one.
+  `src/session.ts` is the only way to change any.
+- **Core saves many threads in several steps,** so a call that failed may have changed some. The app sends it up to three times
+  in all, with the same body and key, and each time core does more. If that fails too, the app fetches the list again. It waits
+  15 seconds for each answer, and core takes up to 10.
 - **A list that was asked for before core answered a change may be older than it,** so there the answer counts, unless the
   list has a newer message. A list asked for after that is believed in full. So the app keeps each list as core gave it,
   and works out what shows from that and the changes since, in `src/changes.ts`. That also puts a moved thread in its new
