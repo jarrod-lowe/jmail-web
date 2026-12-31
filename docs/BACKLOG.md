@@ -44,11 +44,6 @@ trust.
   plan](https://github.com/jarrod-lowe/jmail-core/blob/main/docs/design/IMPLEMENTATION-PLAN.md),** which makes small copies.
   Without them, a page would fetch each whole photo.
 
-## Transitions
-
-**Wanted, and not in a step yet** (the owner, 2026-12-31). Things change abruptly on the screen now. Moves, fades or both would
-help the user follow what changed.
-
 ## A status beside the labels
 
 **Dropped** (the owner, 2027-01-01). Core says [what a notification is about and how that

@@ -30,6 +30,7 @@ import {
 } from "./parts";
 import { PickLabels } from "./pick";
 import type { Chosen, Listed, Session } from "./session";
+import { type Side, Smooth } from "./smooth";
 import { type Sliding, useSwipe } from "./swipe";
 
 /** Where the user left a list. */
@@ -59,6 +60,7 @@ export function keepLeft(): (list: string) => Left {
 
 export function ListPage({
   list,
+  side,
   accounts,
   now,
   refreshing,
@@ -74,6 +76,8 @@ export function ListPage({
   onAgain,
 }: {
   list: List;
+  /** The side that it comes in from, if it does. */
+  side?: Side | undefined;
   accounts: Listed[];
   /** The times are shown as they are from here. */
   now: Date;
@@ -205,9 +209,10 @@ export function ListPage({
     end();
     void many.moveAll(chosen, place);
   };
+  const looks = ["page", isEverything && "everything", side && `from-${side}`];
   return (
-    <>
-      <main className={isEverything ? "page everything" : "page"} ref={main}>
+    <Smooth>
+      <main className={looks.filter(Boolean).join(" ")} ref={main}>
         <h1 className="unseen" ref={heading} tabIndex={-1}>
           {name}
         </h1>
@@ -295,7 +300,7 @@ export function ListPage({
           onClose={() => setLabelling(false)}
         />
       )}
-    </>
+    </Smooth>
   );
 }
 

@@ -19,6 +19,12 @@ p {
   margin: 0;
 }
 
+/* What comes in from a side must not make the page wider. What stays in sight still does, which "hidden" would stop. */
+#app {
+  position: relative;
+  overflow-x: clip;
+}
+
 /* What the focus goes to is never under what stays in sight at the top and the bottom. */
 html {
   scroll-padding: calc(var(--band-height) + var(--space)) 0 var(--space-end);
@@ -485,6 +491,19 @@ ul {
   .panel h2 {
     margin-inline-start: var(--space-row);
   }
+}
+
+/* The cards that have just left a list, while they fade. smooth.tsx says where each one was. */
+.leaving {
+  position: absolute;
+  inset: 0 0 auto;
+  overflow-x: clip;
+  list-style: none;
+  pointer-events: none;
+}
+
+.leaving > .row {
+  position: absolute;
 }
 
 .row {
@@ -1644,5 +1663,74 @@ dialog input::placeholder {
   /* There are six, and "Unread" is the longest. */
   .chooser .boxes button {
     font-size: var(--tiny);
+  }
+}
+
+/*
+ * How things come onto the screen. What goes away goes at once, except the cards, which smooth.tsx moves. Each style in
+ * @starting-style is only for the first moment that something is there, so nothing here comes again by itself.
+ */
+@media (prefers-reduced-motion: no-preference) {
+  /* smooth.tsx takes its time and its curve from here. */
+  .leaving {
+    transition: var(--glide);
+  }
+
+  main,
+  main > ul,
+  main > section,
+  .messages > *,
+  .message > :not(.mark, h2, .again),
+  .line,
+  .foot,
+  .menu,
+  dialog {
+    transition: var(--glide);
+    transition-property: opacity, transform;
+  }
+
+  main .row .boxes {
+    transition: clip-path var(--glide);
+    clip-path: inset(0);
+  }
+
+  @starting-style {
+    /* Messages only fade. The page scrolls to one as it opens, and goes by where it is just then. */
+    main,
+    main > ul,
+    main > section,
+    .messages > *,
+    .message > :not(.mark, h2, .again),
+    .line,
+    .menu,
+    dialog {
+      opacity: 0;
+    }
+
+    .from-right {
+      transform: translateX(var(--slide-page));
+    }
+
+    .from-left {
+      transform: translateX(calc(-1 * var(--slide-page)));
+    }
+
+    .line {
+      transform: translateY(var(--slide-line));
+    }
+
+    .foot {
+      transform: translateY(100%);
+    }
+
+    .menu,
+    dialog {
+      transform: translateY(calc(-1 * var(--slide-menu)));
+    }
+
+    /* After a swipe it is there already. */
+    main .row:not(.sliding, .gliding) .boxes {
+      clip-path: inset(0 0 0 100%);
+    }
   }
 }
