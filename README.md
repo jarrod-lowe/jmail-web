@@ -5,15 +5,16 @@ The user interface for jmail, a personal messaging service. It talks only to the
 
 ## Status (2026-12-31)
 
-**The app can log in and out, show the newest mail, open a thread to read it, and mark it read or unread,** which are steps
-Web 2 to 4, and 8, of [the plan](docs/PLAN.md). It also shows an email's pictures and attachments (Web 5), follows changes
-live (Web 7), and moves threads (Web 9), with a swipe too. It shows [counts and older
-mail](docs/PLAN.md#step-3-older-mail-and-counts). All of these work in `test`, on the owner's devices. Labels and flags are
-built, but **not yet proved in `test`**. The app's code is in [typescript/web/](typescript/web/), and [rdk](https://github.com/jarrod-lowe/rdk) builds and publishes it.
+**The app can log in and out, show the newest mail, open a thread to read it, and mark it read or unread,** which are
+steps Web 2 to 4, and 8, of [the plan](docs/PLAN.md). It also shows an email's pictures and attachments (Web 5),
+follows changes live (Web 7), moves threads (Web 9), with a swipe too, shows counts and older mail, and has
+labels and flags. All of these work in `test`, on the owner's devices. Changing many threads at once is built, but **not
+yet proved in `test`**. The app's code is in [typescript/web/](typescript/web/), and
+[rdk](https://github.com/jarrod-lowe/rdk) builds and publishes it.
 
 - **Proposed:** [one installable web app for every system](docs/PLATFORMS.md).
 - **Being built:** [a first, simple app](docs/PLAN.md) that reads email. Its plan is agreed (the owner, 2026-12-31).
-- **Built, and still to be tried in `test`:** [labels and flags](docs/PLAN.md#step-4-labels-and-flags).
+- **Built, and still to be tried in `test`:** [changing many threads at once](docs/PLAN.md#many-threads-at-once).
 - **Agreed:** [what comes next](docs/PLAN.md#what-comes-next), and that prod waits until near the end, probably after sending
   works (the owner, 2026-12-31).
 - **Being tried:** a [clickable mock-up](mockups/three-stages/index.html) of the inbox, with invented mail. Open the file in a

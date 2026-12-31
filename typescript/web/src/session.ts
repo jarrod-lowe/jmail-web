@@ -1,5 +1,16 @@
 import { type ThreadAddress, threadAt } from "./address";
-import { type Change, openChanges, opposite, type Page, toSend, type What } from "./changes";
+import {
+  type Change,
+  isAsAsked,
+  isAt,
+  isUnmoved,
+  openChanges,
+  opposite,
+  type Page,
+  reversed,
+  toSend,
+  type What,
+} from "./changes";
 import {
   type Account,
   type Body,
@@ -28,6 +39,7 @@ import {
   type OwnLabel,
   sameName,
   saysLabels,
+  saysLabelsOf,
 } from "./labels";
 import {
   type Count,
@@ -118,7 +130,13 @@ export interface Done extends Told {
   undo?: () => Promise<void>;
 }
 
-/** What somebody chose in the list of labels of a thread. It has only what is to change. */
+/** A thread that somebody chose in a list, as it is there. */
+export interface Chosen {
+  at: ThreadAddress;
+  thread: Thread;
+}
+
+/** What somebody chose in the list of labels of a thread, or of several. It has only what is to change. */
 export interface Picked {
   putOn: string[];
   takeOff: string[];
@@ -188,6 +206,14 @@ export interface Session {
   flag: () => Promise<void>;
   /** Changes the labels of a thread, with new ones made first. */
   label: (at: ThreadAddress, thread: Thread, picked: Picked) => Promise<void>;
+  /** Moves the chosen threads. */
+  moveAll: (chosen: Chosen[], place: string) => Promise<void>;
+  /** Puts the flag on them all, or takes it off if they all have it. */
+  flagAll: (chosen: Chosen[]) => Promise<void>;
+  /** Marks them all read, or unread if none is unread. */
+  readAll: (chosen: Chosen[]) => Promise<void>;
+  /** Changes the labels of the chosen threads, which are all of one account. */
+  labelAll: (chosen: Chosen[], picked: Picked) => Promise<void>;
   /** Makes a label. It gives why it couldn't, if so. */
   addLabel: (account: string, name: string) => Promise<string | undefined>;
   renameLabel: (account: string, id: string, name: string) => Promise<string | undefined>;
@@ -878,8 +904,8 @@ export function createSession(page: Document, browser: Browser): Session {
       const wanted: ThreadChange[] = [];
       for (const change of together) {
         const { at, shown, what } = change;
-        const back = undone.find((one) => one.at.thread === at.thread);
-        if (back?.result?.problem) {
+        const back = undone.find(isAt(at));
+        if (back?.result && isUnmoved(back)) {
           // It didn't happen, so there is nothing to undo.
           change.result = back.result;
         } else if (!isEmpty(what)) {
@@ -915,6 +941,10 @@ export function createSession(page: Document, browser: Browser): Session {
     }
     redraw();
     settleCounts();
+    if (trouble !== undefined && together.length > 1) {
+      // Core may have done some of them.
+      pace.changed();
+    }
     return together.map(({ result }) => trouble ?? result?.problem);
   }
 
@@ -1028,32 +1058,17 @@ export function createSession(page: Document, browser: Browser): Session {
     shown: Thread,
     { putOn, takeOff, create }: Picked,
   ): Promise<void> {
-    const names = new Map(labelsOf(at.account).map(({ id, name }) => [id, name]));
-    // Core gives a new label its ID, so until then it shows with one of the app's own.
-    const making = create.map((name) => {
-      const id = newId();
-      names.set(id, name);
-      return { id, name, made: makeLabel(at.account, id, name) };
-    });
+    const { names, fresh: made, ready: making } = makeLabels(at.account, create);
     const change: Change = {
       at,
-      what: { putOn: [...putOn, ...making.map(({ id }) => id)], takeOff },
+      what: { putOn: [...putOn, ...made], takeOff },
       shown,
     };
     if (isEmpty(change.what)) {
       return;
     }
     const ready = async () => {
-      const made = await Promise.all(making.map((one) => one.made));
-      const ids: string[] = [];
-      for (const [nth, { id, why }] of made.entries()) {
-        if (id !== undefined) {
-          names.set(id, making[nth]?.name ?? "");
-          ids.push(id);
-        } else if (screen.name === "loggedIn") {
-          put({ ...screen, problem: { says: why ?? "" } });
-        }
-      }
+      const ids = await making();
       change.what = { putOn: [...putOn, ...ids], takeOff };
       redraw();
     };
@@ -1080,13 +1095,232 @@ export function createSession(page: Document, browser: Browser): Session {
     };
     await act({
       change,
-      ...(making.length > 0 && { ready }),
+      ...(made.length > 0 && { ready }),
       line: () => {
         const line = said(change.what);
         return line && { ...line, undo: takeBack };
       },
       notDone: notLabelled,
     });
+  }
+
+  /**
+   * Does something to the chosen threads, with one request for each account, and says so in one line. The line also says
+   * how many core didn't do it to, and why. "Undo" takes it back for those that changed, each to what it was itself.
+   */
+  async function actOnAll({
+    together,
+    undone = [],
+    ready,
+    line,
+  }: {
+    together: Change[];
+    /** The changes that these take back. */
+    undone?: Change[];
+    ready?: () => Promise<void>;
+    /** What to say of those that it was done to. */
+    line: Line;
+  }): Promise<void> {
+    const [first] = together;
+    if (screen.name !== "loggedIn" || !first) {
+      return;
+    }
+    const turn = turns.screen;
+    const isOne = together.length === 1;
+    /** `done` has what was done as asked, and `more` says the rest. */
+    const say = (done: Change[], more: string[], changedOnes: Change[]): Done => ({
+      ...(more.length === 0
+        ? line(done, isOne)
+        : { says: [...(done.length > 0 ? [line(done, false).says] : []), ...more].join(". ") }),
+      nth: changes.tick(),
+      at: first.at,
+      ...(undone.length === 0 &&
+        changedOnes.some(canUndo) && { undo: () => undoAll(changedOnes.filter(canUndo), line) }),
+    });
+    const accounts = [...new Set(together.map(({ at }) => at.account))];
+    const sending = Promise.all(
+      accounts.map(async (account) => {
+        const those = together.filter(({ at }) => at.account === account);
+        const whys = await changeThreads(account, those, { undone, ...(ready && { ready }) });
+        return those.map((change, nth) => ({ change, why: whys[nth] }));
+      }),
+    );
+    const mine = say(together, [], together);
+    put({ ...screen, done: mine, problem: undefined });
+    const answers = (await sending).flat();
+    if (turn !== turns.screen || screen.name !== "loggedIn") {
+      return;
+    }
+    const wanted = answers.filter(({ change }) => {
+      const before = undone.find(isAt(change.at));
+      // A label that couldn't be made may have left nothing to do.
+      return !(before && isUnmoved(before)) && !isEmpty(change.what);
+    });
+    const isDone = wanted.filter(({ change, why }) => why === undefined && isAsAsked(change));
+    const others = wanted.filter(
+      // If the user has changed it again, that counts, and what becomes of it is still to come.
+      (one) => !isDone.includes(one) && !changes.before(one.change.at),
+    );
+    const stayed = saysStayed(others);
+    const changedOnes = wanted
+      .filter(({ change, why }) => why === undefined && !isUnmoved(change))
+      .map(({ change }) => change);
+    const isLast = screen.done === mine;
+    if (isLast && changedOnes.length > 0) {
+      const now = say(
+        isDone.map(({ change }) => change),
+        stayed,
+        changedOnes,
+      );
+      put({ ...screen, done: now.says === mine.says ? mine : now });
+      return;
+    }
+    put({
+      ...screen,
+      done: isLast ? undefined : screen.done,
+      problem: stayed.length > 0 ? { says: stayed.join(". ") } : screen.problem,
+    });
+  }
+
+  const canUndo = ({ what, shown }: Change) => what.place === undefined || isOpenTo(shown.place);
+
+  async function undoAll(done: Change[], line: Line): Promise<void> {
+    const backs = done.map((change) => ({
+      change,
+      back: {
+        at: change.at,
+        what: reversed(change),
+        shown: changes.thread(change.at, change.shown, 0),
+      },
+    }));
+    await actOnAll({
+      together: backs.map(({ back }) => back),
+      undone: done,
+      // A new label has its ID only once that change is over.
+      ready: async () => {
+        for (const { change, back } of backs) {
+          back.what = reversed(change);
+        }
+      },
+      line,
+    });
+  }
+
+  async function moveAll(chosen: Chosen[], place: string): Promise<void> {
+    const [first, ...rest] = chosen.filter(({ thread }) => thread.place !== place);
+    if (first && rest.length === 0) {
+      await move(first.at, first.thread, place);
+    } else if (first) {
+      await actOnAll({
+        together: [first, ...rest].map(({ at, thread }) => ({
+          at,
+          what: { place },
+          shown: thread,
+        })),
+        line: named((done, number) => {
+          const places = new Set(done.map(({ what }) => what.place ?? ""));
+          const [to = ""] = places;
+          // Only what is taken back can go to more than one place.
+          return places.size > 1
+            ? `Moved${number} back`
+            : `Moved${number}${to === place ? "" : " back"} to ${placeName(to) ?? "another place"}`;
+        }),
+      });
+    }
+  }
+
+  async function flagAll(chosen: Chosen[]): Promise<void> {
+    const without = chosen.filter(({ thread }) => !isFlagged(thread));
+    const what = without.length > 0 ? { putOn: [FLAGGED.id] } : { takeOff: [FLAGGED.id] };
+    await actOnAll({
+      together: (without.length > 0 ? without : chosen).map(({ at, thread }) => ({
+        at,
+        what,
+        shown: thread,
+      })),
+      line: named(([one], number) =>
+        one?.what.putOn?.length ? `Flagged${number}` : `Took the flag off${number}`,
+      ),
+    });
+  }
+
+  async function readAll(chosen: Chosen[]): Promise<void> {
+    const unread = chosen.filter(({ thread }) => thread.unread);
+    const read = unread.length > 0;
+    await actOnAll({
+      together: (read ? unread : chosen).map(({ at, thread }) => ({
+        at,
+        what: { read },
+        shown: thread,
+      })),
+      line: named(([one], number) => `Marked${number} ${one?.what.read ? "read" : "unread"}`),
+    });
+  }
+
+  async function labelAll(chosen: Chosen[], picked: Picked): Promise<void> {
+    const [first, ...rest] = chosen;
+    if (!first) {
+      return;
+    }
+    if (rest.length === 0) {
+      await label(first.at, first.thread, picked);
+      return;
+    }
+    const { account } = first.at;
+    const { names, fresh: made, ready } = makeLabels(account, picked.create);
+    /** Only what isn't so already, so that "Undo" leaves the rest alone. */
+    const whatFor = (thread: Thread, more: string[]): What => {
+      const had = new Set(thread.labels.map(({ id }) => id));
+      return {
+        putOn: [...picked.putOn.filter((id) => !had.has(id)), ...more],
+        takeOff: picked.takeOff.filter((id) => had.has(id)),
+      };
+    };
+    const together = chosen
+      .map(({ at, thread }): Change => ({ at, what: whatFor(thread, made), shown: thread }))
+      .filter(({ what }) => !isEmpty(what));
+    await actOnAll({
+      together,
+      ...(made.length > 0 && {
+        ready: async () => {
+          const ids = await ready();
+          for (const change of together) {
+            change.what = whatFor(change.shown, ids);
+          }
+          redraw();
+        },
+      }),
+      line: (done) => {
+        const putOn = [...new Set(done.flatMap(({ what }) => what.putOn ?? []))];
+        const takeOff = [...new Set(done.flatMap(({ what }) => what.takeOff ?? []))];
+        return { says: saysLabelsOf(done.length, { putOn, takeOff }, names) };
+      },
+    });
+  }
+
+  /** Makes labels. Core gives each its ID, so until then it shows with one of the app's own. */
+  function makeLabels(account: string, create: string[]) {
+    const names = new Map(labelsOf(account).map(({ id, name }) => [id, name]));
+    const making = create.map((name) => {
+      const id = newId();
+      names.set(id, name);
+      return { id, name, made: makeLabel(account, id, name) };
+    });
+    /** Waits for core, and gives the IDs of those that it made. It says why if it didn't make one. */
+    const ready = async (): Promise<string[]> => {
+      const made = await Promise.all(making.map((one) => one.made));
+      const ids: string[] = [];
+      for (const [nth, { id, why }] of made.entries()) {
+        if (id !== undefined) {
+          names.set(id, making[nth]?.name ?? "");
+          ids.push(id);
+        } else if (screen.name === "loggedIn") {
+          put({ ...screen, problem: { says: why ?? "" } });
+        }
+      }
+      return ids;
+    };
+    return { names, fresh: making.map(({ id }) => id), ready };
   }
 
   /** Changes a label, and shows it at once, as `changeThreads` does. It gives the label's ID, or why it didn't happen. */
@@ -1386,6 +1620,10 @@ export function createSession(page: Document, browser: Browser): Session {
     moveOpen,
     flag,
     label,
+    moveAll,
+    flagAll,
+    readAll,
+    labelAll,
     addLabel,
     renameLabel,
     deleteLabel,
@@ -1398,6 +1636,17 @@ export function createSession(page: Document, browser: Browser): Session {
     logOut,
   };
 }
+
+/** Says what was done to some threads. `isOne` is whether it was never more than one, and not only one that core did. */
+type Line = (done: Change[], isOne: boolean) => Told;
+
+/** Says how many there were, or for one, its subject. */
+const named =
+  (says: (done: Change[], number: string) => string): Line =>
+  (done, isOne) => ({
+    says: says(done, isOne ? "" : ` ${done.length}`),
+    ...(isOne && done[0] && { subject: done[0].shown.subject }),
+  });
 
 /** Whether a change says nothing. */
 const isEmpty = ({ putOn = [], takeOff = [], place, read }: What) =>
@@ -1422,9 +1671,52 @@ function whereTo(before: Thread, asked: string, now: Thread, back: boolean): str
   if (now.place === asked) {
     return `Moved ${back ? "back " : ""}to ${name}`;
   }
-  const isNewer = Date.parse(now.lastAt) > Date.parse(before.lastAt);
-  const why = isNewer ? "as something new came in" : "as your rules say";
-  return `${now.place === before.place ? "Still in" : "Moved to"} ${name}, ${why}`;
+  return `${now.place === before.place ? "Still in" : "Moved to"} ${name}, ${whyThere(before, now)}`;
+}
+
+/** Why core put a thread somewhere else. */
+const whyThere = (before: Thread, now: Thread) =>
+  Date.parse(now.lastAt) > Date.parse(before.lastAt)
+    ? "as something new came in"
+    : "as your rules say";
+
+/** Why some of several threads didn't change, by what core or the app calls it. */
+const STAYED: Record<string, (number: number) => string> = {
+  conflict: (number) => `${number} stayed, as new mail came in`,
+  notFound: (number) => `${number} ${number === 1 ? "isn’t" : "aren’t"} there any more`,
+  tooManyLabels: (number) =>
+    `${number} stayed, as a thread can have up to ${MOST_ON_THREAD} labels`,
+  wrong: (number) => `${number} stayed, as one of those labels isn’t there any more`,
+  // Core saves many in several steps, so nobody knows until the list comes again.
+  unsure: (number) => `${number} may not have changed, as jmail can’t be reached`,
+  failed: (number) => `${number} may not have changed, as something went wrong`,
+};
+
+/** How many threads core didn't do it to, for each reason. */
+function saysStayed(answers: { change: Change; why: string | undefined }[]): string[] {
+  const numbers = new Map<string, number>();
+  const says = new Map<string, (number: number) => string>();
+  for (const { change, why } of answers) {
+    const { shown, what, result } = change;
+    const now = result?.thread;
+    let key = why ?? "failed";
+    let say = STAYED[key] ?? STAYED["failed"];
+    if (why === undefined && now && what.place !== undefined) {
+      const reason = whyThere(shown, now);
+      const to =
+        now.place === shown.place ? "stayed" : `went to ${placeName(now.place) ?? "another place"}`;
+      key = `${to}, ${reason}`;
+      say = (number) => `${number} ${key}`;
+    } else if (why === undefined && what.read === false) {
+      key = "only sent";
+      say = (number) => `${number} stayed read, as nobody has written back`;
+    }
+    numbers.set(key, (numbers.get(key) ?? 0) + 1);
+    if (say) {
+      says.set(key, say);
+    }
+  }
+  return [...numbers].map(([key, number]) => says.get(key)?.(number) ?? "");
 }
 
 /**

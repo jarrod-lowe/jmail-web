@@ -76,13 +76,13 @@ const WAIT = 15_000;
 /** How many files core gives links to in one call. */
 const MOST_LINKS = 50;
 
-/** For what does no more if it is done twice. */
-async function twice(send: () => Promise<unknown>): Promise<unknown> {
+/** For what does no more if it is done twice. `most` is how often it is sent at the most. */
+async function twice(send: () => Promise<unknown>, most = 2): Promise<unknown> {
   try {
     return await send();
   } catch (error) {
-    if (error instanceof Unsure) {
-      return send();
+    if (error instanceof Unsure && most > 1) {
+      return twice(send, most - 1);
     }
     throw error;
   }
@@ -145,9 +145,9 @@ export function openCore(api: string, token: Login["token"], get: typeof fetch):
   }
 
   /** For a POST that changes something. The key lets it be sent twice, and done once. */
-  function askOnce(path: string, body: unknown): Promise<unknown> {
+  function askOnce(path: string, body: unknown, most?: number): Promise<unknown> {
     const key = { "Idempotency-Key": crypto.randomUUID() };
-    return twice(() => ask(path, body, key));
+    return twice(() => ask(path, body, key), most);
   }
 
   return {
@@ -191,7 +191,12 @@ export function openCore(api: string, token: Login["token"], get: typeof fetch):
     },
     modify: async (account, changes) => {
       const { threads } = fields(
-        await askOnce(`accounts/${account}/threads:modify`, { threads: changes }),
+        await askOnce(
+          `accounts/${account}/threads:modify`,
+          { threads: changes },
+          // Core saves many threads in several steps, and each time it is asked it does more of them.
+          changes.length > 1 ? 3 : 2,
+        ),
       );
       if (
         !isListOf(threads, isModifiedThread) ||

@@ -9,6 +9,13 @@ import { SWEEP } from "./lists";
 const WIDTH = 300;
 const opened = vi.fn<(path: string) => void>();
 const moved = vi.fn<(at: object, thread: object, place: string) => void>();
+const many = {
+  moveAll: async () => undefined,
+  flagAll: async () => undefined,
+  readAll: async () => undefined,
+  labelAll: async () => undefined,
+  tell: () => undefined,
+};
 /** Ends each glide. */
 let glided: (() => void)[] = [];
 
@@ -50,6 +57,8 @@ const page = (threads: Thread[]) => (
     failed={false}
     canMoveTo={new Set(["now", "listen", "desk", "think", "archive"])}
     left={left}
+    many={many}
+    onManage={() => undefined}
     onGo={opened}
     onMove={moved}
     onOlder={() => undefined}
@@ -268,3 +277,11 @@ test.each([true, false])(
     expect(opened).not.toHaveBeenCalled();
   },
 );
+
+test("while threads are chosen, a swipe does nothing", () => {
+  show();
+  fireEvent.click(screen.getByRole("button", { name: "Choose: A" }));
+  swipe(rowOf("B"), -200);
+  expect(boxes().filter((one) => one.closest(".row"))).toEqual([]);
+  expect(isOpen("B")).toBe(false);
+});

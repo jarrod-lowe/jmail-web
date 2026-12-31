@@ -20,24 +20,30 @@ import type { Picked } from "./session";
 
 const FIND = "Find a label, or type a new one";
 
-/** The labels of a thread, to tick. The ticks take effect together when this goes, however that happens. */
+/** The labels of one or more threads, to tick. One that only some have is mixed until the user ticks it. The ticks take effect together when this goes, however that happens. */
 export function PickLabels({
   labels,
-  thread,
+  threads,
   onPicked,
   onManage,
   onClose,
 }: {
   labels: OwnLabel[];
-  thread: Thread;
+  threads: Thread[];
   onPicked: (picked: Picked) => void;
   onManage: () => void;
   onClose: () => void;
 }) {
-  const shown = labelsOn(thread, labels).map(({ id }) => id);
   // As they were at first. What another device changes meanwhile stays as that has it.
-  const [was] = useState<ReadonlySet<string>>(() => new Set(shown));
-  const [on, setOn] = useState(was);
+  const [was] = useState(() => {
+    const has = threads.map((one) => new Set(labelsOn(one, labels).map(({ id }) => id)));
+    const some = labels.filter(({ id }) => has.some((one) => one.has(id)));
+    return new Map(some.map(({ id }) => [id, has.every((one) => one.has(id)) ? "all" : "some"]));
+  });
+  /** What the user ticked, or took the tick from. */
+  const [ticks, setTicks] = useState<ReadonlyMap<string, boolean>>(new Map());
+  const isOn = (id: string) => ticks.get(id) ?? was.get(id) === "all";
+  const isMixed = (id: string) => !ticks.has(id) && was.get(id) === "some";
   /** The names of new labels, and whether each is ticked. */
   const [fresh, setFresh] = useState<ReadonlyMap<string, boolean>>(new Map());
   const [typed, setTyped] = useState("");
@@ -47,52 +53,70 @@ export function PickLabels({
   const input = useRef<HTMLInputElement>(null);
 
   const finish = useEffectEvent(() => {
-    const putOn = new Set(labels.flatMap(({ id }) => (on.has(id) && !was.has(id) ? [id] : [])));
+    const isNews = (id: string) => isOn(id) && was.get(id) !== "all";
+    const putOn = new Set(labels.flatMap(({ id }) => (isNews(id) ? [id] : [])));
     const create: string[] = [];
-    for (const [name, isOn] of fresh) {
+    for (const [name, isTicked] of fresh) {
       // Another device may have made it by now.
       const there = labels.find((one) => sameName(one.name, name));
-      if (isOn && !there) {
+      if (isTicked && !there) {
         create.push(name);
-      } else if (isOn && there && !was.has(there.id)) {
+      } else if (isTicked && there && was.get(there.id) !== "all") {
         putOn.add(there.id);
       }
     }
-    const takeOff = labels.flatMap(({ id }) => (was.has(id) && !on.has(id) ? [id] : []));
+    const takeOff = labels.flatMap(({ id }) =>
+      was.has(id) && !isOn(id) && !isMixed(id) ? [id] : [],
+    );
     onPicked({ putOn: [...putOn], takeOff, create });
   });
   useLayoutEffect(() => () => finish(), []);
 
   /** Those that were deleted, and that core still counts. */
-  const hidden = countOn(thread) - shown.length;
-  const ticked =
-    hidden +
-    labels.filter(({ id }) => on.has(id)).length +
-    [...fresh.values()].filter(Boolean).length;
-  /** Whether one more label can be put on. If not, that is said. */
-  const hasRoom = () => {
-    setFull(ticked >= MOST_ON_THREAD);
-    return ticked < MOST_ON_THREAD;
+  const hiddenOn = (one: Thread) => countOn(one) - labelsOn(one, labels).length;
+  const [only, ...others] = threads;
+  const hidden = only && others.length === 0 ? hiddenOn(only) : 0;
+  const freshOn = [...fresh.values()].filter(Boolean).length;
+  /** How many labels a thread is to have. */
+  const ticked = (one: Thread) => {
+    const has = new Set(one.labels.map(({ id }) => id));
+    const own = labels.filter(({ id }) => (isMixed(id) ? has.has(id) : isOn(id)));
+    return hiddenOn(one) + own.length + freshOn;
   };
-  const tick = (id: string, isOn: boolean) => {
-    if (isOn && !hasRoom()) {
-      return;
+  /** Whether one more label can be put on any of them. If not, that is said. Core leaves out those that are full. */
+  const hasRoom = () => {
+    const isRoom = threads.some((one) => ticked(one) < MOST_ON_THREAD);
+    setFull(!isRoom);
+    return isRoom;
+  };
+  /** The Enter key only puts a label on. */
+  const tick = (id: string, isEnter = false) => {
+    let isNow = !isOn(id);
+    if (isNow && !hasRoom()) {
+      if (!isMixed(id) || isEnter) {
+        return;
+      }
+      // The others have no room for it, but it can still be taken off those that have it.
+      isNow = false;
     }
-    const next = new Set(on);
-    if (isOn) {
-      next.add(id);
-    } else {
+    const next = new Map(ticks);
+    if (!isEnter && was.get(id) === "some" && ticks.get(id) === false) {
+      // It was mixed, then ticked, then not, and is mixed again.
       next.delete(id);
+    } else {
+      next.set(id, isNow);
+    }
+    if (!isNow) {
       setFull(false);
     }
-    setOn(next);
+    setTicks(next);
   };
-  const tickFresh = (name: string, isOn: boolean) => {
-    if (isOn && !hasRoom()) {
+  const tickFresh = (name: string, isNow: boolean) => {
+    if (isNow && !hasRoom()) {
       return;
     }
-    setFresh(new Map([...fresh, [name, isOn]]));
-    if (!isOn) {
+    setFresh(new Map([...fresh, [name, isNow]]));
+    if (!isNow) {
       setFull(false);
     }
   };
@@ -118,7 +142,7 @@ export function PickLabels({
       create();
       return;
     }
-    if (same && !same.isNew && !on.has(same.id)) {
+    if (same && !same.isNew && !isOn(same.id)) {
       tick(same.id, true);
     } else if (sameFresh !== undefined && !fresh.get(sameFresh)) {
       tickFresh(sameFresh, true);
@@ -131,15 +155,17 @@ export function PickLabels({
       key: id,
       name,
       isOff,
-      isOn: on.has(id),
-      onTick: (isOn: boolean) => tick(id, isOn),
+      isTicked: isOn(id),
+      isPart: isMixed(id),
+      onTick: () => tick(id),
     })),
-    ...[...fresh].map(([name, isOn]) => ({
+    ...[...fresh].map(([name, isTicked]) => ({
       key: `new ${name}`,
       name,
       isOff: false,
-      isOn,
-      onTick: (isNow: boolean) => tickFresh(name, isNow),
+      isTicked,
+      isPart: false,
+      onTick: () => tickFresh(name, !isTicked),
     })),
   ]
     .filter(({ name }) => fold(name).includes(fold(wanted)))
@@ -158,14 +184,20 @@ export function PickLabels({
         />
       </form>
       <fieldset className="ticks" aria-label="Labels">
-        {rows.map(({ key, name, isOn, isOff, onTick }, nth) => (
+        {rows.map(({ key, name, isTicked, isPart, isOff, onTick }, nth) => (
           <label key={key}>
             <input
               type="checkbox"
-              checked={isOn}
+              checked={isTicked}
+              ref={(box) => {
+                // HTML has no word for it.
+                if (box) {
+                  box.indeterminate = isPart;
+                }
+              }}
               disabled={isOff}
               data-first={isTouched && nth === 0 ? true : undefined}
-              onChange={({ target }) => onTick(target.checked)}
+              onChange={onTick}
             />
             <bdi>{name}</bdi>
           </label>

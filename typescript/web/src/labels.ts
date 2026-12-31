@@ -165,6 +165,19 @@ export function saysLabels(
   return plus.length > 0 ? `Labelled ${both(plus)}` : undefined;
 }
 
+/** The same of several threads. */
+export function saysLabelsOf(number: number, what: What, names: Map<string, string>): string {
+  const threads = `${number} ${number === 1 ? "thread" : "threads"}`;
+  const { putOn = [], takeOff = [] } = what;
+  const nameOf = (id: string) => names.get(id) ?? [];
+  if (putOn.length > 0 && takeOff.length > 0) {
+    return `Labels changed on ${threads}`;
+  }
+  return takeOff.length > 0
+    ? `Taken off ${threads}: ${both(takeOff.flatMap(nameOf))}`
+    : `Labelled ${threads}: ${both(putOn.flatMap(nameOf))}`;
+}
+
 /** Why core didn't do something to a label that is, or was to be, called `name`. */
 export function labelTrouble(error: unknown, name: string): string {
   if (error instanceof NameTaken) {
