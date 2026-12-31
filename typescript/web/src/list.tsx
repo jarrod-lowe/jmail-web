@@ -252,7 +252,8 @@ function Threads({
           get();
         }
       },
-      { rootMargin: "0px 0px 100% 0px" },
+      // Three screens before the end, so that they are mostly there before a user who scrolls fast.
+      { rootMargin: "0px 0px 300% 0px" },
     );
     // This says at once whether it is near already, as after a page with few threads.
     watcher.observe(button.current);

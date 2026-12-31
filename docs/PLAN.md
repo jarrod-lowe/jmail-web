@@ -144,8 +144,8 @@ Agreed with the owner on 2026-12-31. Two PRs: first the counts, then older mail.
 
 **Older mail is built, and still to be tried in `test`** (2026-12-31). It needs core 5.7, which is there.
 
-- **Older threads come by themselves,** 50 at a time, when the user is within a screen of the end. If they can't be got, the
-  page says so, with "Try again".
+- **Older threads come by themselves,** 50 at a time, when the user is within three screens of the end. With one
+  screen, the owner got to the end before they came (2026-12-31). If they can't be got, the page says so, with "Try again".
 - **With several accounts, each has a "Show older" button** in place of that, as nobody would ever get past the first.
 - **What was loaded stays, and is kept up to date,** also when the user opens a thread and goes back, which returns to the
   same spot. Another tab, or a reload, starts from the newest 50 again.
