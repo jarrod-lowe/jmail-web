@@ -178,15 +178,20 @@ test("one that is late is added at the bottom too, and one that core left off st
   await says("kiaora");
   expect(texts().at(-1)).toBe("Late");
   expect(cards()).toHaveLength(3);
-  expect(screen.queryByText(/^These are the newest/)).toBeNull();
+  expect(screen.queryByRole("button", { name: /older/ })).toBeNull();
 });
 
-test("if so many came that some may be missing, it says so", async () => {
-  await show();
-  has([saying("Far later")], { lastAt: LATER, arrived: 2 }, true);
+const at = (minute: number) => ({ sortAt: `2026-12-30T00:${minute}:00Z`, read: false });
+
+test("if more came than core gives at once, those between come too", async () => {
+  world.most = 2;
+  await show([saying("Two", at(12)), saying("One", at(11))]);
+  const [two, one] = world.reads.get("kiaora")?.messages ?? [];
+  const came = [15, 14, 13].map((minute) => saying(`At ${minute}`, at(minute)));
+  has([...came, ...(two && one ? [two, one] : [])], { lastAt: LATER, arrived: 5 });
   await says("kiaora");
-  expect(cards()).toHaveLength(3);
-  expect(screen.getByText(/^These are the newest 3/)).toBeTruthy();
+  expect(texts()).toEqual(["One", "Two", "At 13", "At 14", "At 15"]);
+  expect(screen.queryByRole("button", { name: /older/ })).toBeNull();
 });
 
 test.each([
@@ -432,6 +437,27 @@ test("it counts those that haven't been in sight, and a screen reader hears only
   await scrollToCard(5);
   expect([notice(), spoken()]).toEqual([undefined, ""]);
   expect(world.changes).toHaveLength(1);
+});
+
+test("older messages that come above don't count as new, and leave the notice as it was", async () => {
+  const whole = [5, 4, 3, 2, 1].map((minute) =>
+    saying(`At ${minute}`, { sortAt: `2026-12-30T00:0${minute}:00Z` }),
+  );
+  world.most = 2;
+  await show(whole.slice(2));
+  world.most = 3;
+  has(whole, { unread: true, lastAt: LATER });
+  await says("kiaora");
+  await scrollToCard(2);
+  expect([texts().slice(-1), notice()]).toEqual([["At 5"], "New message below"]);
+  await press("Show older messages");
+  expect(texts()).toHaveLength(5);
+  expect([notice(), spoken()]).toEqual(["New message below", "2 new messages below"]);
+  const scroll = vi.spyOn(Element.prototype, "scrollIntoView");
+  await press("New message below");
+  expect(scroll.mock.instances).toEqual([cards()[4]]);
+  await scrollToCard(4);
+  expect(notice()).toBeUndefined();
 });
 
 test("a new message that is in sight as it arrives is never told of", async () => {

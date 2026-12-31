@@ -179,3 +179,17 @@ test("it isn't quiet if a change was on its way at any time since", () => {
   cannot(change);
   expect([early, during, tick()].map(quietSince)).toEqual([false, false, true]);
 });
+
+test("a thread that is as old as a page that was loaded later is put there", () => {
+  const { begin, list } = open();
+  begin(T("one", 2), { place: "desk" });
+  const first = [T("a", 7, { place: "desk" }), T("b", 5, { place: "desk" })];
+  const second = [T("c", 1, { place: "desk" })];
+  expect(ids(list("home", "desk", page(0, first, true)))).toEqual(["a", "b"]);
+  expect(ids(list("home", "desk", page(0, [...first, ...second], true)))).toEqual([
+    "a",
+    "b",
+    "one",
+    "c",
+  ]);
+});

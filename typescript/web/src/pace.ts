@@ -10,11 +10,18 @@ export interface Pace {
   stop: () => void;
 }
 
-/** The least time from the start of one to the start of the next. */
+/** The least time from the start of one to the start of the next, for each call that one takes. */
 const EVERY = 2_000;
 
-/** `seen` says whether somebody can see what comes. Until then nothing is fetched, but it isn't forgotten. */
-export function createPace(fetch: () => Promise<void>, seen: () => boolean): Pace {
+/**
+ * `seen` says whether somebody can see what comes. Until then nothing is fetched, but it isn't forgotten. `calls` is how
+ * many calls to core one takes, one after the other.
+ */
+export function createPace(
+  fetch: () => Promise<void>,
+  seen: () => boolean,
+  calls: () => number = () => 1,
+): Pace {
   let wanted = false;
   let busy = false;
   let turn = 0;
@@ -26,7 +33,7 @@ export function createPace(fetch: () => Promise<void>, seen: () => boolean): Pac
     if (!wanted || busy || !seen()) {
       return;
     }
-    const wait = began + EVERY - performance.now();
+    const wait = began + EVERY * calls() - performance.now();
     if (wait > 0) {
       timer = setTimeout(next, wait);
     } else {

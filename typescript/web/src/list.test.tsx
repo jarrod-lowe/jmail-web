@@ -4,12 +4,14 @@ import type { Account } from "./core";
 import { account, thread } from "./fakes";
 import { keepLeft, ListPage } from "./list";
 import { listAt, SWEEP } from "./lists";
+import type { Older } from "./session";
 
 afterEach(cleanup);
 
 const nothing = () => undefined;
 const opened = vi.fn<(path: string) => void>();
 const moved = vi.fn<(at: object, thread: object, place: string) => void>();
+const onOlder = vi.fn<(account: string) => void>();
 const canMoveTo = new Set(["now", "listen", "desk", "think", "archive"]);
 
 function show(
@@ -19,6 +21,7 @@ function show(
     none?: boolean;
     refreshing?: boolean;
     failed?: boolean;
+    older?: Older;
   } = {},
 ) {
   return render(
@@ -29,6 +32,7 @@ function show(
         name,
         counts,
         page: state.none ? undefined : inbox,
+        older: state.older,
       }))}
       now={new Date()}
       refreshing={state.refreshing ?? false}
@@ -37,6 +41,7 @@ function show(
       left={keepLeft()("inbox")}
       onGo={opened}
       onMove={moved}
+      onOlder={onOlder}
       onAgain={nothing}
     />,
   );
@@ -116,12 +121,34 @@ test("an empty list says so", () => {
   expect(screen.queryByRole("list")).toBeNull();
 });
 
-test("it says when there are older ones", () => {
-  show([account({ threads: [thread(), thread()], more: true })]);
-  expect(screen.getByText("These are the newest 2. Older ones aren’t shown yet.")).toBeTruthy();
+test("each of several accounts has a button for its older ones, if it has any", () => {
+  onOlder.mockReset();
+  show([
+    account({ id: "one", name: "Home", threads: [thread()] }),
+    account({ id: "two", name: "Club", threads: [thread()], more: true }),
+  ]);
+  const club = screen.getByRole("region", { name: /^Club/ });
+  fireEvent.click(within(club).getByRole("button", { name: "Show older" }));
+  expect(onOlder.mock.calls).toEqual([["two"]]);
+  expect(screen.getAllByRole("button", { name: "Show older" })).toHaveLength(1);
+});
+
+test("older ones say that they are on their way, or that they couldn't be got", () => {
+  onOlder.mockReset();
+  const two = [account({ threads: [thread()], more: true }), account({ id: "club" })];
+  show(two, { older: "loading" });
+  const button = screen.getByRole("button", { name: "Getting older ones…" });
+  expect(button.getAttribute("aria-disabled")).toBe("true");
   cleanup();
-  show([account({ threads: [thread()] })]);
-  expect(screen.queryByText(/newest/)).toBeNull();
+  show(two, { older: "failed" });
+  expect(screen.getByRole("alert").textContent).toContain("Couldn’t get older ones.");
+  fireEvent.click(screen.getByRole("button", { name: "Try again" }));
+  expect(onOlder).toHaveBeenCalledTimes(1);
+});
+
+test("a list isn't empty while there are older ones to get", () => {
+  show([account({ more: true }), account({ id: "club" })]);
+  expect(screen.getAllByText("There’s nothing here.")).toHaveLength(1);
 });
 
 test("several accounts are each under their name", () => {

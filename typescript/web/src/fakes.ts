@@ -42,6 +42,20 @@ export function thread(changes: Partial<Thread> = {}): Thread {
   };
 }
 
+/** Where a page starts that comes after a thread or a message, as core writes it. */
+function cursorOf(last: { id: string; lastAt?: string; sortAt?: string } | undefined): string {
+  const at = Date.parse(last?.lastAt ?? last?.sortAt ?? "1970-01-01T00:00:00Z");
+  return `${String(at).padStart(15, "0")}-${last?.id ?? ""}`;
+}
+
+/** The first of these that come after a cursor, and where the ones after them start. */
+function pageOf<T extends { id: string }>(all: T[], before: string | null, most: number) {
+  const rest = all.filter((one) => before === null || cursorOf(one) < before);
+  const found = rest.slice(0, most);
+  const more = rest.length > most;
+  return { found, more, ...(more && { next: cursorOf(found.at(-1)) }) };
+}
+
 /** An invented account, with an empty inbox unless the test gives threads. */
 export function account({
   id = "madeup1",
@@ -57,7 +71,7 @@ export function account({
     language: "en",
     counts: [{ list: "inbox", total, unread }],
     totals: { inbox: { total, unread } },
-    inbox: { threads: list, more },
+    inbox: { threads: list, more, ...(more && { next: cursorOf(list.at(-1)) }) },
     liveChannel: `/madeup-live/changes/${id}`,
   };
 }
@@ -412,6 +426,8 @@ export function services() {
     next,
     nonce: "",
     lifetime: 900,
+    /** How many threads or messages core gives at once. */
+    most: 50,
     accounts: [account({ threads: [thread({ id: "kiaora", subject: "Kia ora" })] })],
     /** What there is to read, by the IDs. */
     reads: new Map<string, ReadThread>(),
@@ -453,13 +469,21 @@ export function services() {
       }
       const [, lister] = /^\/v1\/accounts\/(\w+)\/threads$/.exec(path) ?? [];
       if (lister !== undefined) {
-        const list = new URL(address).searchParams.get("list") ?? "";
-        return signedIn ? json({ threads: listOf(lister, list), more: false }) : json({}, 401);
+        const wanted = new URL(address).searchParams;
+        const all = listOf(lister, wanted.get("list") ?? "");
+        const { found, ...rest } = pageOf(all, wanted.get("before"), world.most);
+        return signedIn ? json({ threads: found, ...rest }) : json({}, 401);
       }
       const [, what, id] = /^\/v1\/accounts\/\w+\/(threads|messages)\/(\w+)/.exec(path) ?? [];
       if (what !== undefined && id !== undefined) {
         const found = what === "threads" ? world.reads.get(id) : world.bodies.get(id);
         const missing = found ? 200 : 404;
+        if (found && "messages" in found && signedIn && !found.more) {
+          const before = new URL(address).searchParams.get("before");
+          const page = pageOf(found.messages, before, world.most);
+          const { found: some, ...rest } = page;
+          return json({ ...found, messages: some, ...rest });
+        }
         return json(signedIn ? (found ?? {}) : {}, signedIn ? missing : 401);
       }
       switch (path) {
@@ -476,6 +500,9 @@ export function services() {
                 user: { id: "madeup", name: "Sam Sample" },
                 accounts: world.accounts.map((one) => ({
                   ...one,
+                  ...(one.inbox.threads.length > world.most && {
+                    inbox: firstOf(one.inbox.threads),
+                  }),
                   counts: [...one.counts, ...countsOf(one.id)],
                 })),
                 places,
@@ -495,6 +522,11 @@ export function services() {
     return [...sweepOf(at), ...(world.elsewhere.get(at) ?? [])]
       .filter((one) => belongs(one, list))
       .toSorted((a, b) => Date.parse(b.lastAt) - Date.parse(a.lastAt));
+  }
+
+  function firstOf(all: Thread[]) {
+    const { found, ...rest } = pageOf(all, null, world.most);
+    return { threads: found, ...rest };
   }
 
   /** Of the lists but Sweep, whose count a test may give. */

@@ -60,8 +60,8 @@ In Chromium, with invented mail, nothing remote loaded before the button was pre
 email showed by itself [22 seconds](BACKLOG.md#check-how-long-an-email-takes-to-show) after the owner pressed send in Gmail.
 
 **A new message shows in a [thread that is open](ARCHITECTURE.md#a-thread-that-is-open),** and that works in `test`
-(2026-12-31): the owner tried it with a reply. They asked for "New message below" then, which is built, and not yet proved
-in `test`.
+(2026-12-31): the owner tried it with a reply. They asked for "New message below" then, and that works in `test`
+too.
 
 **Live updates moved up to straight after Web 4** (the owner, 2026-12-31). Web 7 has its number because it was added last.
 
@@ -131,8 +131,8 @@ worked. The swipe came after that. It is **built, and still to be tried in `test
 
 Agreed with the owner on 2026-12-31. Two PRs: first the counts, then older mail.
 
-**The counts are built, and still to be tried in `test`** (2026-12-31). **The deploy needs core 10.4 in `test` first,** as the
-app can't open without `counts` in core's answer.
+**The counts are merged, and still to be tried in `test`** (2026-12-31). The app needs core 10.4, as it can't open without
+`counts` in core's answer.
 
 - **A place's number is how many threads are there,** read or not, as in the
   [mock-up](../mockups/three-stages/index.html). Before, Sweep's was only those that are unread. The number is in a coloured
@@ -141,6 +141,15 @@ app can't open without `counts` in core's answer.
   only grow. An empty place has none.
 - **They add up all the accounts.** With several, each account's name has its own number beside it.
 - **A move or a read mark changes them at once,** and then they follow what core says.
+
+**Older mail is built, and still to be tried in `test`** (2026-12-31). It needs core 5.7, which is there.
+
+- **Older threads come by themselves,** 50 at a time, when the user is within a screen of the end. If they can't be got, the
+  page says so, with "Try again".
+- **With several accounts, each has a "Show older" button** in place of that, as nobody would ever get past the first.
+- **What was loaded stays, and is kept up to date,** also when the user opens a thread and goes back, which returns to the
+  same spot. Another tab, or a reload, starts from the newest 50 again.
+- **A long thread has "Show older messages" at its top.** What is on the screen stays where it is.
 
 ## Worth knowing before building
 
