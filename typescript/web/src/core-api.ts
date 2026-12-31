@@ -1,5 +1,7 @@
 // Made by openapi-typescript 7.13.0 from api/openapi.yaml in jmail-core, at commit
 // 0d534c00c21deb093bed79d32ba6ad6d1f6e5329.
+// messages:modify, and what threads:modify says of read marks, were added by hand as they are at commit
+// ed93d940162f814b25075588291ed0196326b10a.
 // docs/ARCHITECTURE.md says how to make it again.
 
 /**
