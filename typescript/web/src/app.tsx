@@ -89,10 +89,13 @@ function Mail({
   const left = useMemo(() => leftOf(listId), [leftOf, listId]);
   const all = accounts.flatMap(({ labels }) => labels);
   const ofThread = accounts.find(({ id }) => id === thread?.account);
-  /** The dialog over a page of the app. It goes with the page. */
+  /** The dialog over a page of the app. It goes with the page, and doesn't come back with it. */
   const [dialog, setDialog] = useState<{ what: "pick" | "manage"; account: string; on: string }>();
   const page = thread ? threadPath(thread) : listId;
   const shown = dialog?.on === page ? dialog : undefined;
+  if (dialog && !shown) {
+    setDialog(undefined);
+  }
   const closeDialog = () => setDialog(undefined);
   const manage = (account: string) => setDialog({ what: "manage", account, on: page });
   const managed = accounts.find(({ id }) => shown?.what === "manage" && id === shown.account);

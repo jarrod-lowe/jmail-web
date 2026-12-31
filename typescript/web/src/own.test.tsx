@@ -244,6 +244,16 @@ test("Back leaves the thread with its dialog, and the ticks count", async () => 
   expect(labelsOf("Tent")).toEqual(["Money"]);
 });
 
+test("a dialog that was left with Back doesn't open again with its page", async () => {
+  await open();
+  await follow(/Tent/);
+  await press("Label");
+  await after(tab.history.back);
+  await follow(/Tent/);
+  expect(title()).toBe("Tent");
+  expect(dialog()).toBeNull();
+});
+
 test("typing finds labels, and offers to make one if none has the name", async () => {
   await open(BILL);
   await press("Label");
