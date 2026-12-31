@@ -561,10 +561,17 @@ ul {
   text-decoration: none;
 }
 
-/* What came in further down. It is above the other notices, as it stays for longer. */
+/* What came in further down. It is above the other notices, as it stays for longer, and in the colour of what
+   is new, so that it stands out from the mail. */
 .line.below {
   order: -1;
   padding-inline: var(--space-tiny);
+  background: var(--new);
+  color: var(--new-ink);
+}
+
+.line.below button {
+  color: inherit;
 }
 
 .line :focus-visible {
