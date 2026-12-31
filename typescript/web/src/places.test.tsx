@@ -64,13 +64,13 @@ async function open(sweep: Thread[], elsewhere: Thread[] = [], path = "/"): Prom
 }
 
 const bike = (more: Partial<Thread> = {}) =>
-  thread({ id: "bike", subject: "Bike", lastAt: at(9), unread: true, ...more });
+  thread({ id: "bike", subject: "Bike", lastAt: at(9), arrived: 9, unread: true, ...more });
 const bill = (more: Partial<Thread> = {}) =>
-  thread({ id: "bill", subject: "Bill", lastAt: at(8), unread: true, ...more });
+  thread({ id: "bill", subject: "Bill", lastAt: at(8), arrived: 8, unread: true, ...more });
 const tent = (more: Partial<Thread> = {}) =>
-  thread({ id: "tent", subject: "Tent", lastAt: at(7), ...more });
+  thread({ id: "tent", subject: "Tent", lastAt: at(7), arrived: 7, ...more });
 const claim = (more: Partial<Thread> = {}) =>
-  thread({ id: "claim", subject: "Claim", lastAt: at(5), place: "desk", ...more });
+  thread({ id: "claim", subject: "Claim", lastAt: at(5), arrived: 5, place: "desk", ...more });
 
 const press = (name: string | RegExp) =>
   after(() => fireEvent.click(screen.getByRole("button", { name })));
@@ -298,7 +298,7 @@ test("a move shows at once, says where, and leaves the count right", async () =>
     "Moved to Desk: Bill",
     "Tent",
   ]);
-  expect(world.changes).toEqual([{ id: "bill", place: "desk", seen: at(8) }]);
+  expect(world.changes).toEqual([{ id: "bill", place: "desk", arrived: 8 }]);
 });
 
 test("a moved thread is in its list by time, before that is got again", async () => {
@@ -325,7 +325,7 @@ test("Undo is a move back, with what core last said of the thread", async () => 
   world.next.set(MODIFY, () => Response.json(now(bill({ place: "desk", lastAt: at(8) }))));
   await move("Bill", "Desk");
   await press("Undo");
-  expect(world.changes.at(-1)).toEqual({ id: "bill", place: "inbox", seen: at(8) });
+  expect(world.changes.at(-1)).toEqual({ id: "bill", place: "inbox", arrived: 8 });
   expect(cards()).toEqual(["Bike", "Bill"]);
   expect(count()).toBe("Sweep 2 conversations, 2 unread");
   expect(line()).toBe("Moved back to Sweep: Bill");
@@ -350,7 +350,7 @@ test("Undo before core has answered waits for that, and shows at once", async ()
 
 test("Undo of a move that core refused sends nothing, and says why", async () => {
   await open([], [bill({ place: "desk" })], "/waiting/desk");
-  const newer = bill({ lastAt: at(20), place: "inbox" });
+  const newer = bill({ lastAt: at(20), arrived: 20, place: "inbox" });
   const answer = later(MODIFY, now(newer, "conflict"));
   await move("Bill", "Archive");
   await press("Undo");
@@ -379,7 +379,7 @@ test("a failed Undo says so in another thread that is open, until it is closed",
 test.each<[string, () => Response, string]>([
   [
     "had something newer",
-    () => Response.json(now(bill({ lastAt: at(20), preview: "Newer" }), "conflict")),
+    () => Response.json(now(bill({ lastAt: at(20), arrived: 20, preview: "Newer" }), "conflict")),
     "Something new came in, so this wasn’t moved: Bill",
   ],
   [
@@ -416,7 +416,7 @@ test("a move with no connection puts the card back, and says so", async () => {
 
 test("the line says where core put it, if that isn't where it was to go", async () => {
   await open([bike(), bill()]);
-  world.next.set(MODIFY, () => Response.json(now(bill({ lastAt: at(20) }))));
+  world.next.set(MODIFY, () => Response.json(now(bill({ lastAt: at(20), arrived: 20 }))));
   await move("Bill", "Archive");
   expect(line()).toBe("Still in Sweep, as something new came in: Bill");
   expect(screen.queryByRole("button", { name: "Undo" })).toBeNull();
@@ -424,7 +424,9 @@ test("the line says where core put it, if that isn't where it was to go", async 
   world.next.set(MODIFY, () => Response.json(now(bike({ place: "now" }))));
   await move("Bike", "Desk");
   expect(line()).toBe("Moved to Now, as your rules say: Bike");
-  world.next.set(MODIFY, () => Response.json(now(bill({ lastAt: at(20), place: "madeup" }))));
+  world.next.set(MODIFY, () =>
+    Response.json(now(bill({ lastAt: at(20), arrived: 20, place: "madeup" }))),
+  );
   await move("Bill", "Desk");
   expect(line()).toBe("Moved to another place, as your rules say: Bill");
 });
@@ -518,17 +520,17 @@ test("a move from an open thread returns to the list that it is from", async () 
 
 test("a move from an open thread goes after its mark, with only the messages that the user saw", async () => {
   await open([bill(), tent()]);
-  const marked = later(MODIFY, now(bill({ unread: true, lastAt: at(20) })));
+  const marked = later(MODIFY, now(bill({ unread: true, lastAt: at(20), arrived: 20 })));
   await follow(/Bill/);
   await press("Trash");
-  expect(world.changes).toEqual([{ id: "bill", read: true, seen: at(8) }]);
+  expect(world.changes).toEqual([{ id: "bill", read: true, arrived: 8 }]);
   expect([cards(), count(), line()]).toEqual([
     ["Tent"],
     "Sweep 1 conversation",
     "Moved to Trash: Bill",
   ]);
   await marked();
-  expect(world.changes.at(-1)).toEqual({ id: "bill", place: "trash", seen: at(8) });
+  expect(world.changes.at(-1)).toEqual({ id: "bill", place: "trash", arrived: 8 });
 });
 
 test("a thread that opens at its own address goes back to Sweep after a move", async () => {
@@ -537,7 +539,7 @@ test("a thread that opens at its own address goes back to Sweep after a move", a
   await press("Now");
   expect([where(), title(), line()]).toEqual(["/", "Sweep", "Moved to Now: Claim"]);
   await press("Undo");
-  expect(world.changes.at(-1)).toEqual({ id: "claim", place: "desk", seen: at(5) });
+  expect(world.changes.at(-1)).toEqual({ id: "claim", place: "desk", arrived: 5 });
 });
 
 test("a thread that is opened again shows the place that it was moved to", async () => {

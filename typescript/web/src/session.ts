@@ -203,7 +203,8 @@ export function createSession(page: Document, browser: Browser): Session {
   /** The open thread as it is now, but with only the messages that the user has seen. */
   function asOpened(shown: ShownThread): Thread {
     const now = changes.thread(shown, shown.read.thread, shown.asked);
-    return { ...now, lastAt: shown.seen.thread.lastAt };
+    const { lastAt, arrived } = shown.seen.thread;
+    return { ...now, lastAt, arrived };
   }
 
   function opened(): ShownThread | undefined {

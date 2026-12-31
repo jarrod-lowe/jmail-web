@@ -208,7 +208,7 @@ function isPage(value: unknown): value is ThreadPage {
 }
 
 function isThread(value: unknown): value is Thread {
-  const { id, subject, people, preview, unread, lastAt, count, place } = fields(value);
+  const { id, subject, people, preview, unread, lastAt, count, arrived, place } = fields(value);
   return (
     typeof id === "string" &&
     typeof subject === "string" &&
@@ -216,6 +216,7 @@ function isThread(value: unknown): value is Thread {
     typeof unread === "boolean" &&
     isTime(lastAt) &&
     typeof count === "number" &&
+    typeof arrived === "number" &&
     typeof place === "string" &&
     isListOf(people, isPerson)
   );
