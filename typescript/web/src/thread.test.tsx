@@ -383,17 +383,22 @@ test("an unread message says so in its heading, and its button is the way back",
   expect(onMark.mock.calls[1]).toEqual([other, false]);
 });
 
-const names = (role: "group" | "main") =>
-  within(screen.getByRole(role))
+const names = (group: "Move to" | "This conversation") =>
+  within(screen.getByRole("group", { name: group }))
     .getAllByRole("button")
     .map((one) => one.textContent);
 
-test("the places are at the bottom, and Trash and Spam under the title", async () => {
+test("the places are at the bottom, and what else can be done is beside the link back", async () => {
   show([message()], { here: "desk", path: "/waiting/desk" });
   expect(screen.getByRole("link").textContent).toContain("Desk");
   expect(screen.getByRole("link").getAttribute("href")).toBe("/waiting/desk");
-  expect(names("group")).toEqual(["Now", "Listen", "DeskHere", "Think", "Archive"]);
-  expect(names("main").slice(0, 3)).toEqual(["Mark unread", "Trash", "Spam"]);
+  expect(names("Move to")).toEqual(["Now", "Listen", "DeskHere", "Think", "Archive"]);
+  expect(names("This conversation")).toEqual(["Unread", "Flag", "Label", "Trash", "Spam"]);
+  // They are one row, which stays in sight, and the title isn't in it.
+  const row = screen.getByRole("group", { name: "This conversation" }).parentElement;
+  expect(row?.className).toBe("keep");
+  expect(row?.contains(screen.getByRole("link"))).toBe(true);
+  expect(within(row ?? document.body).queryByRole("heading")).toBeNull();
   await press(/^Desk/);
   await press("Think");
   await press("Spam");
@@ -405,11 +410,10 @@ test.each([
   ["spam", "Trash"],
 ])("a thread in %s is offered only %s", (here, other) => {
   show([message({ direction: "out" })], { here });
-  expect(names("main")[0]).toBe(other);
-  expect(names("main").filter((name) => name === "Trash" || name === "Spam")).toEqual([other]);
+  expect(names("This conversation")).toEqual(["Flag", "Label", other]);
 });
 
-test("the flag and the labels of a thread are under its title", async () => {
+test("the flag of a thread is on its button, and its labels are under its title", async () => {
   show([message()], { has: ["lb_money", "flagged", "lb_deleted"] });
   const flag = screen.getByRole("button", { name: "Flagged" });
   expect(flag.getAttribute("aria-pressed")).toBe("true");
@@ -431,9 +435,11 @@ test("a thread with no flag can be given one", () => {
   const flag = screen.getByRole("button", { name: "Flagged" });
   expect(flag.getAttribute("aria-pressed")).toBe("false");
   expect(flag.textContent).toBe("Flag");
+  expect(screen.queryByRole("list", { name: "Labels" })).toBeNull();
 });
 
 test("there is nothing to move until the thread is there", () => {
   showState({ account: "home", thread: "abc", state: "loading" }, "Hello");
   expect(screen.queryAllByRole("button")).toEqual([]);
+  expect(screen.queryAllByRole("group")).toEqual([]);
 });

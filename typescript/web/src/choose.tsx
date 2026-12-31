@@ -1,17 +1,10 @@
-import {
-  type ReactNode,
-  useCallback,
-  useEffect,
-  useEffectEvent,
-  useLayoutEffect,
-  useRef,
-  useState,
-} from "react";
+import { useCallback, useEffect, useEffectEvent, useLayoutEffect, useRef, useState } from "react";
 import { threadPath } from "./address";
 import { Icon } from "./icons";
 import { isFlagged } from "./labels";
 import { QUIET } from "./lists";
 import { Boxes } from "./move";
+import { Deed } from "./parts";
 import type { Chosen } from "./session";
 
 /** How many threads core changes in one call. */
@@ -168,35 +161,5 @@ export function ChooseBar({
         </fieldset>
       )}
     </section>
-  );
-}
-
-function Deed({
-  icon,
-  name,
-  opens = false,
-  onPress,
-  children,
-}: {
-  icon: string;
-  /** For screen readers, if there is no room for all of it. */
-  name?: string;
-  /** It opens a dialog. */
-  opens?: boolean;
-  /** Nothing if it can't be done. */
-  onPress: (() => void) | undefined;
-  children: ReactNode;
-}) {
-  return (
-    <button
-      type="button"
-      aria-label={name}
-      aria-haspopup={opens ? "dialog" : undefined}
-      aria-disabled={onPress === undefined}
-      onClick={onPress}
-    >
-      <Icon name={icon} />
-      <span>{children}</span>
-    </button>
   );
 }

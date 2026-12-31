@@ -6,6 +6,7 @@ import {
   type RefObject,
   useEffect,
 } from "react";
+import { Icon } from "./icons";
 import type { sumOf } from "./lists";
 import { hue, initial, visible } from "./names";
 import type { Older, Told } from "./session";
@@ -50,6 +51,41 @@ export function Failed({ what, onAgain }: { what: string; onAgain: () => void })
         Try again
       </Button>
     </div>
+  );
+}
+
+/** A button with an icon and a word. */
+export function Deed({
+  icon,
+  name,
+  opens = false,
+  isOn,
+  onPress,
+  children,
+}: {
+  icon: string;
+  /** For screen readers, if there is no room for all of it. */
+  name?: string;
+  /** It opens a dialog. */
+  opens?: boolean;
+  /** Whether it is on, if it can be. Its name has to stay the same then, as a screen reader says which. */
+  isOn?: boolean;
+  /** Nothing if it can't be done. */
+  onPress: (() => void) | undefined;
+  children: ReactNode;
+}) {
+  return (
+    <button
+      type="button"
+      aria-label={name}
+      aria-haspopup={opens ? "dialog" : undefined}
+      aria-pressed={isOn}
+      aria-disabled={onPress === undefined}
+      onClick={onPress}
+    >
+      <Icon name={icon} />
+      <span>{children}</span>
+    </button>
   );
 }
 
