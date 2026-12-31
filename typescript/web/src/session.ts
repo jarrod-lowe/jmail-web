@@ -189,14 +189,15 @@ export function createSession(page: Document, browser: Browser): Session {
     return {
       ...next,
       accounts: given.map(({ id, name, counts, inbox }) => {
+        const sweep = { ...inbox, asked };
         // An account that is new has no earlier counts.
         const base = counted.given.find((one) => one.id === id);
-        const sweep = { ...inbox, asked };
+        const came = base ? { ...base.inbox, asked: counted.asked } : sweep;
         const held = list === SWEEP ? sweep : lists[list.id]?.pages[id];
         return {
           id,
           name,
-          counts: changes.counts(id, base ? base.counts : counts, base ? counted.asked : asked),
+          counts: changes.counts(id, base ? base.counts : counts, came),
           page: held && changes.list(id, list.id, held),
         };
       }),
@@ -227,12 +228,18 @@ export function createSession(page: Document, browser: Browser): Session {
     return { ...came, counted: changes.quietSince(asked) ? came : had, places };
   }
 
-  /** Gets the counts again if the last ones can't be used, once no change is on its way. */
+  /**
+   * Gets the counts again, once no change is on its way, if the last ones can't be used, or if a thread changed that
+   * they came without.
+   */
   function settleCounts(): void {
+    if (screen.name !== "loggedIn" || !changes.quietSince(changes.tick())) {
+      return;
+    }
+    const { counted, asked } = screen;
     if (
-      screen.name === "loggedIn" &&
-      screen.counted.asked < screen.asked &&
-      changes.quietSince(changes.tick())
+      counted.asked < asked ||
+      counted.given.some(({ id, inbox }) => changes.guessed(id, { ...inbox, asked: counted.asked }))
     ) {
       pace.changed();
     }

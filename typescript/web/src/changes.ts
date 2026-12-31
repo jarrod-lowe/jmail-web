@@ -51,9 +51,12 @@ export interface Changes {
   list: (account: string, list: string, page: Page) => { threads: Thread[]; more: boolean };
   /**
    * How many threads the lists have now, from how many core said. That was asked for at `asked`, and has to have been
-   * `quietSince` then when it came, as a count doesn't say whether it has a change that was on its way.
+   * `quietSince` then when it came, as a count doesn't say whether it has a change that was on its way. `threads` came
+   * with the counts, so they say how a thread was counted. What the user saw of it may be newer.
    */
-  counts: (account: string, given: Count[], asked: number) => Count[];
+  counts: (account: string, given: Count[], page: Page) => Count[];
+  /** Whether a thread that `page` doesn't have changed since, so that it isn't sure how the counts had it. */
+  guessed: (account: string, page: Page) => boolean;
   /** Whether no change is on its way, or was at any time since `asked`. */
   quietSince: (asked: number) => boolean;
   clear: () => void;
@@ -91,6 +94,17 @@ export function openChanges(): Changes {
     return [...first.values()].map(({ at, was }) => thread(at, was, asked));
   }
 
+  /** The first change of each thread since `asked`. */
+  function firsts(account: string, asked: number): Change[] {
+    const first = new Map<string, Change>();
+    for (const { change, when } of begun) {
+      if (when > asked && change.at.account === account && !first.has(change.at.thread)) {
+        first.set(change.at.thread, change);
+      }
+    }
+    return [...first.values()];
+  }
+
   return {
     tick: () => {
       count += 1;
@@ -123,23 +137,22 @@ export function openChanges(): Changes {
         more: page.more,
       };
     },
-    counts: (account, given, asked) => {
-      const first = new Map<string, Change>();
-      for (const { change, when } of begun) {
-        const { at } = change;
-        if (when > asked && at.account === account && !first.has(at.thread)) {
-          first.set(at.thread, change);
-        }
-      }
+    counts: (account, given, { threads, asked }) => {
+      const were = firsts(account, asked).map(({ at, shown }) => {
+        const was = threads.find(({ id }) => id === at.thread) ?? shown;
+        return { was, is: thread(at, newest(was, shown), asked) };
+      });
       return given.map((one) => {
         const sum = { ...one };
-        for (const { at, shown } of first.values()) {
-          add(sum, shown, -1);
-          add(sum, thread(at, shown, asked), 1);
+        for (const { was, is } of were) {
+          add(sum, was, -1);
+          add(sum, is, 1);
         }
         return { ...sum, total: Math.max(0, sum.total), unread: Math.max(0, sum.unread) };
       });
     },
+    guessed: (account, { threads, asked }) =>
+      firsts(account, asked).some(({ at }) => !threads.some(({ id }) => id === at.thread)),
     quietSince: (asked) => waiting.length === 0 && ended < asked,
     clear: () => {
       waiting = [];

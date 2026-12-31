@@ -354,6 +354,7 @@ test("Undo of a move that core refused sends nothing, and says why", async () =>
   const answer = later(MODIFY, now(newer, "conflict"));
   await move("Bill", "Archive");
   await press("Undo");
+  coreHas([newer], []);
   await answer();
   expect(world.changes).toHaveLength(1);
   expect(alert()).toBe("Something new came in, so this wasn’t moved: Bill");
@@ -521,6 +522,32 @@ test("a move that core refuses leaves the counts as they were, after a refresh m
   expect(numbers()).toEqual(["Sweep 1 conversation", "Now 1 conversation, 1 unread", "Waiting"]);
   await answer();
   expect(numbers()).toEqual(["Sweep 2 conversations, 1 unread", "Now", "Waiting"]);
+});
+
+test("a thread that is newer than the counts is counted as it was in them", async () => {
+  await open([bike({ unread: false }), bill()]);
+  const newer = bike({ lastAt: at(12), arrived: 12 });
+  world.reads.set("bike", { thread: newer, messages: [message()], more: false });
+  world.next.set(MODIFY, () => Response.json(now({ ...newer, unread: false })));
+  await follow(/Bike/);
+  expect(numbers()[0]).toBe("Sweep 2 conversations, 1 unread");
+});
+
+test("a thread that the counts came without has them asked for again", async () => {
+  await open(
+    [],
+    [claim(), claim({ id: "roster", subject: "Roster", unread: true })],
+    "/waiting/desk",
+  );
+  const newer = claim({ lastAt: at(12), arrived: 12, unread: true });
+  world.reads.set("claim", { thread: newer, messages: [message()], more: false });
+  world.next.set(MODIFY, () => Response.json(now({ ...newer, unread: false })));
+  const before = startups();
+  await follow(/Claim/);
+  await pass(2_000);
+  await after(() => undefined);
+  expect(startups()).toBe(before + 1);
+  expect(numbers()).toEqual(["Sweep", "Now", "Waiting 2 conversations, 1 unread"]);
 });
 
 test("a refresh that a move began and ended in is asked for once more", async () => {

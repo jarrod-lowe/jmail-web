@@ -22,9 +22,9 @@ function open() {
     changes.end(change);
   };
   /** How many there are of a list, and how many are unread, if core said these of it. */
-  const count = (list: string, [total, unread]: [number, number], asked = 0) =>
+  const count = (list: string, [total, unread]: [number, number], given = page(0, [])) =>
     changes
-      .counts("home", [{ list, total, unread }], asked)
+      .counts("home", [{ list, total, unread }], given)
       .map((one) => [one.total, one.unread])[0];
   return { ...changes, count, begin, end, cannot: changes.end };
 }
@@ -149,9 +149,24 @@ test("counts that were asked for after a change have it, and other accounts' nev
   const { begin, end, counts, count, tick } = open();
   end(begin(T("one", 5, { place: "desk", unread: true }), { place: "now" }), { place: "now" });
   expect(count("desk", [2, 1])).toEqual([1, 0]);
-  expect(count("desk", [1, 0], tick())).toEqual([1, 0]);
+  expect(count("desk", [1, 0], page(tick(), []))).toEqual([1, 0]);
   const desk = [{ list: "desk", total: 2, unread: 1 }];
-  expect(counts("club", desk, 0)).toEqual(desk);
+  expect(counts("club", desk, page(0, []))).toEqual(desk);
+});
+
+test("a thread that came with the counts is counted out as it was then", () => {
+  const { begin, end, count, guessed } = open();
+  const old = T("one", 5);
+  const given = page(0, [old, T("two", 4, { unread: true })]);
+  expect(guessed("home", given)).toBe(false);
+  // The user opened it after a new message had come in.
+  end(begin(T("one", 9, { unread: true }), { read: true }), { unread: false });
+  expect(count("inbox", [2, 1], given)).toEqual([2, 1]);
+  expect([
+    guessed("home", given),
+    guessed("home", page(0, [])),
+    guessed("club", page(0, [])),
+  ]).toEqual([false, true, false]);
 });
 
 test("it isn't quiet if a change was on its way at any time since", () => {
