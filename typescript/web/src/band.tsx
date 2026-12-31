@@ -1,6 +1,6 @@
 import { useCallback, useRef, useState } from "react";
 import { Icon } from "./icons";
-import { type Count, EVERYTHING, type List, sumOf, TABS, WAITING } from "./lists";
+import { type Count, EVERYTHING, type List, sumOf, tabOf, TABS, WAITING } from "./lists";
 import { Band, HowMany, Link, useDismiss } from "./parts";
 
 /** The band over the mail: the tabs, and what isn't about one thread. */
@@ -41,7 +41,7 @@ export function MailBand({
               <li key={tab.name} className={tab === WAITING ? "waiting" : undefined}>
                 <Link
                   to={to.path}
-                  current={tab.lists.includes(list) ? current : undefined}
+                  current={tabOf(list) === tab ? current : undefined}
                   onPress={() => onGo(to.path)}
                 >
                   {tab.name}

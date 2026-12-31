@@ -8,7 +8,7 @@ import {
 } from "react";
 import type { sumOf } from "./lists";
 import { hue, initial, visible } from "./names";
-import type { Older } from "./session";
+import type { Older, Told } from "./session";
 
 /** Above this a tab has no room for the number. */
 const MOST = 999;
@@ -172,6 +172,20 @@ export function OlderButton({
 /** What a thread is about. */
 export function Subject({ text }: { text: string }) {
   return visible(text) ? <bdi>{text}</bdi> : "(no subject)";
+}
+
+/** Something to tell the user, with the thread that it is about if there is one. */
+export function Says({ told: { says, subject } }: { told: Told }) {
+  return (
+    <>
+      {says}
+      {subject !== undefined && (
+        <>
+          : <Subject text={subject} />
+        </>
+      )}
+    </>
+  );
 }
 
 /** Closes what a button in `box` opened, on Escape or a press anywhere else. Escape puts the focus on the button. */

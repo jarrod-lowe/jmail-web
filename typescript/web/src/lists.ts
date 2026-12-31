@@ -3,7 +3,7 @@ export interface List {
   id: string;
   /** What it is called, and a thread that was opened from it says that it goes back to. */
   name: string;
-  /** Its address has only these fixed words in it. */
+  /** Its address has only fixed words in it, or for a label its ID. */
   path: string;
   /** The app says how many threads it has. The others only grow. */
   counted?: true;
@@ -37,12 +37,14 @@ const UNREAD: List = {
   path: "/everything/unread",
   counted: true,
 };
+/** The flag is a label of core's own. */
+export const FLAGGED: List = { id: "flagged", name: "Flagged", path: "/everything/flagged" };
 const ALL: List = { id: "all", name: "Everything", path: "/everything" };
 
 export const WAITING: Tab = { name: "Waiting", lists: [LISTEN, DESK, THINK] };
 export const EVERYTHING: Tab = {
   name: "Everything",
-  lists: [ALL, UNREAD, ARCHIVE, TRASH, SPAM],
+  lists: [ALL, UNREAD, FLAGGED, ARCHIVE, TRASH, SPAM],
 };
 export const TABS: readonly Tab[] = [
   { name: "Sweep", lists: [SWEEP] },
@@ -74,7 +76,25 @@ const unreadOf = ({ list, unread }: Count) => (list === UNREAD.id ? 0 : unread);
 
 /** The list at a path, or nothing if it is any other page. */
 export function listAt(path: unknown): List | undefined {
-  return LISTS.find((list) => list.path === path);
+  return LISTS.find((list) => list.path === path) ?? labelListAt(path);
+}
+
+/** Whether an ID is that of a label that a person made. */
+export const isOwnLabel = (id: string) => id.startsWith("lb_");
+/** Whether a list has the threads with one label that a person made. */
+export const isLabelList = ({ id }: List) => isOwnLabel(id);
+
+export const labelPath = (id: string) => `/everything/label/${id}`;
+
+/** The label's own name can change, so it isn't in here. */
+function labelListAt(path: unknown): List | undefined {
+  const [, id] = /^\/everything\/label\/(lb_[a-z0-9]+)$/.exec(String(path)) ?? [];
+  return id === undefined ? undefined : { id, name: "Label", path: labelPath(id) };
+}
+
+/** The tab that a list is in. */
+export function tabOf(list: List): Tab | undefined {
+  return isLabelList(list) ? EVERYTHING : TABS.find(({ lists }) => lists.includes(list));
 }
 
 /** What the app calls a place. Core may have places that the app doesn't know. */
@@ -82,13 +102,20 @@ export function placeName(place: string): string | undefined {
   return LISTS.find(({ id }) => id === place && !isWorkedOut(id))?.name;
 }
 
-/** Core works these two out from the threads, so no thread is in them as a place. */
-const isWorkedOut = (id: string) => id === ALL.id || id === UNREAD.id;
+/** These aren't places, so a thread can be in them as well. Trash and spam are left out of them all. */
+const isWorkedOut = (id: string) =>
+  id === ALL.id || id === UNREAD.id || id === FLAGGED.id || isOwnLabel(id);
 
 /** Whether core would have a thread in a list. */
-export function belongs({ place, unread }: { place: string; unread: boolean }, list: string) {
+export function belongs(
+  { place, unread, labels }: { place: string; unread: boolean; labels: { id: string }[] },
+  list: string,
+): boolean {
   if (!isWorkedOut(list)) {
     return place === list;
   }
-  return place !== "trash" && place !== "spam" && (list === ALL.id || unread);
+  if (place === TRASH.id || place === SPAM.id) {
+    return false;
+  }
+  return list === ALL.id || (list === UNREAD.id ? unread : labels.some(({ id }) => id === list));
 }

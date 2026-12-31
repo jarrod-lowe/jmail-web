@@ -59,7 +59,11 @@ async function show(html: string, id = "one") {
       }}
       subject={undefined}
       list={SWEEP}
-      here="inbox"
+      name={SWEEP.name}
+      now={read.thread}
+      labels={[]}
+      onFlag={nothing}
+      onLabel={nothing}
       canMoveTo={new Set()}
       notices={null}
       onList={nothing}

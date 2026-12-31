@@ -1,8 +1,11 @@
 import { type Ref, useCallback, useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import type { Body, Message } from "./core";
+import type { Body, Message, Thread } from "./core";
 import { fullTime, shortTime } from "./dates";
 import { Files, type GetLinks } from "./files";
+import { Icon } from "./icons";
+import { Chip } from "./label";
+import { isFlagged, labelsOn, type OwnLabel } from "./labels";
 import { type List, QUIET } from "./lists";
 import { Boxes, LineButton } from "./move";
 import { shownName, visible } from "./names";
@@ -16,9 +19,13 @@ export function ThreadPage({
   open,
   subject,
   list,
-  here,
+  name,
+  now,
+  labels,
   canMoveTo,
   notices,
+  onFlag,
+  onLabel,
   onList,
   onAgain,
   onBody,
@@ -34,12 +41,19 @@ export function ThreadPage({
   subject: string | undefined;
   /** The list to go back to. */
   list: List;
-  /** The place that it is in, once core has given it. */
-  here: string | undefined;
+  /** What that is called. */
+  name: string;
+  /** The thread as it is now, once core has given it. */
+  now: Thread | undefined;
+  /** The labels of its account. */
+  labels: OwnLabel[];
   /** The places that core can move a thread to. */
   canMoveTo: ReadonlySet<string>;
   /** Where the notices are, over the bottom of the page. */
   notices: HTMLElement | null;
+  onFlag: () => void;
+  /** The user wants to choose its labels. */
+  onLabel: () => void;
   onList: () => void;
   onAgain: () => void;
   onBody: Session["body"];
@@ -56,6 +70,8 @@ export function ThreadPage({
   const [listed] = useState(subject);
   const title = open.state === "shown" ? open.read.thread.subject : listed;
   const known = title !== undefined;
+  const here = now?.place;
+  const isOn = now !== undefined && isFlagged(now);
   useLayoutEffect(() => {
     // Newer browsers return a promise, which React would take for what cleans up.
     window.scrollTo(0, 0);
@@ -70,7 +86,7 @@ export function ThreadPage({
       <main className="page reading">
         <Link to={list.path} className="link back" onPress={onList}>
           <span aria-hidden="true">‹&nbsp;</span>
-          {list.name}
+          <bdi>{name}</bdi>
         </Link>
         {known && (
           <h1 ref={heading} tabIndex={-1}>
@@ -91,12 +107,38 @@ export function ThreadPage({
                   Mark unread
                 </Button>
               )}
-              {QUIET.filter(({ id }) => id !== here && canMoveTo.has(id)).map(({ id, name }) => (
-                <Button key={id} onPress={() => onMove(id)} quiet>
-                  {name}
+              {QUIET.filter(({ id }) => id !== here && canMoveTo.has(id)).map((quiet) => (
+                <Button key={quiet.id} onPress={() => onMove(quiet.id)} quiet>
+                  {quiet.name}
                 </Button>
               ))}
             </Actions>
+            <div className="on">
+              {/* Its name stays the same, as a screen reader says whether it is pressed. */}
+              <button
+                type="button"
+                className={isOn ? "flagged" : undefined}
+                aria-label="Flagged"
+                aria-pressed={isOn}
+                onClick={onFlag}
+              >
+                <Icon name="flag" />
+                {isOn ? "Flagged" : "Flag"}
+              </button>
+              <button type="button" aria-haspopup="dialog" onClick={onLabel}>
+                <Icon name="tag" />
+                Label
+              </button>
+              {now && (
+                <ul aria-label="Labels">
+                  {labelsOn(now, labels).map((label) => (
+                    <li key={label.id}>
+                      <Chip name={label.name} />
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </div>
             <Messages
               account={open.account}
               read={open.read}
