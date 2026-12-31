@@ -105,6 +105,7 @@ const comes = (text = "The third", more: Partial<Message> = {}, changes: Partial
   has([saying(text, { read: false, ...more }), second, first], {
     unread: true,
     lastAt: LATER,
+    arrived: 2,
     ...changes,
   });
 
@@ -145,7 +146,7 @@ test("a new message is added at the bottom, and nothing else changes", async () 
 
   // As core gives them now: other objects, and no body for one that isn't the newest.
   const again = shown.map((one) => ({ ...one, content: { version: "1" } }));
-  has([saying("New here"), ...again], { lastAt: LATER });
+  has([saying("New here"), ...again], { lastAt: LATER, arrived: 2 });
   await says("kiaora");
   expect(cards()).toHaveLength(4);
   expect(cards().slice(0, 3)).toEqual(before);
@@ -185,7 +186,7 @@ test("if more came than core gives at once, those between come too", async () =>
   await show([saying("Two", at(12)), saying("One", at(11))]);
   const [two, one] = world.reads.get("kiaora")?.messages ?? [];
   const came = [15, 14, 13].map((minute) => saying(`At ${minute}`, at(minute)));
-  has([...came, ...(two && one ? [two, one] : [])], { lastAt: LATER });
+  has([...came, ...(two && one ? [two, one] : [])], { lastAt: LATER, arrived: 5 });
   await says("kiaora");
   expect(texts()).toEqual(["One", "Two", "At 13", "At 14", "At 15"]);
   expect(screen.queryByRole("button", { name: /older/ })).toBeNull();
@@ -291,7 +292,7 @@ test("a new message is marked read once the user has scrolled to it", async () =
   expect(world.changes).toEqual([]);
   await scrollToIt();
   await scrollToIt();
-  expect(world.changes).toEqual([{ id: "kiaora", read: true, seen: LATER }]);
+  expect(world.changes).toEqual([{ id: "kiaora", read: true, arrived: 2 }]);
   await wait(3_000);
   await says("kiaora");
   await scrollToIt();
@@ -313,11 +314,11 @@ test("a new message is marked read too, while core hasn't answered an older mark
   await says("kiaora");
   await scrollToIt();
   const marked = { id: "kiaora", read: true };
-  expect(world.changes).toEqual([{ ...marked, seen: BEFORE }]);
+  expect(world.changes).toEqual([{ ...marked, arrived: 1 }]);
   await after(() => give?.());
   expect(world.changes).toEqual([
-    { ...marked, seen: BEFORE },
-    { ...marked, seen: LATER },
+    { ...marked, arrived: 1 },
+    { ...marked, arrived: 2 },
   ]);
 });
 
@@ -342,7 +343,7 @@ test("a move covers a new message only once the user has scrolled to it", async 
   comes();
   await says("kiaora");
   await press("Trash");
-  expect(world.changes).toEqual([{ id: "kiaora", place: "trash", seen: BEFORE }]);
+  expect(world.changes).toEqual([{ id: "kiaora", place: "trash", arrived: 1 }]);
 });
 
 test("a move after that covers it", async () => {
@@ -351,7 +352,7 @@ test("a move after that covers it", async () => {
   await says("kiaora");
   await scrollToIt();
   await press("Trash");
-  expect(world.changes).toEqual([{ id: "kiaora", place: "trash", seen: LATER }]);
+  expect(world.changes).toEqual([{ id: "kiaora", place: "trash", arrived: 2 }]);
 });
 
 test("a suspect one waits for Show it anyway", async () => {
@@ -364,7 +365,7 @@ test("a suspect one waits for Show it anyway", async () => {
   await says("kiaora");
   expect(world.changes).toEqual([]);
   await press("Show it anyway");
-  expect(world.changes).toEqual([{ id: "kiaora", read: true, seen: LATER }]);
+  expect(world.changes).toEqual([{ id: "kiaora", read: true, arrived: 2 }]);
 });
 
 test.each([

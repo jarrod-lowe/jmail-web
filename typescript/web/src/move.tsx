@@ -11,15 +11,18 @@ const TIME_TO_UNDO = 10_000;
 export function Boxes({
   here,
   canMoveTo,
+  isOff = false,
   onMove,
 }: {
   /** The place that the thread is in. */
   here: string | undefined;
   canMoveTo: ReadonlySet<string>;
+  /** It only shows, while a finger uncovers it. */
+  isOff?: boolean;
   onMove: (place: string) => void;
 }) {
   return (
-    <fieldset className="boxes" aria-label="Move to">
+    <fieldset className="boxes" aria-label="Move to" inert={isOff}>
       {ROW.map(({ id, name }) => {
         const can = id !== here && canMoveTo.has(id);
         return (

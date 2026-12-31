@@ -1,5 +1,5 @@
 // Made by openapi-typescript 7.13.0 from api/openapi.yaml in jmail-core, at commit
-// a3d2b87beeca48d4105d04b6eadffb111bf510ea.
+// d54a6ce23961bdc7d7d475ef9173c8a0cda55c3d.
 // docs/ARCHITECTURE.md says how to make it again.
 
 /**

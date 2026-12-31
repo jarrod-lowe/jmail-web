@@ -101,7 +101,8 @@ order](https://github.com/jarrod-lowe/jmail-core/blob/main/docs/design/IMPLEMENT
 
 ### Web 9: places
 
-**Built, and still to be tried in `test`** (2026-12-31).
+**Done** (2026-12-31): the owner tried moves, Undo, the row in an open thread, Trash and a second device in `test`, and it
+worked. The swipe came after that. It is **built, and still to be tried in `test`**.
 
 - **Tabs:** Sweep, Now, Waiting (Listen, Desk, Think) and Everything (All, Unread, Archive, Trash, Spam).
 - **The first place is called Sweep** (the owner, 2026-12-31). "Inbox", which the app said until then, was only a stand-in.
@@ -109,6 +110,10 @@ order](https://github.com/jarrod-lowe/jmail-core/blob/main/docs/design/IMPLEMENT
 - **One "Move" button on each card** opens the row of places, as in the
   [mock-up](../mockups/three-stages/index.html). Archive is just one of them. The same row is at the bottom of an open
   thread. It shows the thread's own place greyed, marked "Here".
+- **Swiping a card left opens the same row** (agreed with the owner, 2026-12-31), with a finger or a pen. Swiping right, or a
+  tap elsewhere, closes it. A swipe never moves a thread, however long it is. "Move" stays, and nothing changes for a mouse.
+- **The swipe is our own code, with no library.** Those we looked at only measure the finger, and the hard parts would still
+  be ours.
 - **Nothing has a button to go back to Sweep.** Only Undo puts a thread there again.
 - **Trash and Spam are quiet buttons,** in an open thread only.
 - **After a move you are back at the list.** A line there offers to undo it for about 10 seconds, and nothing asks "are you
@@ -120,9 +125,7 @@ order](https://github.com/jarrod-lowe/jmail-core/blob/main/docs/design/IMPLEMENT
 - **An undo waits for core's answer to the move,** though it shows at once. If core refused the move, no undo is sent.
 - **The line stays** when the user goes to another list or opens a thread. An undo has no undo of its own.
 - **"Refresh" in an open thread** gets that thread again too.
-- **Not in it:** "A day" comes with core's timers. Batches and folding come later.
-
-**It is done when** the owner's real threads move on a phone and a Mac, and one device shows what the other did.
+- **Not in it:** "A day" comes with core's timers. Keyboard shortcuts, batches and folding come later.
 
 ### Step 3: older mail and counts
 

@@ -18,6 +18,7 @@ import {
   useDismiss,
 } from "./parts";
 import type { Listed } from "./session";
+import { type Sliding, useSwipe } from "./swipe";
 
 /** Where the user left a list. */
 interface Spot {
@@ -78,6 +79,7 @@ export function ListPage({
   /** The path of the thread whose row of places is open. */
   const [moving, setMoving] = useState<string>();
   const close = useCallback(() => setMoving(undefined), []);
+  const sliding = useSwipe(main, moving, setMoving);
 
   /** The thread that the user was at, or if it is gone, the one that is in its spot now. */
   const refocus = useCallback(
@@ -114,6 +116,7 @@ export function ListPage({
   const row = {
     now,
     moving,
+    sliding,
     canMoveTo,
     saysWhere: isEverything,
     onToggle: (path: string) => setMoving(moving === path ? undefined : path),
@@ -185,6 +188,7 @@ const threadLinks = (within: HTMLElement | null) => [
 interface RowNeeds {
   now: Date;
   moving: string | undefined;
+  sliding: Sliding | undefined;
   canMoveTo: ReadonlySet<string>;
   /** Whether each thread says which place it is in. */
   saysWhere: boolean;
@@ -293,6 +297,7 @@ function Row({
   thread,
   now,
   moving,
+  sliding,
   canMoveTo,
   saysWhere,
   onToggle,
@@ -309,10 +314,13 @@ function Row({
   const path = threadPath(at);
   const place = saysWhere ? placeName(thread.place) : undefined;
   const isMoving = moving === path;
+  const slide = sliding?.path === path ? sliding : undefined;
+  const isHeld = slide?.isLifted === false;
+  const looks = ["row", isHeld ? "sliding" : isMoving && "moving", slide?.isLifted && "gliding"];
   const box = useRef<HTMLLIElement>(null);
   useDismiss(box, isMoving, onClose);
   return (
-    <li ref={box} className={isMoving ? "row moving" : "row"}>
+    <li ref={box} className={looks.filter(Boolean).join(" ")}>
       <div className="face">
         <Link
           to={path}
@@ -358,8 +366,13 @@ function Row({
           Move
         </button>
       </div>
-      {isMoving && (
-        <Boxes here={thread.place} canMoveTo={canMoveTo} onMove={(to) => onMove(at, thread, to)} />
+      {(isMoving || slide) && (
+        <Boxes
+          here={thread.place}
+          canMoveTo={canMoveTo}
+          isOff={!isMoving}
+          onMove={(to) => onMove(at, thread, to)}
+        />
       )}
     </li>
   );

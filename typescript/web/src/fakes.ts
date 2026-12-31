@@ -539,15 +539,15 @@ export function services() {
 
   /** Changes a thread wherever it is, as core does. */
   function modify(at: string, change: ThreadChange) {
-    const { id, place, read, seen = "" } = change;
+    const { id, place, read, arrived = -1 } = change;
     const known = world.reads.get(id);
     const all = [...sweepOf(at), ...(world.elsewhere.get(at) ?? [])];
     const before = all.find((each) => each.id === id) ?? known?.thread;
     if (!before) {
       return { id, problem: "notFound" };
     }
-    // Without `seen` it isn't moved either.
-    if (place !== undefined && !(Date.parse(before.lastAt) <= Date.parse(seen))) {
+    // Without `arrived` it isn't moved either.
+    if (place !== undefined && before.arrived > arrived) {
       return { id, thread: before, problem: "conflict" };
     }
     const now = {
