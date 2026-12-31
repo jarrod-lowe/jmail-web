@@ -5,15 +5,15 @@ The user interface for jmail, a personal messaging service. It talks only to the
 
 ## Status (2026-12-31)
 
-**The app can log in and out, show the newest mail, open a thread to read it, and mark it read or unread,** which are steps
-Web 2 to 4, and 8, of [the plan](docs/PLAN.md). They work in `test`, on the owner's phone and Mac. These are built and tried
-with invented mail, but **not yet proved in `test`**: Web 5, an email's pictures and attachments, Web 7, live updates, and
-Web 9, moving threads. The app's code is in
+**The app can log in and out, show the newest mail, open a thread to read it, mark it read or unread,
+and move it between places,** which are steps Web 2 to 4, 8 and 9 of [the plan](docs/PLAN.md). They work in `test`, on the
+owner's phone and Mac. These are built and tried with invented mail, but **not yet proved in `test`**: Web 5, an email's
+pictures and attachments, Web 7, live updates, and the swipe that opens a card's row of places. The app's code is in
 [typescript/web/](typescript/web/), and [rdk](https://github.com/jarrod-lowe/rdk) builds and publishes it.
 
 - **Proposed:** [one installable web app for every system](docs/PLATFORMS.md).
 - **Being built:** [a first, simple app](docs/PLAN.md) that reads email. Its plan is agreed (the owner, 2026-12-31).
-- **Built, and still to be tried in `test`:** the places, and moving threads between them, which is Web 9.
+- **Built, and still to be tried in `test`:** swiping a card to open its row of places, which was added to Web 9.
 - **Agreed:** [what comes next](docs/PLAN.md#what-comes-next), and that prod waits until near the end, probably after sending
   works (the owner, 2026-12-31).
 - **Being tried:** a [clickable mock-up](mockups/three-stages/index.html) of the inbox, with invented mail. Open the file in a
