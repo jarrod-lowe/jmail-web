@@ -358,6 +358,18 @@ test("a change that others got in the way of is sent again with the same key, wh
   expect(new Set(keys(get)).size).toBe(1);
 });
 
+test("many threads are sent up to three times, with the same key and body, as each time core does more", async () => {
+  const two = { threads: ["one", "two"].map((id) => ({ id, thread: thread({ id }) })) };
+  const wanted = ["one", "two"].map((id) => ({ id, read: true, arrived: 1 }));
+  const { get, opened } = core(() => said("conflict"), lost, modified(two));
+  expect(await opened.modify("home", wanted)).toEqual(two.threads);
+  expect(get).toHaveBeenCalledTimes(3);
+  expect(new Set(keys(get)).size).toBe(1);
+  expect(new Set(get.mock.calls.map(([, init]) => init?.body)).size).toBe(1);
+  const never = core(failing, failing, failing, modified(two));
+  await expect(never.opened.modify("home", wanted)).rejects.toThrow("503");
+});
+
 const HOUSE = { id: "lb_a", name: "House", total: 9, unread: 1 };
 type Call = (opened: ReturnType<typeof openCore>) => Promise<unknown>;
 

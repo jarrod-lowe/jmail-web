@@ -77,10 +77,10 @@ order](https://github.com/jarrod-lowe/jmail-core/blob/main/docs/design/IMPLEMENT
 | 2. Web 9 | [See each place, and move threads between them](#web-9-places) | Core 5.2, done | |
 | 3 | [See mail older than the newest 50, and a count on each place](#step-3-older-mail-and-counts) | Core 5.4, 5.7 and 10.4 | |
 | 4 | Write drafts, reply and send | Core 12.1, 12.4 and 12.8, and email 12.5 | R17 to R20, and permission to send through SES |
-| 5 | [Use your own labels and flags](#step-5-labels-and-flags), and then change many threads at once | Core 5.5 | |
+| 5 | [Use your own labels and flags](#step-5-labels-and-flags), and [change many threads at once](#many-threads-at-once) | Core 5.5 | |
 | 6 | Search | Core 6.1 to 6.6, and 6.8 | R17 to R21, and R23 |
 
-- **Steps 4 and 6 have no close plan yet,** and nor has the second part of 5.
+- **Steps 4 and 6 have no close plan yet.**
 - **Sending and search both wait for rdk's events** (R17 to R20), as they are designed now. Search also waits for R21 and
   R23. The numbers are from [core's
   list](https://github.com/jarrod-lowe/jmail-core/blob/main/docs/design/RDK-REQUIREMENTS.md).
@@ -153,8 +153,8 @@ Agreed with the owner on 2026-12-31. Two PRs: first the counts, then older mail.
 
 ### Step 5: labels and flags
 
-The owner agreed on 2026-12-31 what it does, from sketches. Two PRs: first labels and flags, then changing many threads at
-once.
+The owner agreed on 2026-12-31 what it does, from sketches. Two PRs: first labels and flags, then [many threads at
+once](#many-threads-at-once).
 
 **Labels and flags are built, and still to be tried in `test`** (2026-12-31). They need core 5.5, and **core has to be
 deployed first**: the app can't open without `labels` in core's answer.
@@ -175,7 +175,30 @@ deployed first**: the app can't open without `labels` in core's answer.
 - **A thread can have 9 labels, and an account 200.** Those are core's limits, and for now deleted labels count too.
 - **A thread in Trash or Spam keeps its labels and its flag,** but is in no label's list, and not in Flagged.
 - **With several accounts, each has labels of its own.**
-- **Not in it:** choosing many threads, colours, more than one label at a time, and rules.
+- **Not in it:** colours, more than one label at a time, and rules.
+
+#### Many threads at once
+
+Agreed with the owner on 2026-12-31, from sketches. **It is built, and still to be tried in `test`** (2026-12-31).
+
+- **A tap on a card's round letter chooses it.** From then on a tap anywhere on a card chooses it or not, and opens nothing.
+  "Move" is hidden, and a swipe does nothing.
+- **It ends** when none is chosen, with the close button or Escape, after a move, and when the user goes to another page. It
+  doesn't come back with the page.
+- **A bar at the bottom** says how many are chosen, and has Move, Label, Flag, Read, Trash and Spam. "Move" shows the row of
+  places, with "Back".
+- **"Choose all" takes those that have loaded, up to 100,** as core changes 100 in one call. The bar says so if there are more.
+- **Flag and Read do it to those that need it.** If all have the flag, the button takes it off. If none is unread, the button
+  marks them unread.
+- **A label that only some have shows as mixed,** and left alone it stays as it is on each. With several accounts, labels can
+  only be put on threads of one account at a time.
+- **After Label, Flag and Read the threads stay chosen,** so that the user can do more with them. Each has a line with "Undo",
+  as with many threads nobody can see all of what changed.
+- **One line says how many it was done to,** such as "Moved 12 to Archive", and how many it wasn't, and why: "2 stayed, as new
+  mail came in".
+- **Undo gives each thread back its own place, labels or flag,** and leaves alone those that didn't change. After "read" it can
+  only mark the newest message unread.
+- **New mail isn't chosen by itself,** and a thread that leaves the list isn't chosen any more.
 
 ## Worth knowing before building
 
