@@ -33,10 +33,10 @@ export class Unsure extends Error {}
 export interface Core {
   /** The accounts of whoever is logged in, each with its inbox, and the places that there are. */
   startup: () => Promise<Startup>;
-  /** The newest threads of a list: a place, `all` or `unread`. */
-  list: (account: string, list: string) => Promise<ThreadPage>;
-  /** A thread, with what its newest messages say. */
-  thread: (account: string, thread: string) => Promise<ReadThread>;
+  /** A page of a list: a place, `all` or `unread`. The newest threads, or with `before`, the `next` of a page, older ones. */
+  list: (account: string, list: string, before?: string) => Promise<ThreadPage>;
+  /** A thread, with what its newest messages say. With `before`, older ones in place of those. */
+  thread: (account: string, thread: string, before?: string) => Promise<ReadThread>;
   /** What one message says. */
   body: (account: string, message: Message) => Promise<Body>;
   /** Links to files of a message, in the same order. There is none for a file that is gone. */
@@ -113,15 +113,15 @@ export function openCore(api: string, token: Login["token"], get: typeof fetch):
       }
       return { accounts, places };
     },
-    list: async (account, list) => {
-      const page = await ask(`accounts/${account}/threads?list=${list}`);
+    list: async (account, list, before) => {
+      const page = await ask(`accounts/${account}/threads?list=${list}${from(before)}`);
       if (!isPage(page)) {
         throw wrong();
       }
       return page;
     },
-    thread: async (account, thread) => {
-      const read = await ask(`accounts/${account}/threads/${thread}?content=auto`);
+    thread: async (account, thread, before) => {
+      const read = await ask(`accounts/${account}/threads/${thread}?content=auto${from(before)}`);
       if (!isReadThread(read)) {
         throw wrong();
       }
@@ -169,6 +169,9 @@ export function openCore(api: string, token: Login["token"], get: typeof fetch):
   }
 }
 
+const from = (before: string | undefined) =>
+  before === undefined ? "" : `&before=${encodeURIComponent(before)}`;
+
 function unsure(cause: unknown): never {
   throw new Unsure("core gave no answer", { cause });
 }
@@ -203,8 +206,8 @@ function isPlace(value: unknown): value is Place {
 }
 
 function isPage(value: unknown): value is ThreadPage {
-  const { threads, more } = fields(value);
-  return isListOf(threads, isThread) && typeof more === "boolean";
+  const { threads, more, next } = fields(value);
+  return isListOf(threads, isThread) && typeof more === "boolean" && isMaybeText(next);
 }
 
 function isThread(value: unknown): value is Thread {
@@ -237,8 +240,13 @@ function isPerson(value: unknown): value is Person {
 }
 
 function isReadThread(value: unknown): value is ReadThread {
-  const { thread, messages, more } = fields(value);
-  return isThread(thread) && isListOf(messages, isMessage) && typeof more === "boolean";
+  const { thread, messages, more, next } = fields(value);
+  return (
+    isThread(thread) &&
+    isListOf(messages, isMessage) &&
+    typeof more === "boolean" &&
+    isMaybeText(next)
+  );
 }
 
 function isMessage(value: unknown): value is Message {

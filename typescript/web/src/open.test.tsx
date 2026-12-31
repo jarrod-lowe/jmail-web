@@ -175,15 +175,20 @@ test("one that is late is added at the bottom too, and one that core left off st
   await says("kiaora");
   expect(texts().at(-1)).toBe("Late");
   expect(cards()).toHaveLength(3);
-  expect(screen.queryByText(/^These are the newest/)).toBeNull();
+  expect(screen.queryByRole("button", { name: /older/ })).toBeNull();
 });
 
-test("if so many came that some may be missing, it says so", async () => {
-  await show();
-  has([saying("Far later")], { lastAt: LATER }, true);
+const at = (minute: number) => ({ sortAt: `2026-12-30T00:${minute}:00Z`, read: false });
+
+test("if more came than core gives at once, those between come too", async () => {
+  world.most = 2;
+  await show([saying("Two", at(12)), saying("One", at(11))]);
+  const [two, one] = world.reads.get("kiaora")?.messages ?? [];
+  const came = [15, 14, 13].map((minute) => saying(`At ${minute}`, at(minute)));
+  has([...came, ...(two && one ? [two, one] : [])], { lastAt: LATER });
   await says("kiaora");
-  expect(cards()).toHaveLength(3);
-  expect(screen.getByText(/^These are the newest 3/)).toBeTruthy();
+  expect(texts()).toEqual(["One", "Two", "At 13", "At 14", "At 15"]);
+  expect(screen.queryByRole("button", { name: /older/ })).toBeNull();
 });
 
 test.each([

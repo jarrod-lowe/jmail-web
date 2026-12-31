@@ -207,3 +207,17 @@ test("a thread as old as the last on the page was counted, if it was left off", 
   end(begin(T("one", 5, { unread: true }), { place: "desk" }), { place: "desk" });
   expect(count("inbox", [3, 1], sweep)).toEqual([2, 0]);
 });
+
+test("a thread that is as old as a page that was loaded later is put there", () => {
+  const { begin, list } = open();
+  begin(T("one", 2), { place: "desk" });
+  const first = [T("a", 7, { place: "desk" }), T("b", 5, { place: "desk" })];
+  const second = [T("c", 1, { place: "desk" })];
+  expect(ids(list("home", "desk", page(0, first, true)))).toEqual(["a", "b"]);
+  expect(ids(list("home", "desk", page(0, [...first, ...second], true)))).toEqual([
+    "a",
+    "b",
+    "one",
+    "c",
+  ]);
+});

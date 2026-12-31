@@ -66,6 +66,7 @@ async function show(html: string, id = "one") {
       onBody={onBody}
       onLinks={onLinks}
       onSaw={nothing}
+      onOlder={nothing}
       onTrust={nothing}
       onUnread={nothing}
       onMove={nothing}

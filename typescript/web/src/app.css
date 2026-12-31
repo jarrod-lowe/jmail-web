@@ -291,6 +291,19 @@ h2 small {
   letter-spacing: normal;
 }
 
+/* It stays at the end when more comes. The browser must not scroll to keep it, or what has the focus, where it was. */
+.older {
+  justify-self: center;
+  min-height: var(--touch);
+  overflow-anchor: none;
+}
+
+.older[aria-disabled="true"] {
+  color: var(--quiet-ink);
+  text-decoration: none;
+  cursor: default;
+}
+
 .aside {
   color: var(--quiet-ink);
   text-align: center;
@@ -676,6 +689,10 @@ time {
   background: var(--new);
   color: var(--new-ink);
   font-size: var(--tiny);
+}
+
+.messages {
+  display: contents;
 }
 
 .reading .back {

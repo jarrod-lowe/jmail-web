@@ -139,6 +139,16 @@ app can't open without `counts` in core's answer.
 - **They add up all the accounts.** With several, each account's name has its own number beside it.
 - **A move or a read mark changes them at once,** and then they follow what core says.
 
+**Older mail is built, and still to be tried in `test`** (2026-12-31). It needs core 5.7 in `test`. Until then core doesn't say
+where the next page starts, and the app offers nothing older.
+
+- **Older threads come by themselves,** 50 at a time, when the user is within a screen of the end. If they can't be got, the
+  page says so, with "Try again".
+- **With several accounts, each has a "Show older" button** in place of that, as nobody would ever get past the first.
+- **What was loaded stays, and is kept up to date,** also when the user opens a thread and goes back, which returns to the
+  same spot. Another tab, or a reload, starts from the newest 50 again.
+- **A long thread has "Show older messages" at its top.** What is on the screen stays where it is.
+
 ## Worth knowing before building
 
 - **The empty site comes first** because AWS gives a CDN its address only when it makes it. Core has to list that address,

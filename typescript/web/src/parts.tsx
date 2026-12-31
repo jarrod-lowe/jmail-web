@@ -1,6 +1,14 @@
-import { Fragment, type MouseEvent, type ReactNode, type RefObject, useEffect } from "react";
+import {
+  Fragment,
+  type MouseEvent,
+  type ReactNode,
+  type Ref,
+  type RefObject,
+  useEffect,
+} from "react";
 import type { sumOf } from "./lists";
 import { hue, initial, visible } from "./names";
+import type { Older } from "./session";
 
 /** Above this a tab has no room for the number. */
 const MOST = 999;
@@ -125,6 +133,40 @@ export function howMany({ total, unread }: { total: number; unread: number }): s
   const what = total === 1 ? "conversation" : "conversations";
   const some = unread > 0 ? `, ${unread} unread` : "";
   return `${total > MOST ? `${MOST}+` : total} ${what}${some}`;
+}
+
+const OLDER = {
+  threads: ["Show older", "Getting older ones…", "Couldn’t get older ones."],
+  messages: ["Show older messages", "Getting older messages…", "Couldn’t get older messages."],
+} as const;
+
+/** A button for what is older. */
+export function OlderButton({
+  what,
+  state,
+  onPress,
+  ref,
+}: {
+  what: keyof typeof OLDER;
+  state: Older;
+  onPress: () => void;
+  ref?: Ref<HTMLButtonElement>;
+}) {
+  const [show, getting, failed] = OLDER[what];
+  if (state === "failed") {
+    return <Failed what={failed} onAgain={onPress} />;
+  }
+  return (
+    <button
+      ref={ref}
+      type="button"
+      className="link older"
+      aria-disabled={state === "loading"}
+      onClick={onPress}
+    >
+      {state === "loading" ? getting : show}
+    </button>
+  );
 }
 
 /** What a thread is about. */

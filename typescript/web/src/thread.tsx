@@ -5,9 +5,9 @@ import { Files, type GetLinks } from "./files";
 import { type List, QUIET } from "./lists";
 import { Boxes } from "./move";
 import { shownName, visible } from "./names";
-import { Actions, Button, Failed, Link, Listing, Mark, Subject } from "./parts";
+import { Actions, Button, Failed, Link, Listing, Mark, OlderButton, Subject } from "./parts";
 import { Email } from "./pictures";
-import type { OpenThread, Session } from "./session";
+import type { Older, OpenThread, Session } from "./session";
 
 const MOST_PEOPLE = 3;
 
@@ -22,6 +22,7 @@ export function ThreadPage({
   onBody,
   onLinks,
   onSaw,
+  onOlder,
   onTrust,
   onUnread,
   onMove,
@@ -40,6 +41,8 @@ export function ThreadPage({
   onBody: Session["body"];
   onLinks: Session["links"];
   onSaw: Session["saw"];
+  /** The user wants older messages. */
+  onOlder: () => void;
   onTrust: Session["trust"];
   onUnread: () => void;
   onMove: (place: string) => void;
@@ -97,6 +100,8 @@ export function ThreadPage({
               onBody={onBody}
               onLinks={onLinks}
               onSaw={onSaw}
+              older={open.older}
+              onOlder={onOlder}
               onTrust={onTrust}
             />
           </>
@@ -117,15 +122,17 @@ const LEGIBLE = 0.9;
 
 /**
  * The oldest is on top, and the page starts at the first one that is open. What comes in later is added at the bottom,
- * and never moves the page.
+ * and never moves the page. Older ones come above, and what was at the top stays where it was on the screen.
  */
 function Messages({
   account,
-  read: { messages, more },
+  read: { messages, next },
   now,
   onBody,
   onLinks,
   onSaw,
+  older,
+  onOlder,
   onTrust,
 }: {
   account: string;
@@ -134,6 +141,8 @@ function Messages({
   onBody: Session["body"];
   onLinks: Session["links"];
   onSaw: Session["saw"];
+  older: Older;
+  onOlder: () => void;
   onTrust: Session["trust"];
 }) {
   const [newest] = messages;
@@ -144,7 +153,10 @@ function Messages({
   // As it was at first.
   const [start] = useState(() => list.findIndex(isOpen));
   const [count] = useState(messages.length);
-  const isNew = messages.length > count;
+  const [oldest] = useState(messages.at(-1)?.id);
+  /** How many older ones came above those. */
+  const above = list.findIndex(({ id }) => id === oldest);
+  const isNew = messages.length - above > count;
 
   const first = useRef<HTMLElement>(null);
   const top = useRef(0);
@@ -190,8 +202,30 @@ function Messages({
       watcher.disconnect();
     };
   }, [isNew, newest, onSaw]);
-  const cardRef = (place: number) => {
-    if (place >= count && place === list.length - 1) {
+
+  const box = useRef<HTMLDivElement>(null);
+  /** The message at the top, and how far down the page that was. */
+  const highest = useRef<{ id: string; top: number }>(undefined);
+  const topmost = messages.at(-1)?.id;
+  useLayoutEffect(() => {
+    const cards = [...(box.current?.children ?? [])];
+    const topOf = (id: string | undefined) => {
+      const card = cards[list.findIndex((one) => one.id === id)];
+      return card ? card.getBoundingClientRect().top + window.scrollY : 0;
+    };
+    const was = highest.current;
+    if (was && was.id !== topmost) {
+      window.scrollBy(0, topOf(was.id) - was.top);
+      // The button had the focus, and is gone after the last of them.
+      if (next === undefined && document.activeElement === document.body) {
+        cards[0]?.querySelector("button")?.focus({ preventScroll: true });
+      }
+    }
+    highest.current = topmost === undefined ? undefined : { id: topmost, top: topOf(topmost) };
+  });
+  const cardRef = (at: number) => {
+    const place = at - above;
+    if (place >= count && at === list.length - 1) {
       return last;
     }
     // With nothing above it, the page stays at its top.
@@ -199,25 +233,23 @@ function Messages({
   };
   return (
     <>
-      {more && (
-        <p className="aside">
-          These are the newest {messages.length}. Older ones aren’t shown yet.
-        </p>
-      )}
-      {list.map((message, place) => (
-        <Card
-          key={message.id}
-          ref={cardRef(place)}
-          account={account}
-          message={message}
-          now={now}
-          startsOpen={isOpen(message)}
-          onBody={onBody}
-          onLinks={onLinks}
-          onTrust={onTrust}
-          onShown={isNew ? stay : settle}
-        />
-      ))}
+      {next !== undefined && <OlderButton what="messages" state={older} onPress={onOlder} />}
+      <div className="messages" ref={box}>
+        {list.map((message, place) => (
+          <Card
+            key={message.id}
+            ref={cardRef(place)}
+            account={account}
+            message={message}
+            now={now}
+            startsOpen={isOpen(message)}
+            onBody={onBody}
+            onLinks={onLinks}
+            onTrust={onTrust}
+            onShown={isNew || above > 0 ? stay : settle}
+          />
+        ))}
+      </div>
     </>
   );
 }

@@ -94,6 +94,21 @@ on core's API, which needs no login. `web` is this client's name there. Any othe
   Back, a reload and a new tab work as on any site. The page's title stays "jmail", as the browser saves titles in its
   history.
 
+### Older mail
+
+Core gives a list, and the messages of a thread, 50 at a time, and says where the next page starts. [What the user
+sees](PLAN.md#step-3-older-mail-and-counts) was agreed on 2026-12-31.
+
+- **The app keeps the pages of a list as core gave them,** one after the other from the newest.
+- **A fetch of the list gets them all again,** from the newest, each from where the one before it ended. So a page can't
+  miss a thread that moved from one to the next. They replace the old ones together, once there are at least as many threads
+  as there were, so what the user scrolled to doesn't go.
+- **A thread that is on two pages shows once,** as the later page has it.
+- **A page can be empty and still not be the last.** Then the app goes on to the next.
+- **Leaving a list for another leaves only its first page.** Opening a thread and going back leaves them all.
+- **The older messages of an open thread are put above it.** If so many came in while it was open that core's first page has
+  none of those that show, the app gets the pages between too.
+
 ### Live updates
 
 [Core tells the page which threads changed](https://github.com/jarrod-lowe/jmail-core/blob/main/docs/design/architecture/PROTOCOL.md#live-updates),
@@ -108,6 +123,7 @@ over a WebSocket to AWS AppSync Events. The owner agreed on 2026-12-31 how the p
   counts](#inside-the-app) if that fetch is older.
 - **One fetch at a time, and they start at least 2 seconds apart.** A message during a fetch makes one more after it. The
   page doesn't say that it is refreshing. The list and the open thread each keep to this, and don't wait for each other.
+  A list with [older pages](#older-mail) takes a call for each, so its fetches start that many times 2 seconds apart.
 - **A tab that nobody can see stays connected, and fetches nothing** until the user comes back.
 - **A connection that breaks is made again,** after waits that grow to about a minute, and at once when the network or the
   user comes back. One that is silent for longer than AWS says it may be counts as broken.
@@ -130,7 +146,8 @@ exactly 1.3.0. Its code is in Cloudflare's PartyKit repository, npm lists one pu
 - **A new message is added at the bottom,** and what is being read doesn't move (the owner, 2026-12-31). What is unfolded,
   the pictures, the focus and the picked text stay as they are, and no email's frame loads again.
 - **So one that is late is at the bottom too,** until the thread is opened again. A message that shows stays, also if
-  core leaves it off as there are too many.
+  core leaves it off as there are too many. [Older ones](#older-mail) come above, and what is being read doesn't move then
+  either.
 - **The thread's place follows,** so one that was moved on another device stays open, with "Here" at its new place.
 - **If it can't be fetched, it stays as it is,** and nothing says so. If core says that it isn't there any more, the page
   says that in place of the mail.
