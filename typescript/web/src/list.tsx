@@ -3,10 +3,10 @@ import { type ThreadAddress, threadPath } from "./address";
 import type { Thread } from "./core";
 import { shortTime } from "./dates";
 import { Icon } from "./icons";
-import { EVERYTHING, type List, placeName, SWEEP, TABS, WAITING } from "./lists";
+import { EVERYTHING, type List, placeName, sumOf, TABS, WAITING } from "./lists";
 import { Boxes } from "./move";
 import { shownName, visible } from "./names";
-import { Failed, Link, Listing, Mark, Subject, useDismiss } from "./parts";
+import { Failed, HowMany, howMany, Link, Listing, Mark, Subject, useDismiss } from "./parts";
 import type { Listed } from "./session";
 
 /** Where the user left a list. */
@@ -116,6 +116,7 @@ export function ListPage({
     },
   };
   const tab = TABS.find(({ lists }) => lists.includes(list));
+  const counts = accounts.flatMap((account) => account.counts);
   const isHere = accounts.some(({ page }) => page);
   return (
     <main className={isEverything ? "page everything" : "page"} ref={main}>
@@ -133,6 +134,7 @@ export function ListPage({
             >
               {/* The tab has its name already. */}
               {one.name === tab.name ? "All" : one.name}
+              <HowMany count={sumOf(counts, [one])} />
             </Link>
           ))}
         </nav>
@@ -152,7 +154,7 @@ export function ListPage({
         (accounts.length === 1
           ? accounts.map((account) => <Threads key={account.id} account={account} {...row} />)
           : accounts.map((account) => (
-              <Named key={account.id} account={account} isSweep={list === SWEEP} {...row} />
+              <Named key={account.id} account={account} list={list} {...row} />
             )))}
     </main>
   );
@@ -178,18 +180,19 @@ interface RowNeeds {
 /** One of several accounts, under its name. */
 function Named({
   account,
-  isSweep,
+  list,
   ...row
 }: RowNeeds & {
   account: Listed;
-  isSweep: boolean;
+  list: List;
 }) {
   const id = useId();
+  const count = sumOf(account.counts, [list]);
   return (
     <section aria-labelledby={id}>
       <h2 id={id}>
         <bdi>{account.name}</bdi>
-        {isSweep && account.unread > 0 && <small> {account.unread} unread</small>}
+        {count && <small> {howMany(count)}</small>}
       </h2>
       <Threads account={account} {...row} />
     </section>

@@ -657,8 +657,8 @@ function listed(): [isNew: boolean, title: string | null] {
   expect(within(link).queryByText("New") !== null).toBe(bold);
   return [bold, screen.getByRole("link", { name: /^Sweep/ }).textContent];
 }
-const NEW = [true, "Sweep 2 unread"];
-const OLD = [false, "Sweep 1 unread"];
+const NEW = [true, "Sweep 2 conversations, 2 unread"];
+const OLD = [false, "Sweep 2 conversations, 1 unread"];
 
 test("opening a thread marks it read, once, and the inbox follows with no other call", async () => {
   const tab = await showUnread();

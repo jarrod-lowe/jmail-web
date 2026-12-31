@@ -14,7 +14,7 @@ import {
   type ThreadPage,
   Unsure,
 } from "./core";
-import { type List, listAt, placeName, SWEEP, WAITING } from "./lists";
+import { type Count, type List, listAt, placeName, SWEEP, WAITING } from "./lists";
 import { type Live, openLive } from "./live";
 import { type Browser, type Login, LoginEnded, openLogin } from "./login";
 import { createPace } from "./pace";
@@ -24,8 +24,8 @@ import { loadSettings } from "./settings";
 export interface Listed {
   id: string;
   name: string;
-  /** How many threads are unread in Sweep. */
-  unread: number;
+  /** How many threads its lists have. */
+  counts: Count[];
   /** Its threads in the list that shows, or nothing if core hasn't given them yet. */
   page: ThreadPage | undefined;
 }
@@ -100,7 +100,7 @@ export interface Session {
   subscribe: (listener: () => void) => () => void;
   /** Finds out what to show. Also for trying again. */
   open: () => Promise<void>;
-  /** Gets the list that shows again, and what is unread in Sweep. What there is still shows. */
+  /** Gets the list that shows again, and all the counts. What there is still shows. */
   refresh: () => Promise<void>;
   /** Goes to a page of the app. */
   go: (path: string) => void;
@@ -186,13 +186,13 @@ export function createSession(page: Document, browser: Browser): Session {
     const { given, asked, lists, list, thread } = next;
     return {
       ...next,
-      accounts: given.map(({ id, name, totals, inbox }) => {
+      accounts: given.map(({ id, name, counts, inbox }) => {
         const sweep = { ...inbox, asked };
         const held = list === SWEEP ? sweep : lists[list.id]?.pages[id];
         return {
           id,
           name,
-          unread: changes.unread(id, totals.inbox.unread, sweep),
+          counts: changes.counts(id, counts, sweep),
           page: held && changes.list(id, list.id, held),
         };
       }),

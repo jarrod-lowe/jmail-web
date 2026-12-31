@@ -1,5 +1,9 @@
 import { Fragment, type MouseEvent, type ReactNode, type RefObject, useEffect } from "react";
+import type { sumOf } from "./lists";
 import { hue, initial, visible } from "./names";
+
+/** Above this a tab has no room for the number. */
+const MOST = 999;
 
 /** The band at the top of the page, with the app's name, and perhaps buttons. */
 export function Band({ children }: { children?: ReactNode }) {
@@ -98,6 +102,29 @@ export function Listing({ texts, more = 0 }: { texts: string[]; more?: number })
       {more > 0 && ` and ${more} more`}
     </>
   );
+}
+
+/** How many threads there are. Its colour says whether any is unread. */
+export function HowMany({ count }: { count: ReturnType<typeof sumOf> }) {
+  if (!count) {
+    return null;
+  }
+  const [number, ...words] = howMany(count).split(" ");
+  return (
+    <>
+      {" "}
+      <b className={count.unread > 0 ? "some" : undefined}>
+        {number}
+        <span className="unseen"> {words.join(" ")}</span>
+      </b>
+    </>
+  );
+}
+
+export function howMany({ total, unread }: { total: number; unread: number }): string {
+  const what = total === 1 ? "conversation" : "conversations";
+  const some = unread > 0 ? `, ${unread} unread` : "";
+  return `${total > MOST ? `${MOST}+` : total} ${what}${some}`;
 }
 
 /** What a thread is about. */

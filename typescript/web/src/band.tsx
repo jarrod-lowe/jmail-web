@@ -1,14 +1,14 @@
 import { useCallback, useRef, useState } from "react";
 import { Icon } from "./icons";
-import { type List, SWEEP, TABS, WAITING } from "./lists";
-import { Band, Link, useDismiss } from "./parts";
+import { type Count, EVERYTHING, type List, sumOf, TABS, WAITING } from "./lists";
+import { Band, HowMany, Link, useDismiss } from "./parts";
 
 /** The band over the mail: the tabs, and what isn't about one thread. */
 export function MailBand({
   list,
   waiting,
   isList,
-  unread,
+  counts,
   refreshing,
   updating,
   onGo,
@@ -20,8 +20,8 @@ export function MailBand({
   /** The part of Waiting that its tab leads to. */
   waiting: List;
   isList: boolean;
-  /** How many threads are unread in Sweep. */
-  unread: number;
+  /** How many threads the lists have, of every account. */
+  counts: Count[];
   refreshing: boolean;
   /** What is new shows by itself. */
   updating: boolean;
@@ -45,15 +45,7 @@ export function MailBand({
                   onPress={() => onGo(to.path)}
                 >
                   {tab.name}
-                  {to === SWEEP && unread > 0 && (
-                    <>
-                      {" "}
-                      <b>
-                        {unread}
-                        <span className="unseen"> unread</span>
-                      </b>
-                    </>
-                  )}
+                  {tab !== EVERYTHING && <HowMany count={sumOf(counts, tab.lists)} />}
                 </Link>
               </li>
             );

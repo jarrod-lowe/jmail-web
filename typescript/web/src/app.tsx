@@ -97,7 +97,7 @@ function Mail({
         list={list}
         waiting={screen.waiting}
         isList={!thread}
-        unread={accounts.reduce((sum, { unread }) => sum + unread, 0)}
+        counts={accounts.flatMap(({ counts }) => counts)}
         refreshing={refreshing}
         updating={screen.updating}
         onGo={session.go}

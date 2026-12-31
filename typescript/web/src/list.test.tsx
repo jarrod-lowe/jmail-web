@@ -24,10 +24,10 @@ function show(
   return render(
     <ListPage
       list={listAt(state.path) ?? SWEEP}
-      accounts={accounts.map(({ id, name, totals, inbox }) => ({
+      accounts={accounts.map(({ id, name, counts, inbox }) => ({
         id,
         name,
-        unread: totals.inbox.unread,
+        counts,
         page: state.none ? undefined : inbox,
       }))}
       now={new Date()}
@@ -131,14 +131,14 @@ test("several accounts are each under their name", () => {
   ]);
   expect(screen.getByRole("heading", { level: 1 }).textContent).toBe("Sweep");
   expect(screen.getAllByRole("heading", { level: 2 }).map((one) => one.textContent)).toEqual([
-    "Home 2 unread",
+    "Home 2 conversations, 2 unread",
     "Club",
   ]);
-  const home = screen.getByRole("region", { name: "Home 2 unread" });
+  const home = screen.getByRole("region", { name: /^Home/ });
   expect(within(home).getByText("At home")).toBeTruthy();
 });
 
-test("only Sweep says how many are unread", () => {
+test("an account doesn't say how many Sweep has in another list", () => {
   show([account({ id: "one", name: "Home", unread: 2 }), account({ id: "two", name: "Club" })], {
     path: "/now",
   });
@@ -176,7 +176,7 @@ test("Waiting and Everything have their parts, and the others have none", () => 
   show([account()]);
   expect(screen.queryByRole("navigation")).toBeNull();
   cleanup();
-  show([account()], { path: "/waiting/desk" });
+  show([account({ total: 3 })], { path: "/waiting/desk" });
   expect(links("Waiting")).toEqual([
     ["Listen", "/waiting/listen", null],
     ["Desk", "/waiting/desk", "page"],

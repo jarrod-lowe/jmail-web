@@ -1,5 +1,5 @@
 // Made by openapi-typescript 7.13.0 from api/openapi.yaml in jmail-core, at commit
-// 4d145834166be55b531c593a1542868d5e863132.
+// a3d2b87beeca48d4105d04b6eadffb111bf510ea.
 // docs/ARCHITECTURE.md says how to make it again.
 
 /**
@@ -90,9 +90,10 @@ export interface paths {
       cookie?: never;
     };
     /**
-     * Lists the newest threads of a place, of everything or of what is unread
-     * @description Gives up to 50, the one with the latest message first. An account that isn't the caller's gets a 404, and a list that
-     *     there isn't a 400.
+     * Lists the threads of a place, of everything or of what is unread
+     * @description Gives up to 50, the one with the latest message first, and with `before` the next ones. Reading on until `more` is
+     *     false gives each thread of the list once. A thread that gets a message meanwhile goes to the front, so the first page
+     *     has it when it is asked for again. An account that isn't the caller's gets a 404, and a list that there isn't a 400.
      */
     get: operations["listThreads"];
     put?: never;
@@ -122,9 +123,10 @@ export interface paths {
       cookie?: never;
     };
     /**
-     * Gives a thread with its newest messages, and what some of them say
-     * @description Gives up to 50 messages, the newest first. If they take too much room for one reply, there are fewer, and `more` is
-     *     true. A thread that isn't there, and an account that isn't the caller's, get a 404.
+     * Gives a thread with its messages, and what some of them say
+     * @description Gives up to 50 messages, the newest first, and with `before` the next ones. If they take too much room for one reply,
+     *     there are fewer, and `more` is true. Reading on until `more` is false gives each message once, but for those that
+     *     come in meanwhile. A thread that isn't there, and an account that isn't the caller's, get a 404.
      *
      *     Reading a thread doesn't mark it as read.
      */
@@ -558,6 +560,13 @@ export interface components {
        *         "name": "Made up",
        *         "language": "en",
        *         "liveChannel": "/madeup-live/changes/madeup1",
+       *         "counts": [
+       *           {
+       *             "list": "inbox",
+       *             "total": 0,
+       *             "unread": 0
+       *           }
+       *         ],
        *         "totals": {
        *           "inbox": {
        *             "total": 0,
@@ -714,7 +723,7 @@ export interface components {
        * @description Core's own phrases. The name of each says what it is for: `label.inbox` is the list `inbox`, and `error.notFound`
        *     is the kind of error `notFound`
        * @example {
-       *       "label.inbox": "Inbox"
+       *       "label.inbox": "Sweep"
        *     }
        */
       core: {
@@ -757,6 +766,23 @@ export interface components {
        * @example en
        */
       language: string;
+      /**
+       * @description How many threads its lists have, each list once: `unread`, and every place but `archive`, `trash` and `spam`. There
+       *     may be new ones
+       * @example [
+       *       {
+       *         "list": "inbox",
+       *         "total": 2,
+       *         "unread": 1
+       *       },
+       *       {
+       *         "list": "unread",
+       *         "total": 1,
+       *         "unread": 1
+       *       }
+       *     ]
+       */
+      counts: components["schemas"]["ListCount"][];
       totals: components["schemas"]["PlaceTotals"];
       inbox: components["schemas"]["ThreadPage"];
       /**
@@ -766,12 +792,13 @@ export interface components {
        */
       liveChannel: string;
     };
-    /** @description How many threads there are in places. More places may be added */
-    PlaceTotals: {
-      inbox: components["schemas"]["Totals"];
-    };
-    /** @description How many threads a list has */
-    Totals: {
+    /** @description A list, and how many threads it has */
+    ListCount: {
+      /**
+       * @description Which list, as listThreads takes it
+       * @example inbox
+       */
+      list: string;
       /**
        * Format: int64
        * @description All of them
@@ -785,7 +812,29 @@ export interface components {
        */
       unread: number;
     };
-    /** @description The newest threads of a list */
+    /**
+     * @deprecated
+     * @description The old way to say what `counts` does, of one place
+     */
+    PlaceTotals: {
+      inbox: components["schemas"]["Totals"];
+    };
+    /** @description How many threads a list has */
+    Totals: {
+      /**
+       * Format: int64
+       * @description As in ListCount
+       * @example 2
+       */
+      total: number;
+      /**
+       * Format: int64
+       * @description The unread ones of those
+       * @example 1
+       */
+      unread: number;
+    };
+    /** @description Some threads of a list, one after the other */
     ThreadPage: {
       /**
        * @description The one with the latest message is first
@@ -793,11 +842,19 @@ export interface components {
        */
       threads: components["schemas"]["ListedThread"][];
       /**
-       * @description Whether the list has older threads than these
-       * @example false
+       * @description Whether the list has older threads than these. Go by this and not by how many there are, as a page has fewer, or
+       *     even none, if some left the list just then
+       * @example true
        */
       more: boolean;
+      next?: components["schemas"]["Next"];
     };
+    /**
+     * @description Where the next page starts, to give back as `before`. It is there only if `more` is true. Don't make one, or take
+     *     one apart
+     * @example 001798589700123-mfrggzdfmztwq2lknnwg23tpob
+     */
+    Next: string;
     /** @description What a list shows of a thread */
     ListedThread: {
       /**
@@ -848,6 +905,13 @@ export interface components {
        * @example 1
        */
       count: number;
+      /**
+       * Format: int64
+       * @description Goes up by one for each message that comes in to it. To move it or mark it read, give this back, so that core knows
+       *     which messages the client had. Use it for nothing else
+       * @example 1
+       */
+      arrived: number;
       /**
        * @description How many messages of each type it has, in the order of the types' names
        * @example [
@@ -934,7 +998,7 @@ export interface components {
        */
       name?: string;
     };
-    /** @description A thread and its newest messages */
+    /** @description A thread and some of its messages, one after the other */
     ReadThread: {
       thread: components["schemas"]["ListedThread"];
       /**
@@ -943,10 +1007,12 @@ export interface components {
        */
       messages: components["schemas"]["Message"][];
       /**
-       * @description Whether the thread has older messages than these
-       * @example false
+       * @description Whether the thread has older messages than these. Go by this and not by how many there are, as a page can have
+       *     fewer, or even none
+       * @example true
        */
       more: boolean;
+      next?: components["schemas"]["Next"];
     };
     /** @description A message of any type */
     Message: {
@@ -1195,7 +1261,7 @@ export interface components {
        *       {
        *         "id": "mfrggzdfmztwq2lknnwg23tpob",
        *         "read": true,
-       *         "seen": "2026-12-30T00:15:00.123Z"
+       *         "arrived": 1
        *       }
        *     ]
        */
@@ -1220,10 +1286,20 @@ export interface components {
        */
       read?: boolean;
       /**
+       * Format: int64
+       * @description The `arrived` of the thread as the client has it. Moving it needs this, and so does marking it read. Otherwise it
+       *     counts for nothing. If more has come in since, a move is made as though that came just after it. So the thread may
+       *     be somewhere else than was asked for: look at its `place` in the answer. But it doesn't move to `trash` or `spam`,
+       *     or if more than 100 messages came in. Marking read marks only the last one that the client had, and the thread
+       *     stays unread
+       * @example 1
+       */
+      arrived?: number;
+      /**
        * Format: date-time
-       * @description The `lastAt` of the thread as the client has it. Moving it needs this, and so does marking it read. Otherwise it
-       *     counts for nothing. If a newer message has come in since, the thread doesn't move. Or if it was to be marked read,
-       *     that message stays as it is, and so does the thread, and the newest one that came in by then is marked read
+       * @deprecated
+       * @description The old way to say what `arrived` does, which counts for nothing if that is there too. It is the `lastAt` of the
+       *     thread as the client has it. It misses a message that came late, or in the same millisecond
        * @example 2026-12-30T00:15:00.123Z
        */
       seen?: string;
@@ -1251,7 +1327,8 @@ export interface components {
       thread?: components["schemas"]["ListedThread"];
       /**
        * @description `notFound` means that there is no such thread, and then there is no `thread` either. `conflict` means that it didn't
-       *     move, as a newer message had come in than the client knew of
+       *     move, as messages had come in that the client didn't know of: any at all to move it to `trash` or `spam`, or more
+       *     than 100
        * @example notFound
        * @enum {string}
        */
@@ -2018,6 +2095,11 @@ export interface components {
      */
     Thread: string;
     /**
+     * @description The `next` of the page before, exactly as it came. Without it, the first page comes, which has the newest
+     * @example 001798589700123-mfrggzdfmztwq2lknnwg23tpob
+     */
+    Before: string;
+    /**
      * @description The ID of the message
      * @example mfrggzdfmztwq2lknnwg23tpob
      */
@@ -2146,6 +2228,11 @@ export interface operations {
          * @example inbox
          */
         list: string;
+        /**
+         * @description The `next` of the page before, exactly as it came. Without it, the first page comes, which has the newest
+         * @example 001798589700123-mfrggzdfmztwq2lknnwg23tpob
+         */
+        before?: components["parameters"]["Before"];
       };
       header?: never;
       path: {
@@ -2180,11 +2267,16 @@ export interface operations {
     parameters: {
       query?: {
         /**
-         * @description With `auto`, the latest message and the newest unread ones come with their bodies, up to 5 in all. Without it, no
-         *     message does
+         * @description With `auto`, the latest message of the thread and the newest unread ones come with their bodies, up to 5 in all.
+         *     With `before` too, the latest isn't there, so only unread ones do. Without `content`, no message does
          * @example auto
          */
         content?: "auto";
+        /**
+         * @description The `next` of the page before, exactly as it came. Without it, the first page comes, which has the newest
+         * @example 001798589700123-mfrggzdfmztwq2lknnwg23tpob
+         */
+        before?: components["parameters"]["Before"];
       };
       header?: never;
       path: {
