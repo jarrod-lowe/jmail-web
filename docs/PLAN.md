@@ -80,17 +80,21 @@ order](https://github.com/jarrod-lowe/jmail-core/blob/main/docs/design/IMPLEMENT
 | --- | --- | --- | --- |
 | 1. Web 8 | [Mark threads read and unread](#web-8-read-and-unread) | Core 5.1, done | |
 | 2. Web 9 | [See each place, and move threads between them](#web-9-places) | Core 5.2, done | |
-| 3 | [See mail older than the newest 50, and a count on each place](#step-3-older-mail-and-counts) | Core 5.4, 5.7 and 10.4 | |
-| 4 | Write drafts, reply and send | Core 12.1, 12.4 and 12.8, and email 12.5 | R17 to R20, and permission to send through SES |
-| 5 | Use your own labels and flags, and change many threads at once | Core 5.5 | |
+| 3 | [See mail older than the newest 50, and a count on each place](#step-3-older-mail-and-counts) | Core 5.4, 5.7 and 10.4, done | |
+| 4 | [Use your own labels and flags](#step-4-labels-and-flags), and [change many threads at once](#many-threads-at-once) | Core 5.5, done | |
+| 5 | Have your own rules label and move new mail, through core's API and not in the app | Core 6.14, 6.15, 6.23 and 6.18 | |
 | 6 | Search | Core 6.1 to 6.6, and 6.8 | R17 to R21, and R23 |
+| 7 | Write drafts, reply and send | Core 12.1, 12.4 and 12.8, and email 12.5 | R17 to R20, and permission to send through SES |
 
-- **Steps 4 to 6 have no close plan yet.**
+- **5 to 7 were settled later that day** (the owner, 2026-12-31). Until then, sending came before labels and search, and rules
+  had no place here.
+- **5 needs nothing from the app.** Having rules that run and can be edited through the API is far more urgent than a UI editor
+  for them (the owner, 2026-12-31). The editor comes later, with core's preview of a rule (6.24).
+- **Steps 6 and 7 have no close plan yet.**
 - **Sending and search both wait for rdk's events** (R17 to R20), as they are designed now. Search also waits for R21 and
   R23. The numbers are from [core's
   list](https://github.com/jarrod-lowe/jmail-core/blob/main/docs/design/RDK-REQUIREMENTS.md).
 - **Sending also needs permission to send through SES,** which is in no list for rdk yet.
-- **If rdk is slow, 5 goes before 4.**
 
 ### Web 8: read and unread
 
@@ -107,7 +111,8 @@ order](https://github.com/jarrod-lowe/jmail-core/blob/main/docs/design/IMPLEMENT
 ### Web 9: places
 
 **Done** (2026-12-31): the owner tried moves, Undo, the row in an open thread, Trash and a second device in `test`, and it
-worked. The swipe came after that, and all of it works on their phone.
+worked. The swipe came after that. That works in `test` too, on the
+owner's phone.
 
 - **Tabs:** Sweep, Now, Waiting (Listen, Desk, Think) and Everything (All, Unread, Archive, Trash, Spam).
 - **The first place is called Sweep** (the owner, 2026-12-31). "Inbox", which the app said until then, was only a stand-in.
@@ -136,8 +141,8 @@ worked. The swipe came after that, and all of it works on their phone.
 
 Agreed with the owner on 2026-12-31. Two PRs: first the counts, then older mail.
 
-**The counts are merged, and still to be tried in `test`** (2026-12-31). The app needs core 10.4, as it can't open without
-`counts` in core's answer.
+**The counts work in `test`** (2026-12-31): the owner moved threads, and the numbers followed. The app needs core 10.4, as it
+can't open without `counts` in core's answer.
 
 - **A place's number is how many threads are there,** read or not, as in the
   [mock-up](../mockups/three-stages/index.html). Before, Sweep's was only those that are unread. The number is in a coloured
@@ -147,14 +152,65 @@ Agreed with the owner on 2026-12-31. Two PRs: first the counts, then older mail.
 - **They add up all the accounts.** With several, each account's name has its own number beside it.
 - **A move or a read mark changes them at once,** and then they follow what core says.
 
-**Older mail is built, and still to be tried in `test`** (2026-12-31). It needs core 5.7, which is there.
+**Older mail works in `test`** (2026-12-31): with 125 invented emails, the owner scrolled to the oldest, and got the older
+messages of a long thread. It needs core 5.7.
 
-- **Older threads come by themselves,** 50 at a time, when the user is within a screen of the end. If they can't be got, the
-  page says so, with "Try again".
+- **Older threads come by themselves,** 50 at a time, when the user is within three screens of the end. With one
+  screen, the owner got to the end before they came (2026-12-31). If they can't be got, the page says so, with "Try again".
 - **With several accounts, each has a "Show older" button** in place of that, as nobody would ever get past the first.
 - **What was loaded stays, and is kept up to date,** also when the user opens a thread and goes back, which returns to the
   same spot. Another tab, or a reload, starts from the newest 50 again.
 - **A long thread has "Show older messages" at its top.** What is on the screen stays where it is.
+
+### Step 4: labels and flags
+
+The owner agreed on 2026-12-31 what it does, from sketches. Two PRs: first labels and flags, then [many threads at
+once](#many-threads-at-once).
+
+**Labels and flags work in `test`,** where the owner tried them (2026-12-31). They need core 5.5, and **core has to be
+deployed first**: the app can't open without `labels` in core's answer.
+
+- **A card shows the thread's first two labels,** in the order of their names, and "+1" for how many more there are. A thread
+  that is flagged has a small star before the time.
+- **An open thread has "Flag" and "Label" under its title,** and its labels beside them.
+- **"Label" opens a list to tick,** where typing finds a label or makes a new one. The ticks take effect together when it
+  closes, however it is closed. Then a line says what changed, with "Undo", as after a move.
+- **Undoing a label that was just made takes it off the thread,** and the label itself stays.
+- **The flag has no such line,** as pressing the button again is the undo. If it fails, a line says so.
+- **Everything has "Flagged", and "Labels",** which opens the list of labels, each with how many threads it is on. One label
+  shows at a time, at an address of its own.
+- **"Manage labels" adds, renames and deletes.** Deleting asks first, and says how many threads will lose the label. It can be
+  undone for about 10 seconds. If its name was taken meanwhile, the app says so.
+- **A label can't have the name of a place or a part of the app,** such as "Desk" or "Unread", nor that of another label,
+  whatever the capitals. The app checks that first, and core decides.
+- **A thread can have 9 labels, and an account 200.** Those are core's limits, and for now deleted labels count too.
+- **A thread in Trash or Spam keeps its labels and its flag,** but is in no label's list, and not in Flagged.
+- **With several accounts, each has labels of its own.**
+- **Not in it:** colours, more than one label at a time, and rules.
+
+#### Many threads at once
+
+Agreed with the owner on 2026-12-31, from sketches. **It works in `test`,** where the owner tried it
+(2026-12-31).
+
+- **A tap on a card's round letter chooses it.** From then on a tap anywhere on a card chooses it or not, and opens nothing.
+  "Move" is hidden, and a swipe does nothing.
+- **It ends** when none is chosen, with the close button or Escape, after a move, and when the user goes to another page. It
+  doesn't come back with the page.
+- **A bar at the bottom** says how many are chosen, and has Move, Label, Flag, Read, Trash and Spam. "Move" shows the row of
+  places, with "Back".
+- **"Choose all" takes those that have loaded, up to 100,** as core changes 100 in one call. The bar says so if there are more.
+- **Flag and Read do it to those that need it.** If all have the flag, the button takes it off. If none is unread, the button
+  marks them unread.
+- **A label that only some have shows as mixed,** and left alone it stays as it is on each. With several accounts, labels can
+  only be put on threads of one account at a time.
+- **After Label, Flag and Read the threads stay chosen,** so that the user can do more with them. Each has a line with "Undo",
+  as with many threads nobody can see all of what changed.
+- **One line says how many it was done to,** such as "Moved 12 to Archive", and how many it wasn't, and why: "2 stayed, as new
+  mail came in".
+- **Undo gives each thread back its own place, labels or flag,** and leaves alone those that didn't change. After "read" it can
+  only mark the newest message unread.
+- **New mail isn't chosen by itself,** and a thread that leaves the list isn't chosen any more.
 
 ## Worth knowing before building
 

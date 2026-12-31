@@ -165,14 +165,14 @@ test("a tab counts all the accounts, and each part of it is counted by itself", 
     "Now",
     "Waiting 3 conversations",
   ]);
-  const parts = () => names(within(screen.getByRole("main")).getAllByRole("link")).slice(0, 5);
+  const parts = () => names(within(screen.getByRole("main")).getAllByRole("link")).slice(0, 6);
   expect(parts().slice(0, 3)).toEqual(["Listen 1 conversation", "Desk 2 conversations", "Think"]);
   expect(screen.getAllByRole("heading", { level: 2 }).map((one) => one.textContent)).toEqual([
     "Home 1 conversation",
     "Club 1 conversation",
   ]);
   await follow("Everything");
-  expect(parts()).toEqual(["All", "Unread 1 conversation", "Archive", "Trash", "Spam"]);
+  expect(parts()).toEqual(["All", "Unread 1 conversation", "Flagged", "Archive", "Trash", "Spam"]);
 });
 
 test("a move and a read mark change every count at once, and core's answer leaves them right", async () => {

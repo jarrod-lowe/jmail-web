@@ -10,6 +10,10 @@ export type Body = components["schemas"]["Body"];
 export type ThreadPage = components["schemas"]["ThreadPage"];
 export type ThreadChange = components["schemas"]["ThreadChange"];
 export type ModifiedThread = components["schemas"]["ModifiedThread"];
+/** What a person called a label, by its ID. */
+export type LabelName = components["schemas"]["LabelName"];
+/** A label with how many threads it is on. */
+export type Label = components["schemas"]["Label"];
 /** A place that a thread can be in. */
 export type Place = Pick<components["schemas"]["Place"], "id" | "canMoveTo">;
 
@@ -29,11 +33,23 @@ export class NotThere extends Error {}
 /** Core gave no answer, or an error of its own. What it was asked for may have been done. */
 export class Unsure extends Error {}
 
+/** Other changes kept getting in the way. Asking again does what is left. */
+export class Busy extends Unsure {}
+
+/** Another label of the account has the name. */
+export class NameTaken extends Error {}
+
+/** The account has as many labels as it can. */
+export class TooMany extends Error {}
+
+/** Core doesn't take what it was sent. */
+export class Wrong extends Error {}
+
 /** What the app asks core for. */
 export interface Core {
   /** The accounts of whoever is logged in, each with its inbox, and the places that there are. */
   startup: () => Promise<Startup>;
-  /** A page of a list: a place, `all` or `unread`. The newest threads, or with `before`, the `next` of a page, older ones. */
+  /** A page of a list: a place, `all`, `unread`, `flagged` or the ID of a label. The newest threads, or with `before`, the `next` of a page, older ones. */
   list: (account: string, list: string, before?: string) => Promise<ThreadPage>;
   /** A thread, with what its newest messages say. With `before`, older ones in place of those. */
   thread: (account: string, thread: string, before?: string) => Promise<ReadThread>;
@@ -41,28 +57,61 @@ export interface Core {
   body: (account: string, message: Message) => Promise<Body>;
   /** Links to files of a message, in the same order. There is none for a file that is gone. */
   links: (account: string, message: string, files: string[]) => Promise<(string | undefined)[]>;
-  /** Changes a thread, and gives it as it is then. That may not be as asked, or have a `problem`. */
-  modify: (account: string, change: ThreadChange) => Promise<ModifiedThread>;
+  /**
+   * Changes up to 100 threads, and gives each as it is then, in the same order. That may not be as asked, or have a
+   * `problem`.
+   */
+  modify: (account: string, changes: ThreadChange[]) => Promise<ModifiedThread[]>;
+  /** The labels that people made, with how many threads each is on. */
+  labels: (account: string) => Promise<Label[]>;
+  createLabel: (account: string, name: string) => Promise<LabelName>;
+  renameLabel: (account: string, label: string, name: string) => Promise<LabelName>;
+  /** Hides a label everywhere. It can be restored. */
+  deleteLabel: (account: string, label: string) => Promise<void>;
+  /** Brings a deleted label back on every thread that it was on. */
+  restoreLabel: (account: string, label: string) => Promise<LabelName>;
 }
 
 const WAIT = 15_000;
 /** How many files core gives links to in one call. */
 const MOST_LINKS = 50;
 
+/** For what does no more if it is done twice. `most` is how often it is sent at the most. */
+async function twice(send: () => Promise<unknown>, most = 2): Promise<unknown> {
+  try {
+    return await send();
+  } catch (error) {
+    if (error instanceof Unsure && most > 1) {
+      return twice(send, most - 1);
+    }
+    throw error;
+  }
+}
+
+/** The label that core answered with. */
+async function labelIn(answer: Promise<unknown>): Promise<LabelName> {
+  const label = await answer;
+  if (!isLabelName(label)) {
+    throw wrong();
+  }
+  return label;
+}
+
 export function openCore(api: string, token: Login["token"], get: typeof fetch): Core {
-  /** Asks once more if core refuses the token, with a new one. With a `body` it is a POST. */
+  /** Asks once more if core refuses the token, with a new one. With a `body` it is a POST, unless `method` says more. */
   async function ask(
     path: string,
     body?: unknown,
     more: Record<string, string> = {},
+    method = body === undefined ? undefined : "POST",
   ): Promise<unknown> {
-    const post = body !== undefined;
     const send = (access: string) =>
       get(`${api}/v1/${path}`, {
-        ...(post && { method: "POST", body: JSON.stringify(body) }),
+        ...(method !== undefined && { method }),
+        ...(body !== undefined && { body: JSON.stringify(body) }),
         headers: {
           Authorization: `Bearer ${access}`,
-          ...(post && { "Content-Type": "application/json" }),
+          ...(body !== undefined && { "Content-Type": "application/json" }),
           ...more,
         },
         signal: AbortSignal.timeout(WAIT),
@@ -75,10 +124,16 @@ export function openCore(api: string, token: Login["token"], get: typeof fetch):
     if (response.status === 403) {
       throw new NoAccount();
     }
-    // An address that somebody typed can have an ID that core calls wrong, with a 400. For a POST, that is a
-    // fault in what the app sent.
-    if (response.status === 404 || (response.status === 400 && !post)) {
+    // An address that somebody typed can have an ID that core calls wrong, with a 400. For what changes something, that
+    // is a fault in what the app sent.
+    if (response.status === 404 || (response.status === 400 && method === undefined)) {
       throw new NotThere(`core gave a ${response.status}`);
+    }
+    if (response.status === 400) {
+      throw new Wrong("core gave a 400");
+    }
+    if (response.status === 409) {
+      throw await conflict(response);
     }
     if (response.status >= 500) {
       throw new Unsure(`core gave a ${response.status}`);
@@ -86,20 +141,13 @@ export function openCore(api: string, token: Login["token"], get: typeof fetch):
     if (!response.ok) {
       throw new Error(`core gave a ${response.status}`);
     }
-    return response.json().catch(unsure);
+    return response.status === 204 ? undefined : response.json().catch(unsure);
   }
 
   /** For a POST that changes something. The key lets it be sent twice, and done once. */
-  async function askOnce(path: string, body: unknown): Promise<unknown> {
+  function askOnce(path: string, body: unknown, most?: number): Promise<unknown> {
     const key = { "Idempotency-Key": crypto.randomUUID() };
-    try {
-      return await ask(path, body, key);
-    } catch (error) {
-      if (error instanceof Unsure) {
-        return ask(path, body, key);
-      }
-      throw error;
-    }
+    return twice(() => ask(path, body, key), most);
   }
 
   return {
@@ -141,16 +189,39 @@ export function openCore(api: string, token: Login["token"], get: typeof fetch):
       }
       return (await Promise.all(calls)).flat();
     },
-    modify: async (account, change) => {
+    modify: async (account, changes) => {
       const { threads } = fields(
-        await askOnce(`accounts/${account}/threads:modify`, { threads: [change] }),
+        await askOnce(
+          `accounts/${account}/threads:modify`,
+          { threads: changes },
+          // Core saves many threads in several steps, and each time it is asked it does more of them.
+          changes.length > 1 ? 3 : 2,
+        ),
       );
-      const result: unknown = Array.isArray(threads) ? threads[0] : undefined;
-      if (!isModifiedThread(result, change.id)) {
+      if (
+        !isListOf(threads, isModifiedThread) ||
+        threads.length !== changes.length ||
+        threads.some(({ id }, place) => id !== changes[place]?.id)
+      ) {
         throw wrong();
       }
-      return result;
+      return threads;
     },
+    labels: async (account) => {
+      const { labels } = fields(await ask(`accounts/${account}/labels`));
+      if (!isListOf(labels, isLabel)) {
+        throw wrong();
+      }
+      return labels;
+    },
+    createLabel: (account, name) => labelIn(askOnce(`accounts/${account}/labels`, { name })),
+    renameLabel: (account, label, name) =>
+      labelIn(twice(() => ask(`accounts/${account}/labels/${label}`, { name }, {}, "PATCH"))),
+    deleteLabel: async (account, label) => {
+      await twice(() => ask(`accounts/${account}/labels/${label}`, undefined, {}, "DELETE"));
+    },
+    restoreLabel: (account, label) =>
+      labelIn(twice(() => ask(`accounts/${account}/labels:restore`, { id: label }))),
   };
 
   async function some(account: string, message: string, wanted: string[]) {
@@ -176,6 +247,20 @@ function unsure(cause: unknown): never {
   throw new Unsure("core gave no answer", { cause });
 }
 
+/** What a 409 means. If core doesn't say, asking again may not help. */
+async function conflict(response: Response): Promise<Error> {
+  const { kind, fields: places } = fields(fields(await response.json().catch(() => null))["error"]);
+  const at = Array.isArray(places) ? places.map((place) => fields(place)["name"]) : [];
+  const says = "core gave a 409";
+  if (kind === "overQuota") {
+    return new TooMany(says);
+  }
+  if (kind !== "conflict" || at.length > 0) {
+    return at.includes("/name") ? new NameTaken(says) : new Error(says);
+  }
+  return new Busy(says);
+}
+
 function wrong(): Error {
   return new Error("core's answer isn't as its document says");
 }
@@ -184,15 +269,26 @@ function wrong(): Error {
 // that breaks.
 
 function isAccount(value: unknown): value is Account {
-  const { id, name, counts, inbox, liveChannel } = fields(value);
+  const { id, name, counts, inbox, labels, liveChannel } = fields(value);
   return (
     typeof id === "string" &&
     typeof name === "string" &&
     typeof liveChannel === "string" &&
     liveChannel !== "" &&
     isListOf(counts, isCount) &&
+    isListOf(labels, isLabelName) &&
     isPage(inbox)
   );
+}
+
+function isLabelName(value: unknown): value is LabelName {
+  const { id, name } = fields(value);
+  return isText(id) && isText(name);
+}
+
+function isLabel(value: unknown): value is Label {
+  const { total, unread } = fields(value);
+  return isLabelName(value) && typeof total === "number" && typeof unread === "number";
 }
 
 function isCount(value: unknown): value is Account["counts"][number] {
@@ -211,7 +307,8 @@ function isPage(value: unknown): value is ThreadPage {
 }
 
 function isThread(value: unknown): value is Thread {
-  const { id, subject, people, preview, unread, lastAt, count, arrived, place } = fields(value);
+  const { id, subject, people, preview, unread, lastAt, count, arrived, place, labels } =
+    fields(value);
   return (
     typeof id === "string" &&
     typeof subject === "string" &&
@@ -221,17 +318,23 @@ function isThread(value: unknown): value is Thread {
     typeof count === "number" &&
     typeof arrived === "number" &&
     typeof place === "string" &&
+    isListOf(labels, isOn) &&
     isListOf(people, isPerson)
   );
 }
 
+/** A label that is on a thread. */
+function isOn(value: unknown): value is Thread["labels"][number] {
+  return isText(fields(value)["id"]);
+}
+
 /** It has the thread, unless there is none. */
-function isModifiedThread(value: unknown, asked: string): value is ModifiedThread {
+function isModifiedThread(value: unknown): value is ModifiedThread {
   const { id, thread, problem } = fields(value);
   return (
-    id === asked &&
+    isText(id) &&
     isMaybeText(problem) &&
-    (thread === undefined ? problem !== undefined : isThread(thread) && thread.id === asked)
+    (thread === undefined ? problem !== undefined : isThread(thread) && thread.id === id)
   );
 }
 

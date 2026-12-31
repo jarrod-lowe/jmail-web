@@ -27,7 +27,7 @@ const HEADERS = {
 };
 
 const listed = (id, subject, more = {}) => ({
-  id, rev: "R", subject, preview: "", unread: false, lastAt: "2026-12-30T00:15:00Z", count: 1, arrived: 1, types: [], place: "inbox",
+  id, rev: "R", subject, preview: "", unread: false, lastAt: "2026-12-30T00:15:00Z", count: 1, arrived: 1, types: [], place: "inbox", labels: [],
   people: [{ kind: "email", value: "someone@example.com", name: "Someone" }], ...more,
 });
 const message = (id, body, more = {}) => ({
@@ -42,7 +42,7 @@ const message = (id, body, more = {}) => ({
 
 const places = ["inbox", "now", "archive", "trash", "spam"].map((id) => ({ id, canMoveTo: true }));
 const account = (threads = [], more = false) => ({
-  id: "home", name: "Home", language: "en", counts: [{ list: "inbox", total: threads.length, unread: 0 }], inbox: { threads, more },
+  id: "home", name: "Home", language: "en", counts: [{ list: "inbox", total: threads.length, unread: 0 }], inbox: { threads, more }, labels: [],
   liveChannel: "/madeup-live/changes/home",
 });
 

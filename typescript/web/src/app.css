@@ -338,10 +338,11 @@ ul {
 }
 
 .parts a,
-.places a {
+.places > :is(a, button) {
   display: flex;
   align-items: center;
   gap: var(--space-tiny);
+  min-width: var(--touch);
   min-height: var(--touch);
   padding: 0 var(--tab-space);
   border-radius: var(--radius-inner);
@@ -353,16 +354,80 @@ ul {
   color: var(--quiet-ink);
 }
 
-.places a {
+.places > :is(a, button) {
   background: var(--card);
   box-shadow: inset 0 0 0 var(--hairline) var(--edge);
   color: inherit;
 }
 
 .parts a[aria-current],
-.places a[aria-current] {
+.places [aria-current] {
   background: var(--button);
   color: var(--button-ink);
+}
+
+.places .name {
+  overflow: hidden;
+  max-width: var(--chip);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.places button svg {
+  width: var(--icon-small);
+  height: var(--icon-small);
+}
+
+/* The list of labels. */
+.panel {
+  flex-basis: 100%;
+  min-width: 0;
+  max-height: var(--panel-height);
+  overflow-y: auto;
+  padding: var(--space-small) var(--space);
+  border-radius: var(--radius);
+  background: var(--card);
+  box-shadow: inset 0 0 0 var(--hairline) var(--edge);
+}
+
+.panel section {
+  gap: 0;
+  justify-items: start;
+}
+
+.panel h2 {
+  font-size: var(--small);
+}
+
+.panel ul {
+  gap: 0;
+  width: 100%;
+}
+
+.panel a {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space);
+  min-height: var(--touch);
+  margin-inline: calc(-1 * var(--space-small));
+  padding: 0 var(--space-small);
+  border-radius: var(--radius-inner);
+  color: inherit;
+  text-decoration: none;
+}
+
+.panel b {
+  color: var(--quiet-ink);
+  font-size: var(--small);
+}
+
+.panel [aria-current] b {
+  color: inherit;
+}
+
+.panel [aria-current] .label {
+  color: var(--ink);
 }
 
 @media (min-width: 67.5rem) {
@@ -379,13 +444,46 @@ ul {
     width: var(--side-width);
   }
 
-  .places a {
+  .places > :is(a, button) {
     padding: 0 var(--space-row);
   }
 
-  .places a:not([aria-current]) {
+  .places > :is(a, button):not([aria-current]) {
     background: none;
     box-shadow: none;
+  }
+
+  /* As a list of links like those over it, a little further in. */
+  .panel {
+    max-height: none;
+    overflow: visible;
+    padding: 0 0 0 var(--space-row);
+    background: none;
+    box-shadow: none;
+  }
+
+  .panel a {
+    gap: var(--space-small);
+    margin: 0;
+    padding: 0 var(--space-row);
+  }
+
+  .panel a .label,
+  .panel [aria-current] .label {
+    padding: 0;
+    background: none;
+    color: inherit;
+    font-size: var(--small);
+  }
+
+  .panel .label::before {
+    content: none;
+  }
+
+  .panel .link,
+  .panel .quiet,
+  .panel h2 {
+    margin-inline-start: var(--space-row);
   }
 }
 
@@ -400,8 +498,64 @@ ul {
 }
 
 .face {
+  position: relative;
   display: grid;
   grid-template-columns: minmax(0, 1fr) var(--move-column);
+}
+
+/* The round letter of a card. It is larger to press than it looks. */
+.pick {
+  position: absolute;
+  inset-block-start: calc(var(--space-row) - (var(--touch) - var(--mark)) / 2);
+  inset-inline-start: calc(var(--space) - (var(--touch) - var(--mark)) / 2);
+  display: grid;
+  place-items: center;
+  width: var(--touch);
+  height: var(--touch);
+  padding: 0;
+  border-radius: 50%;
+  background: none;
+  color: inherit;
+}
+
+/* While the user chooses, a press anywhere on the card is one on the letter. */
+.choosing .pick {
+  position: static;
+  grid-area: 1 / 1;
+  place-self: start;
+  margin-block-start: calc(var(--space-row) - (var(--touch) - var(--mark)) / 2);
+  margin-inline-start: calc(var(--space) - (var(--touch) - var(--mark)) / 2);
+}
+
+.choosing .pick::after {
+  position: absolute;
+  inset: 0;
+  content: "";
+}
+
+.choosing .thread {
+  grid-area: 1 / 1;
+}
+
+.choosing .move {
+  visibility: hidden;
+}
+
+.chosen {
+  box-shadow: 0 0 0 var(--chosen-line) var(--button);
+}
+
+.mark.ticked {
+  background: var(--button);
+  color: var(--button-ink);
+}
+
+.ticked svg {
+  stroke-width: var(--tick-width);
+}
+
+.empty {
+  box-shadow: inset 0 0 0 var(--empty-line) var(--edge);
 }
 
 .move {
@@ -525,6 +679,51 @@ ul {
   min-height: var(--box);
 }
 
+/* The bar for chosen threads. */
+:root:has(.chooser) {
+  --space-end: var(--space-end-chooser);
+}
+
+.chooser > * {
+  max-width: calc(var(--page-width) - 2 * var(--space));
+  margin-inline: auto;
+}
+
+.chooser .top {
+  gap: var(--space);
+  padding-inline: var(--space-hair);
+}
+
+.chooser strong {
+  margin-inline-end: auto;
+}
+
+.chooser .top button {
+  width: auto;
+  min-width: var(--touch);
+  margin: 0;
+  white-space: nowrap;
+  min-height: var(--touch);
+}
+
+.chooser .link[aria-disabled="true"] {
+  color: var(--quiet-ink);
+  text-decoration: none;
+  cursor: default;
+}
+
+.chooser .quiet {
+  padding: 0 var(--space-hair) var(--space-small);
+}
+
+.stop {
+  display: grid;
+  place-items: center;
+  padding: 0;
+  background: none;
+  color: inherit;
+}
+
 /* What was moved, and "Undo", or what couldn't be done. The page fades out behind it. */
 .moved {
   position: fixed;
@@ -545,6 +744,22 @@ ul {
 
 .foot ~ .moved {
   bottom: calc(var(--box) + var(--space));
+  background: none;
+}
+
+.chooser ~ .moved {
+  bottom: calc(var(--box) + var(--space) + var(--chooser-top));
+}
+
+/* With the line that says why not all are chosen. */
+.chooser:has(.quiet) ~ .moved {
+  bottom: calc(
+    var(--box) + var(--space) + var(--chooser-top) + var(--space-large) + var(--space-hair)
+  );
+}
+
+/* The page is dark there. */
+dialog .moved {
   background: none;
 }
 
@@ -666,6 +881,11 @@ ul {
   font-size: var(--small);
 }
 
+/* The first column is for the letter, which lies over it. */
+.thread .who {
+  grid-column: 2;
+}
+
 .names {
   overflow: hidden;
   text-overflow: ellipsis;
@@ -678,6 +898,24 @@ ul {
   border-radius: var(--radius-full);
   box-shadow: inset 0 0 0 var(--hairline) var(--edge);
   font-size: var(--tiny);
+}
+
+.when {
+  display: flex;
+  align-items: center;
+  align-self: start;
+  gap: var(--space-tiny);
+}
+
+.flagged {
+  display: flex;
+}
+
+.flagged svg {
+  width: var(--icon-small);
+  height: var(--icon-small);
+  fill: var(--star);
+  stroke: var(--star);
 }
 
 time {
@@ -709,11 +947,309 @@ time {
 }
 
 .where {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-hair) var(--space-tiny);
   grid-column: 2 / -1;
   margin-top: var(--space-hair);
   color: var(--quiet-ink);
   font-size: var(--label);
   font-weight: var(--weight-strong);
+}
+
+/* A person wrote it, and it can be long. */
+.label {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-tiny);
+  min-width: 0;
+  max-width: 100%;
+  padding: 0 var(--space-small) 0 var(--space-tiny);
+  border-radius: var(--radius-chip);
+  background: var(--label-fill);
+  color: var(--ink);
+  font-size: var(--tiny);
+  font-weight: var(--weight-quiet);
+  line-height: var(--chip-line);
+}
+
+.label::before {
+  flex: none;
+  width: var(--chip-dot);
+  height: var(--chip-dot);
+  border-radius: 50%;
+  background: var(--card);
+  box-shadow: 0 0 0 var(--hairline) var(--edge);
+  content: "";
+}
+
+.label bdi {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.where .label {
+  max-width: min(100%, var(--chip));
+}
+
+/* The flag and the labels of an open thread. */
+.on {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0 var(--space);
+  margin-top: calc(-1 * var(--space-row));
+}
+
+.on button {
+  display: flex;
+  align-items: center;
+  gap: var(--space-tiny);
+  min-width: var(--touch);
+  padding: 0;
+  background: none;
+  color: var(--quiet-ink);
+  font-size: var(--small);
+}
+
+.on button svg {
+  width: var(--icon-small);
+  height: var(--icon-small);
+}
+
+.on ul {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-tiny);
+  min-width: 0;
+}
+
+.on li {
+  display: flex;
+  min-width: 0;
+}
+
+.on .label,
+.manage .label {
+  font-size: var(--small);
+  line-height: var(--chip-line-large);
+}
+
+dialog {
+  width: min(var(--dialog-width), 100% - 2 * var(--space-row));
+  max-width: none;
+  max-height: calc(100dvh - 2 * var(--space-row));
+  padding: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+  border: 0;
+  border-radius: var(--radius-dialog);
+  background: var(--card);
+  box-shadow: var(--lift-menu);
+  color: var(--ink);
+}
+
+dialog::backdrop {
+  background: var(--shade);
+}
+
+.sheet,
+.manage,
+.manage form,
+.question {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-row);
+}
+
+.sheet {
+  padding: var(--space) var(--space-large) var(--space-large);
+}
+
+.top,
+.end {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space);
+}
+
+.top h2 {
+  font-size: var(--dialog-title);
+  letter-spacing: var(--title-spacing);
+}
+
+.top h2:focus {
+  outline: 0;
+}
+
+.top button {
+  display: grid;
+  place-items: center;
+  width: var(--touch);
+  margin-inline-end: calc(-1 * var(--space-row));
+  padding: 0;
+  border-radius: var(--radius-inner);
+  background: none;
+  color: inherit;
+}
+
+/* A phone zooms in on a field whose text is smaller than this. */
+dialog input:not([type="checkbox"]) {
+  width: 100%;
+  min-width: 0;
+  min-height: var(--touch);
+  padding: var(--space-small) var(--space-row);
+  border: var(--edge-strong) solid var(--edge);
+  border-radius: var(--radius-inner);
+  background: none;
+  color: inherit;
+  font: inherit;
+}
+
+dialog input::placeholder {
+  color: var(--quiet-ink);
+  opacity: 1;
+}
+
+.field {
+  display: flex;
+  gap: var(--space-small);
+}
+
+.field .btn {
+  flex: none;
+  border-radius: var(--radius-inner);
+}
+
+.wrong {
+  color: var(--new);
+  font-size: var(--small);
+}
+
+/* It takes no room, but is still there for a screen reader, which says only what changes. */
+.sheet :is(output, .wrong):empty {
+  position: absolute;
+}
+
+.ticks {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.ticks :is(label, button) {
+  display: flex;
+  align-items: center;
+  gap: var(--space-row);
+  min-height: var(--touch);
+  padding: 0;
+  background: none;
+  color: inherit;
+  font-weight: var(--weight-quiet);
+  text-align: start;
+  overflow-wrap: anywhere;
+  cursor: pointer;
+}
+
+.ticks :is(bdi, span) {
+  min-width: 0;
+}
+
+.ticks input {
+  flex: none;
+  display: grid;
+  place-content: center;
+  width: var(--tick);
+  height: var(--tick);
+  margin: 0;
+  appearance: none;
+  border: var(--edge-strong) solid var(--edge);
+  border-radius: var(--space-tiny);
+  cursor: inherit;
+}
+
+.ticks input:is(:checked, :indeterminate) {
+  border-color: var(--button);
+  background: var(--button);
+}
+
+/* The tick is two sides of a box, so that it has the colour of the theme. */
+.ticks input:checked::before {
+  width: var(--check-width);
+  height: var(--check-height);
+  margin-top: calc(-0.25 * var(--check-width));
+  border: solid var(--button-ink);
+  border-width: 0 var(--check-line) var(--check-line) 0;
+  transform: rotate(45deg);
+  content: "";
+}
+
+/* Only some of the threads have it. */
+.ticks input:indeterminate::before {
+  width: var(--check-height);
+  border-top: var(--check-line) solid var(--button-ink);
+  content: "";
+}
+
+.ticks input:disabled {
+  opacity: 0.5;
+}
+
+.manage form > label {
+  font-weight: var(--weight-strong);
+}
+
+.manage ul {
+  gap: 0;
+}
+
+.manage li {
+  border-top: var(--hairline) solid var(--edge);
+}
+
+.manage .open {
+  display: flex;
+  align-items: center;
+  gap: var(--space-small);
+  width: 100%;
+  min-height: var(--box-wide);
+  padding: 0;
+  background: none;
+  color: var(--quiet-ink);
+  font-weight: var(--weight-quiet);
+}
+
+.manage .number {
+  flex: 1 0 auto;
+  text-align: end;
+}
+
+.manage .open svg {
+  width: var(--icon-small);
+  height: var(--icon-small);
+}
+
+.manage li > div:not([hidden]) {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-small);
+  padding-bottom: var(--space-row);
+}
+
+.manage .delete {
+  justify-self: start;
+}
+
+.question {
+  padding: var(--space-row) var(--space);
+  border-radius: var(--radius);
+  background: var(--quiet-fill);
 }
 
 .unread .names {
@@ -964,7 +1500,7 @@ time {
   }
 
   .parts a,
-  .places a {
+  .places > :is(a, button) {
     flex: 1 1 auto;
     padding: 0 var(--space-small);
     font-size: var(--small);
@@ -975,18 +1511,27 @@ time {
     padding-inline-start: var(--space-row);
   }
 
+  .pick {
+    inset-inline-start: calc(var(--space-row) - (var(--touch) - var(--mark)) / 2);
+  }
+
+  .choosing .pick {
+    margin-inline-start: calc(var(--space-row) - (var(--touch) - var(--mark)) / 2);
+  }
+
   .message {
     padding-inline: var(--space-row);
   }
 
   .reading .back,
   .reading h1,
-  .reading .actions {
+  .reading .actions,
+  .on {
     margin-inline: var(--space-tiny);
   }
 
   /* There is only room for "Move" and the row, so the rest of the card slides away. */
-  .moving .thread {
+  .moving :is(.thread, .pick) {
     visibility: hidden;
   }
 
@@ -1002,5 +1547,10 @@ time {
 
   .foot {
     padding-inline: var(--space-row);
+  }
+
+  /* There are six, and "Unread" is the longest. */
+  .chooser .boxes button {
+    font-size: var(--tiny);
   }
 }

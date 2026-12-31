@@ -1,9 +1,22 @@
 import { type ThreadAddress, threadAt } from "./address";
-import { type Change, openChanges, type Page, toSend, type What } from "./changes";
+import {
+  type Change,
+  isAsAsked,
+  isAt,
+  isUnmoved,
+  openChanges,
+  opposite,
+  type Page,
+  reversed,
+  toSend,
+  type What,
+} from "./changes";
 import {
   type Account,
   type Body,
+  Busy,
   type Core,
+  type LabelName,
   type Message,
   NoAccount,
   NotThere,
@@ -11,10 +24,33 @@ import {
   type Place,
   type ReadThread,
   type Thread,
+  type ThreadChange,
   type ThreadPage,
   Unsure,
+  Wrong,
 } from "./core";
-import { type Count, type List, listAt, placeName, SWEEP, WAITING } from "./lists";
+import {
+  alreadyHave,
+  isFlagged,
+  type LabelChange,
+  labelTrouble,
+  MOST_ON_THREAD,
+  openLabels,
+  type OwnLabel,
+  sameName,
+  saysLabels,
+  saysLabelsOf,
+} from "./labels";
+import {
+  type Count,
+  FLAGGED,
+  isLabelList,
+  type List,
+  listAt,
+  placeName,
+  SWEEP,
+  WAITING,
+} from "./lists";
 import { type Live, openLive } from "./live";
 import { type Browser, type Login, LoginEnded, openLogin } from "./login";
 import { createPace } from "./pace";
@@ -26,6 +62,8 @@ export interface Listed {
   name: string;
   /** How many threads its lists have. */
   counts: Count[];
+  /** The labels that people made, in the order of their names. */
+  labels: OwnLabel[];
   /** Its threads in the list that shows, or nothing if core hasn't given them yet. */
   page: Pick<ThreadPage, "threads" | "more"> | undefined;
   older: Older;
@@ -67,12 +105,14 @@ export interface LoggedIn {
   updating: boolean;
   /** What the user asked for that didn't happen. */
   problem: Told | undefined;
-  /** The last move, for as long as it can be undone. */
-  moved: Moved | undefined;
+  /** What the user did last, for as long as it can be undone. */
+  done: Done | undefined;
+  /** How many threads each label is on, by its ID, or that it couldn't be got. Core is asked only while it shows. */
+  onLabels: Record<string, number> | "failed" | undefined;
   /** The thread that shows in place of the list. */
   thread: OpenThread | undefined;
-  /** The place that the open thread is in. */
-  here: string | undefined;
+  /** The open thread as it is now, once core has given it. */
+  opened: Thread | undefined;
 }
 
 /** Something to tell the user, perhaps about a thread. */
@@ -81,12 +121,27 @@ export interface Told {
   subject?: string;
 }
 
-export interface Moved extends Told {
+export interface Done extends Told {
   /** Each line has another. */
   nth: number;
-  change: Change;
-  subject: string;
-  canUndo: boolean;
+  /** The thread that it was done to. */
+  at?: ThreadAddress;
+  /** If it can be undone. */
+  undo?: () => Promise<void>;
+}
+
+/** A thread that somebody chose in a list, as it is there. */
+export interface Chosen {
+  at: ThreadAddress;
+  thread: Thread;
+}
+
+/** What somebody chose in the list of labels of a thread, or of several. It has only what is to change. */
+export interface Picked {
+  putOn: string[];
+  takeOff: string[];
+  /** The names of labels to make, and put on. */
+  create: string[];
 }
 
 export type OpenThread = ThreadAddress &
@@ -147,9 +202,30 @@ export interface Session {
   move: (at: ThreadAddress, thread: Thread, place: string) => Promise<void>;
   /** Moves the open thread, and leaves it. */
   moveOpen: (place: string) => Promise<void>;
-  /** Moves the thread of the last move back to where it was. */
+  /** Puts the flag on the open thread, or takes it off. */
+  flag: () => Promise<void>;
+  /** Changes the labels of a thread, with new ones made first. */
+  label: (at: ThreadAddress, thread: Thread, picked: Picked) => Promise<void>;
+  /** Moves the chosen threads. */
+  moveAll: (chosen: Chosen[], place: string) => Promise<void>;
+  /** Puts the flag on them all, or takes it off if they all have it. */
+  flagAll: (chosen: Chosen[]) => Promise<void>;
+  /** Marks them all read, or unread if none is unread. */
+  readAll: (chosen: Chosen[]) => Promise<void>;
+  /** Changes the labels of the chosen threads, which are all of one account. */
+  labelAll: (chosen: Chosen[], picked: Picked) => Promise<void>;
+  /** Makes a label. It gives why it couldn't, if so. */
+  addLabel: (account: string, name: string) => Promise<string | undefined>;
+  renameLabel: (account: string, id: string, name: string) => Promise<string | undefined>;
+  /** Hides a label everywhere. It can be undone. */
+  deleteLabel: (account: string, label: LabelName) => Promise<void>;
+  /** Says whether the page shows how many threads each label is on. */
+  countLabels: (shows: boolean) => void;
+  /** Says what the user asked for and didn't happen. */
+  tell: (says: string) => void;
+  /** Takes back what the user did last. */
   undo: () => Promise<void>;
-  /** The time to undo the last move is over. */
+  /** The time to undo that is over. */
   forget: () => void;
   /** The user has seen what didn't happen. */
   dismiss: () => void;
@@ -168,6 +244,17 @@ const NOT_MOVED: Record<string, string> = {
   unsure: "Couldn’t reach jmail to move this",
 };
 
+/** The same of its labels. */
+const NOT_LABELLED: Record<string, string> = {
+  notFound: "This isn’t there any more, so its labels weren’t changed",
+  tooManyLabels: `A thread can have up to ${MOST_ON_THREAD} labels, so nothing was changed on this`,
+  unsure: "Couldn’t reach jmail to change the labels of this",
+  // The app sends only labels that it has, so one was deleted on another device.
+  wrong: "One of those labels isn’t there any more, so nothing was changed on this",
+};
+
+const notLabelled = (why: string) => NOT_LABELLED[why] ?? "Couldn’t change the labels of this";
+
 /** Decides which screen to show, from the login and what core says. */
 export function createSession(page: Document, browser: Browser): Session {
   const listeners = new Set<() => void>();
@@ -181,8 +268,13 @@ export function createSession(page: Document, browser: Browser): Session {
   const pace = createPace(() => refresh(true), shows, mostPages);
   const threadPace = createPace(getOpened, shows);
   /** Counts what began, for the whole screen and for each part of the mail. */
-  const turns = { screen: 0, again: 0, address: 0, list: 0 };
+  const turns = { screen: 0, again: 0, address: 0, list: 0, labels: 0 };
   const changes = openChanges();
+  const labels = openLabels(changes.tick);
+  /** The last change to the labels of each account, as they go to core one after the other. */
+  const queue = new Map<string, Promise<unknown>>();
+  /** Whether the page shows how many threads each label is on. */
+  let counting = false;
   /** The open thread, until it is marked read. It is held back while its newest message hides behind a warning. */
   let unmarked: { thread: ShownThread; held: boolean } | undefined;
 
@@ -190,6 +282,7 @@ export function createSession(page: Document, browser: Browser): Session {
     screen = next.name === "loggedIn" ? asSeen(next) : next;
     if (next.name === "loggedOut") {
       changes.clear();
+      labels.clear();
       // The next person here has no use for the address of a thread.
       browser.history.replaceState(null, "", "/");
     }
@@ -211,7 +304,7 @@ export function createSession(page: Document, browser: Browser): Session {
     const { given, asked, counted, lists, list, thread } = next;
     return {
       ...next,
-      accounts: given.map(({ id, name, counts, inbox }) => {
+      accounts: given.map(({ id, name, counts, inbox, labels: named }) => {
         // An account that is new has no earlier counts.
         const base = counted.given.find((one) => one.id === id);
         const came = base ? { ...base.inbox, asked: counted.asked } : { ...inbox, asked };
@@ -221,11 +314,12 @@ export function createSession(page: Document, browser: Browser): Session {
           id,
           name,
           counts: changes.counts(id, base ? base.counts : counts, came),
+          labels: labels.of(id, named, asked),
           page: pages && changes.list(id, list.id, joined(pages, held.asked)),
           older: next.older[id],
         };
       }),
-      here: thread?.state === "shown" ? asOpened(thread).place : undefined,
+      opened: thread?.state === "shown" ? asOpened(thread) : undefined,
     };
   }
 
@@ -254,14 +348,15 @@ export function createSession(page: Document, browser: Browser): Session {
 
   /**
    * Gets the counts again, once no change is on its way, if the last ones can't be used, or if a thread changed that
-   * they came without.
+   * they came without. While the page shows how many threads each label is on, it gets that again after any change.
    */
-  function settleCounts(): void {
+  function settleCounts(isAfterChange = true): void {
     if (screen.name !== "loggedIn" || !changes.quietSince(changes.tick())) {
       return;
     }
     const { counted, asked } = screen;
     if (
+      (counting && isAfterChange) ||
       counted.asked < asked ||
       counted.given.some(({ id, inbox }) => changes.guessed(id, { ...inbox, asked: counted.asked }))
     ) {
@@ -272,6 +367,34 @@ export function createSession(page: Document, browser: Browser): Session {
   /** The pages that there are of an account's list. */
   const pagesOf = (list: List, account: string): ThreadPage[] =>
     (screen.name === "loggedIn" && screen.lists[list.id]?.pages[account]) || [];
+
+  const labelsOf = (account: string): OwnLabel[] =>
+    (screen.name === "loggedIn" && screen.accounts.find(({ id }) => id === account)?.labels) || [];
+
+  /** Whether an account has a list. A label is of one account, and can be gone. */
+  const has = (account: string, list: List) =>
+    !isLabelList(list) || labelsOf(account).some(({ id }) => id === list.id);
+  const isThere = (list: List) =>
+    screen.name === "loggedIn" && screen.given.some(({ id }) => has(id, list));
+
+  /** A page of a list. If its label isn't there any more, that is what the page is to show, and there is nothing. */
+  async function getPage(
+    core: Core,
+    account: string,
+    list: List,
+    before?: string,
+  ): Promise<ThreadPage | undefined> {
+    try {
+      return await core.list(account, list.id, before);
+    } catch (error) {
+      if (!(error instanceof NotThere) || !isLabelList(list)) {
+        throw error;
+      }
+      labels.gone(account, list.id);
+      redraw();
+      return undefined;
+    }
+  }
 
   /** How many calls it takes to get the list that shows again. */
   function mostPages(): number {
@@ -301,20 +424,23 @@ export function createSession(page: Document, browser: Browser): Session {
     for (const { id, inbox } of first?.given ?? []) {
       pages[id] = [inbox];
     }
-    const ids = (first?.given ?? screen.given).map(({ id }) => id);
+    const ids = (first?.given ?? screen.given).map(({ id }) => id).filter((id) => has(id, list));
     const isShort = (id: string) => {
       const got = pages[id];
       return !got || (got.at(-1)?.next !== undefined && size(got) < size(pagesOf(list, id)));
     };
+    let isGone = false;
     // Somebody can get more of what there is meanwhile.
     for (let short = ids.filter(isShort); short.length > 0; short = ids.filter(isShort)) {
       await Promise.all(
         short.map(async (id) => {
           const got = pages[id] ?? [];
-          pages[id] = [...got, await core.list(id, list.id, got.at(-1)?.next)];
+          const came = await getPage(core, id, list, got.at(-1)?.next);
+          isGone ||= !came;
+          pages[id] = came ? [...got, came] : got;
         }),
       );
-      if (turn !== turns.screen) {
+      if (turn !== turns.screen || isGone) {
         return;
       }
     }
@@ -350,10 +476,10 @@ export function createSession(page: Document, browser: Browser): Session {
         if (next === undefined) {
           break;
         }
-        const got = await core.list(account, list.id, next);
+        const got = await getPage(core, account, list, next);
         const mail = now();
         const held = mail?.lists[list.id];
-        if (!held) {
+        if (!got || !held) {
           return;
         }
         // If the list was got again meanwhile, it may end somewhere else.
@@ -458,9 +584,10 @@ export function createSession(page: Document, browser: Browser): Session {
           accounts: [],
           updating: true,
           problem: undefined,
-          moved: undefined,
+          done: undefined,
+          onLabels: undefined,
           thread: undefined,
-          here: undefined,
+          opened: undefined,
         };
         if (show(mail)) {
           await arrive();
@@ -493,23 +620,66 @@ export function createSession(page: Document, browser: Browser): Session {
     }
     const { core } = jmail;
     const { list, thread } = screen;
+    const wasThere = isThere(list);
     const { show, fail } = beginPart("again");
+    const getSweep = async () => {
+      const startup = await getStartup(core);
+      const isShown = show(startup);
+      settleCounts(false);
+      if (isShown) {
+        await getList(core, SWEEP, startup);
+      }
+      // A label that was made on another device, or is back.
+      if (isShown && !thread && !wasThere && isThere(list)) {
+        await getList(core, list);
+      }
+    };
     if (!quietly) {
       show({ ...fresh(), refreshing: true, problem: undefined });
     }
     try {
       await Promise.all([
-        getStartup(core).then((startup) => {
-          const isShown = show(startup);
-          settleCounts();
-          return isShown ? getList(core, SWEEP, startup) : undefined;
-        }),
+        getSweep(),
         // Sweep came with the accounts, or its first page did. Behind an open thread, a list is got when the user comes back to it.
-        !thread && list !== SWEEP && getList(core, list),
+        !thread && list !== SWEEP && wasThere && getList(core, list),
+        counting && getOnLabels(),
       ]);
       show(fresh());
     } catch (error) {
       fail(error, { ...fresh(), failed: list.id });
+    }
+  }
+
+  /** Gets how many threads each label is on. */
+  async function getOnLabels(): Promise<void> {
+    if (screen.name !== "loggedIn" || !jmail) {
+      return;
+    }
+    const { core } = jmail;
+    turns.labels += 1;
+    const mine = { ...turns };
+    const show = (onLabels: LoggedIn["onLabels"]) => {
+      if (
+        mine.screen === turns.screen &&
+        mine.labels === turns.labels &&
+        screen.name === "loggedIn"
+      ) {
+        put({ ...screen, onLabels });
+      }
+    };
+    try {
+      const all = await Promise.all(screen.given.map(({ id }) => core.labels(id)));
+      show(Object.fromEntries(all.flat().map(({ id, total }) => [id, total])));
+    } catch (error) {
+      endIfRefused(error, mine.screen);
+      show("failed");
+    }
+  }
+
+  function countLabels(isShown: boolean): void {
+    counting = isShown;
+    if (isShown) {
+      void getOnLabels();
     }
   }
 
@@ -565,7 +735,7 @@ export function createSession(page: Document, browser: Browser): Session {
     threadPace.stop();
     const list = listAt(at ? browser.history.state : pathname) ?? SWEEP;
     const waiting = WAITING.lists.includes(list) ? list : screen.waiting;
-    if (list !== screen.list) {
+    if (list.id !== screen.list.id) {
       leaveList(screen);
     }
     if (!at) {
@@ -712,43 +882,126 @@ export function createSession(page: Document, browser: Browser): Session {
   }
 
   /**
-   * Changes a thread, and shows it at once. Then it shows what core answers, or if that is nothing, the thread as it
-   * was. Changes to one thread go to core one after the other. It gives why core didn't do it, if so.
+   * Changes some threads of one account in one request, and shows it at once. Then it shows what core answers, or for
+   * each that has no answer, the thread as it was. Changes to one thread go to core one after the other. `undone` has
+   * the changes that these take back, and what `ready` does comes before they are sent. It gives why core didn't do
+   * each of them, if so.
    */
-  async function changeThread(change: Change, undone?: Change): Promise<string | undefined> {
+  async function changeThreads(
+    account: string,
+    together: Change[],
+    { undone = [], ready }: { undone?: Change[]; ready?: () => Promise<void> } = {},
+  ): Promise<(string | undefined)[]> {
     if (!jmail) {
-      return "failed";
+      return together.map(() => "failed");
     }
     const { core } = jmail;
-    const { at, shown } = change;
     const turn = turns.screen;
-    const before = changes.before(at)?.sent;
+    const before = together.flatMap(({ at }) => changes.before(at)?.sent ?? []);
     const send = async () => {
-      // The user knows of no more than core's answer to the move that this undoes. If it didn't happen, there is
-      // nothing to undo.
-      const known = undone ? (changes.answered(at) ?? shown) : shown;
-      change.result = undone?.result?.problem
-        ? undone.result
-        : await core.modify(at.account, toSend(change, known));
-      return change.result;
+      await Promise.allSettled(before);
+      await ready?.();
+      const wanted: ThreadChange[] = [];
+      for (const change of together) {
+        const { at, shown, what } = change;
+        const back = undone.find(isAt(at));
+        if (back?.result && isUnmoved(back)) {
+          // It didn't happen, so there is nothing to undo.
+          change.result = back.result;
+        } else if (!isEmpty(what)) {
+          // The user knows of no more than core's answer to the change that this undoes.
+          wanted.push(toSend(change, back ? (changes.answered(at) ?? shown) : shown));
+        }
+      }
+      if (wanted.length === 0) {
+        return;
+      }
+      for (const result of await core.modify(account, wanted)) {
+        const change = together.find(({ at }) => at.thread === result.id);
+        if (change) {
+          change.result = result;
+        }
+      }
     };
-    change.sent = before ? before.then(send, send) : send();
-    changes.begin(change);
+    const sent = send();
+    for (const change of together) {
+      change.sent = sent;
+    }
+    changes.begin(together);
     redraw();
-    let why: string | undefined;
+    let trouble: string | undefined;
     try {
-      ({ problem: why } = await change.sent);
+      await sent;
     } catch (error) {
-      why = error instanceof Unsure ? "unsure" : "failed";
+      trouble = troubleOf(error);
       endIfRefused(error, turn);
     }
     if (screen.name !== "loggedOut") {
-      changes.end(change);
+      changes.end(together);
     }
     redraw();
     settleCounts();
-    return why;
+    if (trouble !== undefined && together.length > 1) {
+      // Core may have done some of them.
+      pace.changed();
+    }
+    return together.map(({ result }) => trouble ?? result?.problem);
   }
+
+  /** Does something to a thread and says so, or says why it didn't happen. */
+  async function act({
+    change,
+    undone,
+    ready,
+    line,
+    notDone,
+  }: {
+    change: Change;
+    /** The change that this takes back. */
+    undone?: Change;
+    ready?: () => Promise<void>;
+    /** What to say, from the thread as it is then. */
+    line: (now: Thread) => Omit<Done, "nth" | "at"> | undefined;
+    /** What to say of a thread that didn't change, by what core or the app calls the reason. */
+    notDone: (why: string) => string;
+  }): Promise<void> {
+    if (screen.name !== "loggedIn") {
+      return;
+    }
+    const turn = turns.screen;
+    const { at, shown } = change;
+    const say = (now: Thread): Done | undefined => {
+      const told = line(now);
+      return told && { ...told, nth: changes.tick(), at };
+    };
+    const sending = changeThreads(at.account, [change], {
+      ...(undone && { undone: [undone] }),
+      ...(ready && { ready }),
+    });
+    const mine = say(changes.thread(at, shown, 0));
+    put({ ...screen, done: mine ?? screen.done, problem: undefined });
+    const [why] = await sending;
+    if (turn !== turns.screen || screen.name !== "loggedIn") {
+      return;
+    }
+    const isLast = mine !== undefined && screen.done === mine;
+    if (why === undefined) {
+      const { thread } = change.result ?? {};
+      if (isLast) {
+        put({ ...screen, done: thread && say(thread) });
+      }
+      return;
+    }
+    put({
+      ...screen,
+      done: isLast ? undefined : screen.done,
+      // If the user has changed it again, that counts, and what becomes of it is still to come.
+      problem: changes.before(at) ? screen.problem : { says: notDone(why), subject: shown.subject },
+    });
+  }
+
+  const isOpenTo = (id: string) =>
+    screen.name === "loggedIn" && screen.places.some((one) => one.id === id && one.canMoveTo);
 
   /** Moves a thread, and says so. With `undone`, that is the move that this takes back. */
   async function move(
@@ -757,42 +1010,17 @@ export function createSession(page: Document, browser: Browser): Session {
     place: string,
     undone?: Change,
   ): Promise<void> {
-    if (screen.name !== "loggedIn") {
-      return;
-    }
-    const turn = turns.screen;
     const change: Change = { at, what: { place }, shown };
-    const { places } = screen;
-    const line = (now: Thread): Moved => ({
-      nth: changes.tick(),
+    const back = () => move(at, changes.thread(at, shown, 0), shown.place, change);
+    await act({
       change,
-      says: whereTo(shown, place, now, undone !== undefined),
-      subject: shown.subject,
-      canUndo:
-        !undone &&
-        now.place !== shown.place &&
-        places.some(({ id, canMoveTo }) => id === shown.place && canMoveTo),
-    });
-    const done = changeThread(change, undone);
-    put({ ...screen, moved: line({ ...shown, place }), problem: undefined });
-    const why = await done;
-    if (turn !== turns.screen || screen.name !== "loggedIn") {
-      return;
-    }
-    const isLast = screen.moved?.change === change;
-    if (why === undefined) {
-      if (isLast && change.result?.thread) {
-        put({ ...screen, moved: line(change.result.thread) });
-      }
-      return;
-    }
-    put({
-      ...screen,
-      moved: isLast ? undefined : screen.moved,
-      // If the user has changed it again, that counts, and what becomes of it is still to come.
-      problem: changes.before(at)
-        ? screen.problem
-        : { says: NOT_MOVED[why] ?? "Couldn’t move this", subject: shown.subject },
+      ...(undone && { undone }),
+      line: (now) => ({
+        says: whereTo(shown, place, now, undone !== undefined),
+        subject: shown.subject,
+        ...(!undone && now.place !== shown.place && isOpenTo(shown.place) && { undo: back }),
+      }),
+      notDone: (why) => NOT_MOVED[why] ?? "Couldn’t move this",
     });
   }
 
@@ -806,17 +1034,428 @@ export function createSession(page: Document, browser: Browser): Session {
     }
   }
 
+  /** The button says what it did, so there is no line for it. */
+  async function flag(): Promise<void> {
+    const now = opened();
+    if (now) {
+      const { account, thread } = now;
+      const shown = asOpened(now);
+      const isOn = isFlagged(shown);
+      await act({
+        change: {
+          at: { account, thread },
+          what: isOn ? { takeOff: [FLAGGED.id] } : { putOn: [FLAGGED.id] },
+          shown,
+        },
+        line: () => undefined,
+        notDone: () => (isOn ? "Couldn’t take the flag off this" : "Couldn’t flag this"),
+      });
+    }
+  }
+
+  async function label(
+    at: ThreadAddress,
+    shown: Thread,
+    { putOn, takeOff, create }: Picked,
+  ): Promise<void> {
+    const { names, fresh: made, ready: making } = makeLabels(at.account, create);
+    const change: Change = {
+      at,
+      what: { putOn: [...putOn, ...made], takeOff },
+      shown,
+    };
+    if (isEmpty(change.what)) {
+      return;
+    }
+    const ready = async () => {
+      const ids = await making();
+      change.what = { putOn: [...putOn, ...ids], takeOff };
+      redraw();
+    };
+    const said = (what: What) => {
+      const says = saysLabels(what, names);
+      return says === undefined ? undefined : { says };
+    };
+    const takeBack = async () => {
+      const back: Change = {
+        at,
+        what: opposite(change.what),
+        shown: changes.thread(at, shown, 0),
+      };
+      await act({
+        change: back,
+        undone: change,
+        // A new label has its ID only once that change is over.
+        ready: async () => {
+          back.what = opposite(change.what);
+        },
+        line: () => said(back.what),
+        notDone: notLabelled,
+      });
+    };
+    await act({
+      change,
+      ...(made.length > 0 && { ready }),
+      line: () => {
+        const line = said(change.what);
+        return line && { ...line, undo: takeBack };
+      },
+      notDone: notLabelled,
+    });
+  }
+
+  /**
+   * Does something to the chosen threads, with one request for each account, and says so in one line. The line also says
+   * how many core didn't do it to, and why. "Undo" takes it back for those that changed, each to what it was itself.
+   */
+  async function actOnAll({
+    together,
+    undone = [],
+    ready,
+    line,
+  }: {
+    together: Change[];
+    /** The changes that these take back. */
+    undone?: Change[];
+    ready?: () => Promise<void>;
+    /** What to say of those that it was done to. */
+    line: Line;
+  }): Promise<void> {
+    const [first] = together;
+    if (screen.name !== "loggedIn" || !first) {
+      return;
+    }
+    const turn = turns.screen;
+    const isOne = together.length === 1;
+    /** `done` has what was done as asked, and `more` says the rest. */
+    const say = (done: Change[], more: string[], changedOnes: Change[]): Done => ({
+      ...(more.length === 0
+        ? line(done, isOne)
+        : { says: [...(done.length > 0 ? [line(done, false).says] : []), ...more].join(". ") }),
+      nth: changes.tick(),
+      at: first.at,
+      ...(undone.length === 0 &&
+        changedOnes.some(canUndo) && { undo: () => undoAll(changedOnes.filter(canUndo), line) }),
+    });
+    const accounts = [...new Set(together.map(({ at }) => at.account))];
+    const sending = Promise.all(
+      accounts.map(async (account) => {
+        const those = together.filter(({ at }) => at.account === account);
+        const whys = await changeThreads(account, those, { undone, ...(ready && { ready }) });
+        return those.map((change, nth) => ({ change, why: whys[nth] }));
+      }),
+    );
+    const mine = say(together, [], together);
+    put({ ...screen, done: mine, problem: undefined });
+    const answers = (await sending).flat();
+    if (turn !== turns.screen || screen.name !== "loggedIn") {
+      return;
+    }
+    const wanted = answers.filter(({ change }) => {
+      const before = undone.find(isAt(change.at));
+      // A label that couldn't be made may have left nothing to do.
+      return !(before && isUnmoved(before)) && !isEmpty(change.what);
+    });
+    const isDone = wanted.filter(({ change, why }) => why === undefined && isAsAsked(change));
+    const others = wanted.filter(
+      // If the user has changed it again, that counts, and what becomes of it is still to come.
+      (one) => !isDone.includes(one) && !changes.before(one.change.at),
+    );
+    const stayed = saysStayed(others);
+    const changedOnes = wanted
+      .filter(({ change, why }) => why === undefined && !isUnmoved(change))
+      .map(({ change }) => change);
+    const isLast = screen.done === mine;
+    if (isLast && changedOnes.length > 0) {
+      const now = say(
+        isDone.map(({ change }) => change),
+        stayed,
+        changedOnes,
+      );
+      put({ ...screen, done: now.says === mine.says ? mine : now });
+      return;
+    }
+    put({
+      ...screen,
+      done: isLast ? undefined : screen.done,
+      problem: stayed.length > 0 ? { says: stayed.join(". ") } : screen.problem,
+    });
+  }
+
+  const canUndo = ({ what, shown }: Change) => what.place === undefined || isOpenTo(shown.place);
+
+  async function undoAll(done: Change[], line: Line): Promise<void> {
+    const backs = done.map((change) => ({
+      change,
+      back: {
+        at: change.at,
+        what: reversed(change),
+        shown: changes.thread(change.at, change.shown, 0),
+      },
+    }));
+    await actOnAll({
+      together: backs.map(({ back }) => back),
+      undone: done,
+      // A new label has its ID only once that change is over.
+      ready: async () => {
+        for (const { change, back } of backs) {
+          back.what = reversed(change);
+        }
+      },
+      line,
+    });
+  }
+
+  async function moveAll(chosen: Chosen[], place: string): Promise<void> {
+    const [first, ...rest] = chosen.filter(({ thread }) => thread.place !== place);
+    if (first && rest.length === 0) {
+      await move(first.at, first.thread, place);
+    } else if (first) {
+      await actOnAll({
+        together: [first, ...rest].map(({ at, thread }) => ({
+          at,
+          what: { place },
+          shown: thread,
+        })),
+        line: named((done, number) => {
+          const places = new Set(done.map(({ what }) => what.place ?? ""));
+          const [to = ""] = places;
+          // Only what is taken back can go to more than one place.
+          return places.size > 1
+            ? `Moved${number} back`
+            : `Moved${number}${to === place ? "" : " back"} to ${placeName(to) ?? "another place"}`;
+        }),
+      });
+    }
+  }
+
+  async function flagAll(chosen: Chosen[]): Promise<void> {
+    const without = chosen.filter(({ thread }) => !isFlagged(thread));
+    const what = without.length > 0 ? { putOn: [FLAGGED.id] } : { takeOff: [FLAGGED.id] };
+    await actOnAll({
+      together: (without.length > 0 ? without : chosen).map(({ at, thread }) => ({
+        at,
+        what,
+        shown: thread,
+      })),
+      line: named(([one], number) =>
+        one?.what.putOn?.length ? `Flagged${number}` : `Took the flag off${number}`,
+      ),
+    });
+  }
+
+  async function readAll(chosen: Chosen[]): Promise<void> {
+    const unread = chosen.filter(({ thread }) => thread.unread);
+    const read = unread.length > 0;
+    await actOnAll({
+      together: (read ? unread : chosen).map(({ at, thread }) => ({
+        at,
+        what: { read },
+        shown: thread,
+      })),
+      line: named(([one], number) => `Marked${number} ${one?.what.read ? "read" : "unread"}`),
+    });
+  }
+
+  async function labelAll(chosen: Chosen[], picked: Picked): Promise<void> {
+    const [first, ...rest] = chosen;
+    if (!first) {
+      return;
+    }
+    if (rest.length === 0) {
+      await label(first.at, first.thread, picked);
+      return;
+    }
+    const { account } = first.at;
+    const { names, fresh: made, ready } = makeLabels(account, picked.create);
+    /** Only what isn't so already, so that "Undo" leaves the rest alone. */
+    const whatFor = (thread: Thread, more: string[]): What => {
+      const had = new Set(thread.labels.map(({ id }) => id));
+      return {
+        putOn: [...picked.putOn.filter((id) => !had.has(id)), ...more],
+        takeOff: picked.takeOff.filter((id) => had.has(id)),
+      };
+    };
+    const together = chosen
+      .map(({ at, thread }): Change => ({ at, what: whatFor(thread, made), shown: thread }))
+      .filter(({ what }) => !isEmpty(what));
+    await actOnAll({
+      together,
+      ...(made.length > 0 && {
+        ready: async () => {
+          const ids = await ready();
+          for (const change of together) {
+            change.what = whatFor(change.shown, ids);
+          }
+          redraw();
+        },
+      }),
+      line: (done) => {
+        const putOn = [...new Set(done.flatMap(({ what }) => what.putOn ?? []))];
+        const takeOff = [...new Set(done.flatMap(({ what }) => what.takeOff ?? []))];
+        return { says: saysLabelsOf(done.length, { putOn, takeOff }, names) };
+      },
+    });
+  }
+
+  /** Makes labels. Core gives each its ID, so until then it shows with one of the app's own. */
+  function makeLabels(account: string, create: string[]) {
+    const names = new Map(labelsOf(account).map(({ id, name }) => [id, name]));
+    const making = create.map((name) => {
+      const id = newId();
+      names.set(id, name);
+      return { id, name, made: makeLabel(account, id, name) };
+    });
+    /** Waits for core, and gives the IDs of those that it made. It says why if it didn't make one. */
+    const ready = async (): Promise<string[]> => {
+      const made = await Promise.all(making.map((one) => one.made));
+      const ids: string[] = [];
+      for (const [nth, { id, why }] of made.entries()) {
+        if (id !== undefined) {
+          names.set(id, making[nth]?.name ?? "");
+          ids.push(id);
+        } else if (screen.name === "loggedIn") {
+          put({ ...screen, problem: { says: why ?? "" } });
+        }
+      }
+      return ids;
+    };
+    return { names, fresh: making.map(({ id }) => id), ready };
+  }
+
+  /** Changes a label, and shows it at once, as `changeThreads` does. It gives the label's ID, or why it didn't happen. */
+  async function changeLabel(
+    change: LabelChange,
+    called: string,
+    send: (core: Core) => Promise<LabelName | undefined>,
+  ): Promise<{ id?: string; why?: string }> {
+    if (!jmail) {
+      return { why: labelTrouble(undefined, called) };
+    }
+    const { core } = jmail;
+    const { account, id } = change;
+    const turn = turns.screen;
+    const before = queue.get(account);
+    const sent = (async () => {
+      await before;
+      return send(core);
+    })();
+    queue.set(
+      account,
+      sent.catch(() => undefined),
+    );
+    labels.begin(change);
+    redraw();
+    let now: Pick<LabelChange, "id" | "name"> | undefined;
+    let why: string | undefined;
+    try {
+      now = (await sent) ?? { id, name: undefined };
+    } catch (error) {
+      why = labelTrouble(error, called);
+      if (error instanceof NotThere) {
+        now = { id, name: undefined };
+      }
+      endIfRefused(error, turn);
+    }
+    if (screen.name !== "loggedOut") {
+      labels.end(change, now);
+    }
+    redraw();
+    settleCounts();
+    return why === undefined ? { id: now?.id ?? id } : { why };
+  }
+
+  const newId = () => `lb_new${changes.tick()}`;
+  const makeLabel = (account: string, id: string, name: string) =>
+    changeLabel({ account, id, name, isNew: true }, name, (core) =>
+      core.createLabel(account, name),
+    );
+
+  async function addLabel(account: string, name: string): Promise<string | undefined> {
+    const { why } = await makeLabel(account, newId(), name);
+    return why;
+  }
+
+  async function renameLabel(
+    account: string,
+    id: string,
+    name: string,
+  ): Promise<string | undefined> {
+    const { why } = await changeLabel({ account, id, name }, name, (core) =>
+      core.renameLabel(account, id, name),
+    );
+    return why;
+  }
+
+  /** Does something to a label and says so, or says why it didn't happen. */
+  async function actOnLabel(
+    line: Omit<Done, "nth">,
+    send: () => ReturnType<typeof changeLabel>,
+    notDone: (why: string) => string,
+  ): Promise<void> {
+    const turn = turns.screen;
+    const mine: Done = { ...line, nth: changes.tick() };
+    const sending = send();
+    show({ done: mine, problem: undefined });
+    const { why } = await sending;
+    if (why !== undefined && turn === turns.screen && screen.name === "loggedIn") {
+      show({
+        done: screen.done === mine ? undefined : screen.done,
+        problem: { says: notDone(why) },
+      });
+    }
+    function show(change: Pick<LoggedIn, "done" | "problem">): void {
+      if (screen.name === "loggedIn") {
+        put({ ...screen, ...change });
+      }
+    }
+  }
+
+  function deleteLabel(account: string, { id, name }: LabelName): Promise<void> {
+    return actOnLabel(
+      {
+        says: `Deleted the label “${name}”. No mail was deleted`,
+        undo: () => restoreLabel(account, { id, name }),
+      },
+      () =>
+        changeLabel({ account, id, name: undefined }, name, async (core) => {
+          await core.deleteLabel(account, id);
+          return undefined;
+        }),
+      (why) => `“${name}” wasn’t deleted. ${why}`,
+    );
+  }
+
+  async function restoreLabel(account: string, { id, name }: LabelName): Promise<void> {
+    const taken = `You have another label called “${name}” now, so the deleted one wasn’t brought back.`;
+    const isTaken = labelsOf(account).some((one) => one.id !== id && sameName(one.name, name));
+    if (isTaken && screen.name === "loggedIn") {
+      // The line stays, so it can still be undone once the other has a new name.
+      put({ ...screen, problem: { says: taken } });
+      return;
+    }
+    await actOnLabel(
+      { says: `Brought back the label “${name}”` },
+      () => changeLabel({ account, id, name }, name, (core) => core.restoreLabel(account, id)),
+      (why) => (why === alreadyHave(name) ? taken : `“${name}” wasn’t brought back. ${why}`),
+    );
+  }
+
   async function undo(): Promise<void> {
-    if (screen.name === "loggedIn" && screen.moved?.canUndo) {
-      const { change } = screen.moved;
-      const now = changes.thread(change.at, change.shown, 0);
-      await move(change.at, now, change.shown.place, change);
+    if (screen.name === "loggedIn") {
+      await screen.done?.undo?.();
     }
   }
 
   function forget(): void {
     if (screen.name === "loggedIn") {
-      put({ ...screen, moved: undefined });
+      put({ ...screen, done: undefined });
+    }
+  }
+
+  function tell(says: string): void {
+    if (screen.name === "loggedIn") {
+      put({ ...screen, problem: { says } });
     }
   }
 
@@ -841,9 +1480,11 @@ export function createSession(page: Document, browser: Browser): Session {
     }
   }
 
-  function changeOpen(shown: ShownThread, what: What): Promise<string | undefined> {
+  async function changeOpen(shown: ShownThread, what: What): Promise<string | undefined> {
     const { account, thread } = shown;
-    return changeThread({ at: { account, thread }, what, shown: asOpened(shown) });
+    const change = { at: { account, thread }, what, shown: asOpened(shown) };
+    const [why] = await changeThreads(account, [change]);
+    return why;
   }
 
   function trust(message: Message): void {
@@ -977,12 +1618,46 @@ export function createSession(page: Document, browser: Browser): Session {
     markUnread,
     move: (at, thread, place) => move(at, thread, place),
     moveOpen,
+    flag,
+    label,
+    moveAll,
+    flagAll,
+    readAll,
+    labelAll,
+    addLabel,
+    renameLabel,
+    deleteLabel,
+    countLabels,
+    tell,
     undo,
     forget,
     dismiss,
     logIn,
     logOut,
   };
+}
+
+/** Says what was done to some threads. `isOne` is whether it was never more than one, and not only one that core did. */
+type Line = (done: Change[], isOne: boolean) => Told;
+
+/** Says how many there were, or for one, its subject. */
+const named =
+  (says: (done: Change[], number: string) => string): Line =>
+  (done, isOne) => ({
+    says: says(done, isOne ? "" : ` ${done.length}`),
+    ...(isOne && done[0] && { subject: done[0].shown.subject }),
+  });
+
+/** Whether a change says nothing. */
+const isEmpty = ({ putOn = [], takeOff = [], place, read }: What) =>
+  putOn.length + takeOff.length === 0 && place === undefined && read === undefined;
+
+/** Why a call to core about threads failed, in a word. */
+function troubleOf(error: unknown): string {
+  if (error instanceof Wrong) {
+    return "wrong";
+  }
+  return error instanceof Unsure && !(error instanceof Busy) ? "unsure" : "failed";
 }
 
 /** For lists that have just come. */
@@ -996,9 +1671,52 @@ function whereTo(before: Thread, asked: string, now: Thread, back: boolean): str
   if (now.place === asked) {
     return `Moved ${back ? "back " : ""}to ${name}`;
   }
-  const isNewer = Date.parse(now.lastAt) > Date.parse(before.lastAt);
-  const why = isNewer ? "as something new came in" : "as your rules say";
-  return `${now.place === before.place ? "Still in" : "Moved to"} ${name}, ${why}`;
+  return `${now.place === before.place ? "Still in" : "Moved to"} ${name}, ${whyThere(before, now)}`;
+}
+
+/** Why core put a thread somewhere else. */
+const whyThere = (before: Thread, now: Thread) =>
+  Date.parse(now.lastAt) > Date.parse(before.lastAt)
+    ? "as something new came in"
+    : "as your rules say";
+
+/** Why some of several threads didn't change, by what core or the app calls it. */
+const STAYED: Record<string, (number: number) => string> = {
+  conflict: (number) => `${number} stayed, as new mail came in`,
+  notFound: (number) => `${number} ${number === 1 ? "isn’t" : "aren’t"} there any more`,
+  tooManyLabels: (number) =>
+    `${number} stayed, as a thread can have up to ${MOST_ON_THREAD} labels`,
+  wrong: (number) => `${number} stayed, as one of those labels isn’t there any more`,
+  // Core saves many in several steps, so nobody knows until the list comes again.
+  unsure: (number) => `${number} may not have changed, as jmail can’t be reached`,
+  failed: (number) => `${number} may not have changed, as something went wrong`,
+};
+
+/** How many threads core didn't do it to, for each reason. */
+function saysStayed(answers: { change: Change; why: string | undefined }[]): string[] {
+  const numbers = new Map<string, number>();
+  const says = new Map<string, (number: number) => string>();
+  for (const { change, why } of answers) {
+    const { shown, what, result } = change;
+    const now = result?.thread;
+    let key = why ?? "failed";
+    let say = STAYED[key] ?? STAYED["failed"];
+    if (why === undefined && now && what.place !== undefined) {
+      const reason = whyThere(shown, now);
+      const to =
+        now.place === shown.place ? "stayed" : `went to ${placeName(now.place) ?? "another place"}`;
+      key = `${to}, ${reason}`;
+      say = (number) => `${number} ${key}`;
+    } else if (why === undefined && what.read === false) {
+      key = "only sent";
+      say = (number) => `${number} stayed read, as nobody has written back`;
+    }
+    numbers.set(key, (numbers.get(key) ?? 0) + 1);
+    if (say) {
+      says.set(key, say);
+    }
+  }
+  return [...numbers].map(([key, number]) => says.get(key)?.(number) ?? "");
 }
 
 /**

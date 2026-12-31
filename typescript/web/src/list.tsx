@@ -1,9 +1,20 @@
-import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState } from "react";
+import {
+  type ReactNode,
+  useCallback,
+  useEffect,
+  useId,
+  useLayoutEffect,
+  useRef,
+  useState,
+} from "react";
 import { type ThreadAddress, threadPath } from "./address";
+import { ChooseBar, useChoosing, whyNotAll } from "./choose";
 import type { Thread } from "./core";
 import { shortTime } from "./dates";
 import { Icon } from "./icons";
-import { EVERYTHING, type List, placeName, sumOf, TABS, WAITING } from "./lists";
+import { CardLabels } from "./label";
+import { isFlagged, labelsOn, listName, type OwnLabel } from "./labels";
+import { EVERYTHING, isLabelList, type List, placeName, sumOf, tabOf, WAITING } from "./lists";
 import { Boxes } from "./move";
 import { shownName, visible } from "./names";
 import {
@@ -17,7 +28,8 @@ import {
   Subject,
   useDismiss,
 } from "./parts";
-import type { Listed } from "./session";
+import { PickLabels } from "./pick";
+import type { Chosen, Listed, Session } from "./session";
 import { type Sliding, useSwipe } from "./swipe";
 
 /** Where the user left a list. */
@@ -53,6 +65,9 @@ export function ListPage({
   failed,
   canMoveTo,
   left,
+  menu,
+  many,
+  onManage,
   onGo,
   onMove,
   onOlder,
@@ -68,6 +83,12 @@ export function ListPage({
   /** The places that core can move a thread to. */
   canMoveTo: ReadonlySet<string>;
   left: Left;
+  /** What is after the parts of Everything. */
+  menu?: ReactNode;
+  /** What can be done with several threads. */
+  many: Pick<Session, "moveAll" | "flagAll" | "readAll" | "labelAll" | "tell">;
+  /** The user wants to change the labels themselves, of an account. */
+  onManage: (account: string) => void;
   onGo: (path: string) => void;
   onMove: (at: ThreadAddress, thread: Thread, place: string) => void;
   /** The user wants older threads of an account. */
@@ -79,17 +100,35 @@ export function ListPage({
   /** The path of the thread whose row of places is open. */
   const [moving, setMoving] = useState<string>();
   const close = useCallback(() => setMoving(undefined), []);
-  const sliding = useSwipe(main, moving, setMoving);
+  // A label is of one account.
+  const having = isLabelList(list)
+    ? accounts.filter(({ labels }) => labels.some(({ id }) => id === list.id))
+    : accounts;
+  const all = having.flatMap(({ id, page }) =>
+    (page?.threads ?? []).map((thread): Chosen => ({
+      at: { account: id, thread: thread.id },
+      thread,
+    })),
+  );
+  const choosing = useChoosing(all);
+  const { chosen, end } = choosing;
+  const isChoosing = chosen.length > 0;
+  const chosenPaths = new Set(chosen.map(({ at }) => threadPath(at)));
+  const [isLabelling, setLabelling] = useState(false);
+  if (isLabelling && !isChoosing) {
+    setLabelling(false);
+  }
+  const sliding = useSwipe(main, moving, setMoving, isChoosing);
 
   /** The thread that the user was at, or if it is gone, the one that is in its spot now. */
   const refocus = useCallback(
     (options?: FocusOptions) => {
       const { path, nth } = left.get();
       left.set({ wanted: false });
-      const links = threadLinks(main.current);
-      const own = links.find((link) => link.getAttribute("href") === path);
-      const next = nth === undefined ? undefined : links[Math.min(nth, links.length - 1)];
-      (own ?? next ?? heading.current)?.focus(options);
+      const rows = rowsIn(main.current);
+      const own = rows.find((row) => row.dataset["path"] === path);
+      const next = nth === undefined ? undefined : rows[Math.min(nth, rows.length - 1)];
+      (toFocus(own ?? next) ?? heading.current)?.focus(options);
     },
     [left],
   );
@@ -107,18 +146,36 @@ export function ListPage({
       refocus();
     }
   });
-  const leaveAt = (path: string, wanted: boolean) => {
-    const nth = threadLinks(main.current).findIndex((link) => link.getAttribute("href") === path);
-    left.set({ path, nth, wanted });
+  /** `going` are the threads that may leave the list with it. */
+  const leaveAt = (path: string, wanted: boolean, going?: ReadonlySet<string>) => {
+    const paths = all.map(({ at }) => threadPath(at));
+    const staying = paths.slice(0, paths.indexOf(path)).filter((one) => !going?.has(one));
+    left.set({ path, nth: staying.length, wanted });
   };
+  // What had the focus may have gone with the bar, or with the threads.
+  const wasChoosing = useRef(false);
+  useLayoutEffect(() => {
+    if (wasChoosing.current && !isChoosing && document.activeElement === document.body) {
+      refocus({ preventScroll: true });
+    }
+    wasChoosing.current = isChoosing;
+  }, [isChoosing, refocus]);
 
-  const isEverything = EVERYTHING.lists.includes(list);
+  const tab = tabOf(list);
+  const isEverything = tab === EVERYTHING;
   const row = {
     now,
     moving,
     sliding,
     canMoveTo,
     saysWhere: isEverything,
+    chosen: isChoosing ? chosenPaths : undefined,
+    isFull: choosing.isFull,
+    onChoose: (path: string) => {
+      close();
+      left.set({ path });
+      choosing.toggle(path);
+    },
     onToggle: (path: string) => setMoving(moving === path ? undefined : path),
     onClose: close,
     onOpen: (path: string) => {
@@ -132,57 +189,122 @@ export function ListPage({
     },
   };
   // With several accounts, nobody would ever get past the first.
-  const more = { onOlder, olderByItself: accounts.length === 1 };
-  const tab = TABS.find(({ lists }) => lists.includes(list));
+  const more = { onOlder, olderByItself: having.length === 1 };
   const counts = accounts.flatMap((account) => account.counts);
-  const isHere = accounts.some(({ page }) => page);
+  const isHere = having.some(({ page }) => page);
+  const name = listName(
+    list,
+    having.flatMap(({ labels }) => labels),
+  );
+  const isMore = having.some(({ page }) => page?.more);
+  const [first] = chosen;
+  const isOfOne = chosen.every(({ at }) => at.account === first?.at.account);
+  const labelled = having.find(({ id }) => id === first?.at.account);
+  const moveAll = (place: string) => {
+    leaveAt(left.get().path ?? "", true, chosenPaths);
+    end();
+    void many.moveAll(chosen, place);
+  };
   return (
-    <main className={isEverything ? "page everything" : "page"} ref={main}>
-      <h1 className="unseen" ref={heading} tabIndex={-1}>
-        {list.name}
-      </h1>
-      {tab && tab.lists.length > 1 && (
-        <nav className={tab === WAITING ? "parts" : "places"} aria-label={tab.name}>
-          {tab.lists.map((one) => (
-            <Link
-              key={one.id}
-              to={one.path}
-              current={one === list ? "page" : undefined}
-              onPress={() => onGo(one.path)}
-            >
-              {/* The tab has its name already. */}
-              {one.name === tab.name ? "All" : one.name}
-              <HowMany count={sumOf(counts, [one])} />
-            </Link>
+    <>
+      <main className={isEverything ? "page everything" : "page"} ref={main}>
+        <h1 className="unseen" ref={heading} tabIndex={-1}>
+          {name}
+        </h1>
+        {tab && tab.lists.length > 1 && (
+          <nav className={tab === WAITING ? "parts" : "places"} aria-label={tab.name}>
+            {tab.lists.map((one) => (
+              <Link
+                key={one.id}
+                to={one.path}
+                current={one === list ? "page" : undefined}
+                onPress={() => onGo(one.path)}
+              >
+                {/* The tab has its name already. */}
+                {one.name === tab.name ? "All" : one.name}
+                <HowMany count={sumOf(counts, [one])} />
+              </Link>
+            ))}
+            {isEverything && menu}
+          </nav>
+        )}
+        {failed && isHere && (
+          <p className="notice" role="alert">
+            Couldn’t refresh. This is the list as it was.
+          </p>
+        )}
+        {having.length === 0 && (
+          <p className="aside" role="alert">
+            This label isn’t there any more.
+          </p>
+        )}
+        {having.length > 0 &&
+          !isHere &&
+          (failed && !refreshing ? (
+            <Failed what="Couldn’t get this list." onAgain={onAgain} />
+          ) : (
+            <output>Loading…</output>
           ))}
-        </nav>
+        {isHere &&
+          (having.length === 1
+            ? having.map((account) => (
+                <Threads key={account.id} account={account} {...row} {...more} />
+              ))
+            : having.map((account) => (
+                <Named key={account.id} account={account} list={list} {...row} {...more} />
+              )))}
+      </main>
+      {/* It is always there, as a screen reader says only what changes in it. */}
+      <p className="unseen" aria-live="polite">
+        {isChoosing &&
+          [`${chosen.length} chosen`, whyNotAll(chosen.length, all.length, isMore)]
+            .filter(Boolean)
+            .join(". ")}
+      </p>
+      {isChoosing && (
+        <ChooseBar
+          chosen={chosen}
+          all={all.length}
+          more={isMore}
+          canMoveTo={canMoveTo}
+          onAll={choosing.chooseAll}
+          onEnd={end}
+          onMove={moveAll}
+          onLabel={() => {
+            if (isOfOne) {
+              setLabelling(true);
+            } else {
+              many.tell(
+                "Each account has labels of its own. Choose threads of only one to label them.",
+              );
+            }
+          }}
+          onFlag={() => void many.flagAll(chosen)}
+          onRead={() => void many.readAll(chosen)}
+        />
       )}
-      {failed && isHere && (
-        <p className="notice" role="alert">
-          Couldn’t refresh. This is the list as it was.
-        </p>
+      {isLabelling && labelled && (
+        <PickLabels
+          labels={labelled.labels}
+          threads={chosen.map(({ thread }) => thread)}
+          onPicked={(picked) => void many.labelAll(chosen, picked)}
+          onManage={() => {
+            setLabelling(false);
+            onManage(labelled.id);
+          }}
+          onClose={() => setLabelling(false)}
+        />
       )}
-      {!isHere &&
-        (failed && !refreshing ? (
-          <Failed what="Couldn’t get this list." onAgain={onAgain} />
-        ) : (
-          <output>Loading…</output>
-        ))}
-      {isHere &&
-        (accounts.length === 1
-          ? accounts.map((account) => (
-              <Threads key={account.id} account={account} {...row} {...more} />
-            ))
-          : accounts.map((account) => (
-              <Named key={account.id} account={account} list={list} {...row} {...more} />
-            )))}
-    </main>
+    </>
   );
 }
 
-const threadLinks = (within: HTMLElement | null) => [
-  ...(within?.querySelectorAll<HTMLElement>("a.thread") ?? []),
+const rowsIn = (within: HTMLElement | null) => [
+  ...(within?.querySelectorAll<HTMLElement>(".row") ?? []),
 ];
+/** What opens a thread, or while the user chooses, what chooses it. */
+const toFocus = (row: HTMLElement | undefined) =>
+  row?.querySelector<HTMLElement>("a.thread") ?? row?.querySelector<HTMLElement>(".pick");
 
 /** What each row needs, whichever thread it has. */
 interface RowNeeds {
@@ -192,6 +314,11 @@ interface RowNeeds {
   canMoveTo: ReadonlySet<string>;
   /** Whether each thread says which place it is in. */
   saysWhere: boolean;
+  /** The paths of the chosen threads, while the user chooses. */
+  chosen: ReadonlySet<string> | undefined;
+  /** No more can be chosen. */
+  isFull: boolean;
+  onChoose: (path: string) => void;
   onToggle: (path: string) => void;
   onClose: () => void;
   onOpen: (path: string) => void;
@@ -229,7 +356,7 @@ function Named({
 }
 
 function Threads({
-  account: { id, page, older },
+  account: { id, page, older, labels },
   onOlder,
   olderByItself,
   ...row
@@ -252,7 +379,8 @@ function Threads({
           get();
         }
       },
-      { rootMargin: "0px 0px 100% 0px" },
+      // Three screens before the end, so that they are mostly there before a user who scrolls fast.
+      { rootMargin: "0px 0px 300% 0px" },
     );
     // This says at once whether it is near already, as after a page with few threads.
     watcher.observe(button.current);
@@ -261,7 +389,7 @@ function Threads({
   // The focus goes on to the first that came, and doesn't stay on the button after them.
   useLayoutEffect(() => {
     if (older !== "loading" && asked.current !== undefined) {
-      const first = threadLinks(list.current)[asked.current];
+      const first = toFocus(rowsIn(list.current)[asked.current]);
       asked.current = undefined;
       first?.focus({ preventScroll: true });
     }
@@ -272,7 +400,13 @@ function Threads({
       {threads.length > 0 && (
         <ul ref={list}>
           {threads.map((thread) => (
-            <Row key={thread.id} at={{ account: id, thread: thread.id }} thread={thread} {...row} />
+            <Row
+              key={thread.id}
+              at={{ account: id, thread: thread.id }}
+              thread={thread}
+              labels={labels}
+              {...row}
+            />
           ))}
         </ul>
       )}
@@ -295,11 +429,15 @@ function Threads({
 function Row({
   at,
   thread,
+  labels,
   now,
   moving,
   sliding,
   canMoveTo,
   saysWhere,
+  chosen,
+  isFull,
+  onChoose,
   onToggle,
   onClose,
   onOpen,
@@ -307,7 +445,10 @@ function Row({
 }: RowNeeds & {
   at: ThreadAddress;
   thread: Thread;
+  /** Those of its account. */
+  labels: OwnLabel[];
 }) {
+  const own = labelsOn(thread, labels);
   const { subject, preview, count, unread, lastAt } = thread;
   const names = thread.people.map(shownName);
   const [first = "Unknown sender"] = names;
@@ -316,50 +457,95 @@ function Row({
   const isMoving = moving === path;
   const slide = sliding?.path === path ? sliding : undefined;
   const isHeld = slide?.isLifted === false;
-  const looks = ["row", isHeld ? "sliding" : isMoving && "moving", slide?.isLifted && "gliding"];
+  const isChosen = chosen?.has(path) ?? false;
+  const looks = [
+    "row",
+    isHeld ? "sliding" : isMoving && "moving",
+    slide?.isLifted && "gliding",
+    chosen && "choosing",
+    isChosen && "chosen",
+  ];
+  const called = visible(subject) ? subject : "(no subject)";
+  const look = unread ? "thread unread" : "thread";
   const box = useRef<HTMLLIElement>(null);
   useDismiss(box, isMoving, onClose);
-  return (
-    <li ref={box} className={looks.filter(Boolean).join(" ")}>
-      <div className="face">
-        <Link
-          to={path}
-          className={unread ? "thread unread" : "thread"}
-          onPress={() => onOpen(path)}
-        >
-          <Mark name={first} />
-          <div className="who">
-            <span className="names">
-              <Listing texts={names.length === 0 ? [first] : names} />
+  const text = (
+    <>
+      <div className="who">
+        <span className="names">
+          <Listing texts={names.length === 0 ? [first] : names} />
+        </span>
+        {count > 1 && (
+          <span className="count">
+            <span aria-hidden="true">{count}</span>
+            <span className="unseen">{count} messages</span>
+          </span>
+        )}
+      </div>
+      <span className="when">
+        {isFlagged(thread) && (
+          <>
+            <span className="flagged">
+              <Icon name="flag" />
             </span>
-            {count > 1 && (
-              <span className="count">
-                <span aria-hidden="true">{count}</span>
-                <span className="unseen">{count} messages</span>
-              </span>
-            )}
-          </div>
-          <time dateTime={lastAt}>{shortTime(lastAt, now)}</time>
-          <p className="subject">
-            {unread && (
-              <>
-                <span className="new">New</span>{" "}
-              </>
-            )}
-            <Subject text={subject} />
-          </p>
-          {visible(preview) && (
-            <p className="preview">
-              <bdi>{preview}</bdi>
-            </p>
+            <span className="unseen">Flagged </span>
+          </>
+        )}
+        <time dateTime={lastAt}>{shortTime(lastAt, now)}</time>
+      </span>
+      <p className="subject">
+        {unread && (
+          <>
+            <span className="new">New</span>{" "}
+          </>
+        )}
+        <Subject text={subject} />
+      </p>
+      {visible(preview) && (
+        <p className="preview">
+          <bdi>{preview}</bdi>
+        </p>
+      )}
+      {(place !== undefined || own.length > 0) && (
+        <p className="where">
+          {place !== undefined && <span>In {place}</span>}
+          <CardLabels labels={own} />
+        </p>
+      )}
+    </>
+  );
+  return (
+    <li ref={box} className={looks.filter(Boolean).join(" ")} data-path={path}>
+      <div className="face">
+        {/* While the user chooses, it lies over the whole card. */}
+        <button
+          type="button"
+          className="pick"
+          aria-label={`Choose: ${called}`}
+          aria-pressed={isChosen}
+          aria-disabled={isFull && !isChosen}
+          onClick={() => onChoose(path)}
+        >
+          {chosen ? (
+            <span className={isChosen ? "mark ticked" : "mark empty"}>
+              {isChosen && <Icon name="tick" />}
+            </span>
+          ) : (
+            <Mark name={first} />
           )}
-          {place !== undefined && <p className="where">In {place}</p>}
-        </Link>
+        </button>
+        {chosen ? (
+          <div className={look}>{text}</div>
+        ) : (
+          <Link to={path} className={look} onPress={() => onOpen(path)}>
+            {text}
+          </Link>
+        )}
         <button
           type="button"
           className="move"
           aria-expanded={isMoving}
-          aria-label={`Move: ${visible(subject) ? subject : "(no subject)"}`}
+          aria-label={`Move: ${called}`}
           onClick={() => onToggle(path)}
         >
           <Icon name="move" />

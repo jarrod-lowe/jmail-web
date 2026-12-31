@@ -1,5 +1,5 @@
 import { expect, test } from "vitest";
-import { type Change, openChanges, type Page, type What } from "./changes";
+import { type Change, openChanges, opposite, type Page, toSend, type What } from "./changes";
 import type { Thread } from "./core";
 import { thread } from "./fakes";
 
@@ -13,20 +13,20 @@ function open() {
   const changes = openChanges();
   const begin = (shown: Thread, what: What): Change => {
     const change: Change = { at: at(shown.id), what, shown };
-    changes.begin(change);
+    changes.begin([change]);
     return change;
   };
   /** Core did it, or answered something else. */
   const end = (change: Change, now: Partial<Thread>) => {
     change.result = { id: change.at.thread, thread: { ...change.shown, ...now } };
-    changes.end(change);
+    changes.end([change]);
   };
   /** How many there are of a list, and how many are unread, if core said these of it. */
   const count = (list: string, [total, unread]: [number, number], given = page(0, [])) =>
     changes
       .counts("home", [{ list, total, unread }], given)
       .map((one) => [one.total, one.unread])[0];
-  return { ...changes, count, begin, end, cannot: changes.end };
+  return { ...changes, count, begin, end, cannot: (change: Change) => changes.end([change]) };
 }
 
 test("a moved thread leaves its list at once, and joins the other in its place by time", () => {
@@ -192,4 +192,60 @@ test("a thread that is as old as a page that was loaded later is put there", () 
     "one",
     "c",
   ]);
+});
+
+const labelled = (...on: string[]) =>
+  on.map((id) => ({ id, by: "you", at: "2026-12-30T00:15:00Z" }));
+
+test("a label shows at once, and the thread joins and leaves the lists of its labels", () => {
+  const { begin, end, thread: as, list } = open();
+  const one = T("one", 5, { labels: labelled("inbox", "lb_a") });
+  const change = begin(one, { putOn: ["flagged", "lb_b"], takeOff: ["lb_a"] });
+  const on = () => as(at("one"), one, 0).labels.map(({ id }) => id);
+  const look = () =>
+    ["flagged", "lb_a", "lb_b"].map((id) =>
+      ids(list("home", id, page(0, id === "lb_a" ? [one] : []))),
+    );
+  expect(on()).toEqual(["inbox", "flagged", "lb_b"]);
+  expect(look()).toEqual([["one"], [], ["one"]]);
+  // A rule of the user's may have done more.
+  end(change, { labels: labelled("flagged", "inbox", "lb_c") });
+  expect(on()).toEqual(["flagged", "inbox", "lb_c"]);
+  expect(look()).toEqual([["one"], [], []]);
+});
+
+test("a label that is on already isn't there twice", () => {
+  const { begin, thread: as } = open();
+  const one = T("one", 5, { labels: labelled("lb_a") });
+  begin(one, { putOn: ["lb_a"] });
+  expect(as(at("one"), one, 0).labels).toEqual(one.labels);
+});
+
+test("many threads change together", () => {
+  const changes = openChanges();
+  const threads = [T("one", 5), T("two", 4)];
+  const all = threads.map((shown) => ({ at: at(shown.id), what: { place: "desk" }, shown }));
+  changes.begin(all);
+  expect(ids(changes.list("home", "desk", page(0, [])))).toEqual(["one", "two"]);
+  expect(ids(changes.list("home", "inbox", page(0, threads)))).toEqual([]);
+  changes.end(all);
+  expect(ids(changes.list("home", "inbox", page(0, threads)))).toEqual(["one", "two"]);
+});
+
+test("a change goes to core with nothing in it that says nothing", () => {
+  const shown = T("one", 5, { arrived: 3 });
+  const send = (what: What) => toSend({ at: at("one"), what, shown }, shown);
+  expect(send({ read: false })).toEqual({ id: "one", read: false, arrived: 3 });
+  expect(send({ putOn: ["lb_a"], takeOff: [] })).toEqual({
+    id: "one",
+    putOn: ["lb_a"],
+    arrived: 3,
+  });
+});
+
+test("what undoes a change of labels is the other way round", () => {
+  expect(opposite({ putOn: ["lb_a"], takeOff: ["lb_b"] })).toEqual({
+    putOn: ["lb_b"],
+    takeOff: ["lb_a"],
+  });
 });

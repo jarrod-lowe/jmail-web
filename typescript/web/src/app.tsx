@@ -10,8 +10,13 @@ import {
 import { threadPath } from "./address";
 import { MailBand } from "./band";
 import { keepLeft, ListPage } from "./list";
-import { MovedLine, ProblemLine } from "./move";
-import { Actions, Band, Button, Subject } from "./parts";
+import { LabelsMenu } from "./label";
+import { listName } from "./labels";
+import { EVERYTHING, isLabelList, tabOf } from "./lists";
+import { ManageLabels } from "./manage";
+import { DoneLine, ProblemLine } from "./move";
+import { Actions, Band, Button, Says } from "./parts";
+import { PickLabels } from "./pick";
 import type { LoggedIn, Session } from "./session";
 import { ThreadPage } from "./thread";
 
@@ -79,8 +84,37 @@ function Mail({
 }) {
   const [leftOf] = useState(keepLeft);
   const [notices, setNotices] = useState<HTMLElement | null>(null);
-  const { accounts, thread, list, places, moved, problem, refreshing } = screen;
-  const left = useMemo(() => leftOf(list.id), [leftOf, list]);
+  const { accounts, thread, list, places, done, refreshing, opened, onLabels } = screen;
+  const { id: listId } = list;
+  const left = useMemo(() => leftOf(listId), [leftOf, listId]);
+  const all = accounts.flatMap(({ labels }) => labels);
+  const ofThread = accounts.find(({ id }) => id === thread?.account);
+  /** The dialog over a page of the app. It goes with the page, and doesn't come back with it. */
+  const [dialog, setDialog] = useState<{ what: "pick" | "manage"; account: string; on: string }>();
+  const page = thread ? threadPath(thread) : listId;
+  const shown = dialog?.on === page ? dialog : undefined;
+  if (dialog && !shown) {
+    setDialog(undefined);
+  }
+  const closeDialog = () => setDialog(undefined);
+  const manage = (account: string) => setDialog({ what: "manage", account, on: page });
+  const managed = accounts.find(({ id }) => shown?.what === "manage" && id === shown.account);
+  /** That the user opened or closed the list of labels, while the list `on` showed. */
+  const [menu, setMenu] = useState<{ isOpen: boolean; on: string }>();
+  const isBeside = useSyncExternalStore(watchWidth, isWide);
+  // Over the threads it closes when the user goes to another list. Beside them there is room, so it stays as it is.
+  const isMenuOpen =
+    !thread &&
+    tabOf(list) === EVERYTHING &&
+    (menu && (isBeside || menu.on === listId) ? menu.isOpen : isBeside && isLabelList(list));
+  const isCounting = isMenuOpen || managed !== undefined;
+  useEffect(() => {
+    if (!isCounting) {
+      return undefined;
+    }
+    session.countLabels(true);
+    return () => session.countLabels(false);
+  }, [isCounting, session]);
   // A list that is left for another starts from its top again, as only its newest page is kept.
   useLayoutEffect(() => () => left.set({ top: 0 }), [left]);
   const canMoveTo = useMemo(
@@ -94,14 +128,13 @@ function Mail({
     }
   };
   const undo = () => {
-    if (moved) {
-      left.set({ path: threadPath(moved.change.at), wanted: !thread });
+    if (done?.at) {
+      left.set({ path: threadPath(done.at), wanted: !thread });
     }
     void session.undo();
   };
-  const listed = accounts
-    .find(({ id }) => id === thread?.account)
-    ?.page?.threads.find(({ id }) => id === thread?.thread);
+  const listed = ofThread?.page?.threads.find(({ id }) => id === thread?.thread);
+  const notes = <Notices screen={screen} session={session} onUndo={undo} />;
   return (
     <>
       <MailBand
@@ -121,9 +154,13 @@ function Mail({
           open={thread}
           subject={listed?.subject}
           list={list}
-          here={screen.here}
+          name={listName(list, all)}
+          now={opened}
+          labels={ofThread?.labels ?? []}
           canMoveTo={canMoveTo}
           notices={notices}
+          onFlag={() => void session.flag()}
+          onLabel={() => setDialog({ what: "pick", account: thread.account, on: page })}
           onList={session.goToList}
           onAgain={() => void session.again()}
           onBody={session.body}
@@ -144,6 +181,20 @@ function Mail({
           failed={screen.failed === list.id}
           canMoveTo={canMoveTo}
           left={left}
+          menu={
+            <LabelsMenu
+              list={list}
+              accounts={accounts}
+              onLabels={onLabels}
+              isOpen={isMenuOpen}
+              isBeside={isBeside}
+              onToggle={() => setMenu({ isOpen: !isMenuOpen, on: listId })}
+              onGo={session.go}
+              onManage={manage}
+            />
+          }
+          many={session}
+          onManage={manage}
           onGo={session.go}
           onMove={(at, one, place) => void session.move(at, one, place)}
           onOlder={(account) => void session.older(account)}
@@ -152,18 +203,67 @@ function Mail({
       )}
       {/* It is always there, as a screen reader says only what changes in it. */}
       <output className="unseen">
-        {refreshing && "Refreshing…"}
-        {!refreshing && moved && (
-          <>
-            {moved.says}: <Subject text={moved.subject} />
-          </>
-        )}
+        {refreshing ? "Refreshing…" : done && <Says told={done} />}
       </output>
       {/* An open thread puts a notice of its own here, so that none lies over another. */}
       <div className="moved" ref={setNotices}>
-        {problem && <ProblemLine problem={problem} onClose={session.dismiss} />}
-        {moved && <MovedLine key={moved.nth} moved={moved} onUndo={undo} onEnd={session.forget} />}
+        {!managed && notes}
       </div>
+      {shown?.what === "pick" && thread && opened && (
+        <PickLabels
+          labels={ofThread?.labels ?? []}
+          threads={[opened]}
+          onPicked={(picked) => {
+            const { account, thread: id } = thread;
+            void session.label({ account, thread: id }, opened, picked);
+          }}
+          onManage={() => manage(thread.account)}
+          onClose={closeDialog}
+        />
+      )}
+      {managed && (
+        <ManageLabels
+          account={managed.id}
+          accountName={accounts.length > 1 ? managed.name : undefined}
+          labels={managed.labels}
+          onLabels={onLabels}
+          session={session}
+          notices={
+            <>
+              <output className="unseen">{done && <Says told={done} />}</output>
+              <div className="moved">{notes}</div>
+            </>
+          }
+          onClose={closeDialog}
+        />
+      )}
+    </>
+  );
+}
+
+/** Where the parts of Everything are beside the list, as in app.css. */
+const WIDE = "(min-width: 67.5rem)";
+const isWide = () => window.matchMedia(WIDE).matches;
+function watchWidth(changed: () => void): () => void {
+  const width = window.matchMedia(WIDE);
+  width.addEventListener("change", changed);
+  return () => width.removeEventListener("change", changed);
+}
+
+/** What the user did, and what didn't happen, over the bottom of the page or of a dialog. */
+function Notices({
+  screen: { done, problem },
+  session,
+  onUndo,
+}: {
+  screen: LoggedIn;
+  session: Session;
+  onUndo: () => void;
+}) {
+  return (
+    <>
+      {problem && <ProblemLine problem={problem} onClose={session.dismiss} />}
+      {done && <DoneLine key={done.nth} done={done} onUndo={onUndo} onEnd={session.forget} />}
     </>
   );
 }

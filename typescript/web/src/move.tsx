@@ -1,10 +1,10 @@
 import { type ReactNode, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Icon } from "./icons";
 import { ROW } from "./lists";
-import { Button, Subject } from "./parts";
-import type { Moved, Told } from "./session";
+import { Button, Says } from "./parts";
+import type { Done, Told } from "./session";
 
-/** How long a move can be undone for. */
+/** How long something can be undone for. */
 const TIME_TO_UNDO = 10_000;
 
 /** The row of places. Every one is always there, so that none is ever in another's spot. */
@@ -38,13 +38,13 @@ export function Boxes({
   );
 }
 
-/** Says where a thread went, with a way to undo that. It goes away by itself, but not from under the user. */
-export function MovedLine({
-  moved: { says, subject, canUndo },
+/** Says what the user did, with a way to undo that. It goes away by itself, but not from under the user. */
+export function DoneLine({
+  done,
   onUndo,
   onEnd,
 }: {
-  moved: Moved;
+  done: Done;
   onUndo: () => void;
   onEnd: () => void;
 }) {
@@ -68,37 +68,28 @@ export function MovedLine({
       onBlur={() => setFocus(false)}
     >
       <p>
-        {says}: <Subject text={subject} />
+        <Says told={done} />
       </p>
-      {canUndo && <LineButton onPress={onUndo}>Undo</LineButton>}
+      {done.undo && <LineButton onPress={onUndo}>Undo</LineButton>}
     </div>
   );
 }
 
 /** Says what the user asked for and didn't happen. It stays until they close it, or do something else. */
-export function ProblemLine({
-  problem: { says, subject },
-  onClose,
-}: {
-  problem: Told;
-  onClose: () => void;
-}) {
+export function ProblemLine({ problem, onClose }: { problem: Told; onClose: () => void }) {
   return (
     <div className="line">
       <p role="alert">
-        {says}
-        {subject !== undefined && (
-          <>
-            : <Subject text={subject} />
-          </>
-        )}
+        <Says told={problem} />
       </p>
       <LineButton onPress={onClose}>Close</LineButton>
     </div>
   );
 }
 
-const heading = () => document.querySelector("h1");
+/** The page can't have the focus while there is a dialog over it. */
+const heading = () =>
+  document.querySelector<HTMLElement>("dialog[open] h2") ?? document.querySelector("h1");
 
 /** The only thing in a notice that can be pressed. `heir` gets the focus if the button goes while it has it. */
 export function LineButton({
