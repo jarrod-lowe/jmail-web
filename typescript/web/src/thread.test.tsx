@@ -1,7 +1,7 @@
 import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import type { Body, Message } from "./core";
-import { message, thread } from "./fakes";
+import { message, on, thread } from "./fakes";
 import { listAt, SWEEP } from "./lists";
 import type { OpenThread, Session } from "./session";
 import { ThreadPage } from "./thread";
@@ -16,6 +16,12 @@ const onTrust = vi.fn<Session["trust"]>();
 const onMove = vi.fn<(place: string) => void>();
 const canMoveTo = new Set(["now", "listen", "desk", "think", "archive", "trash", "spam"]);
 const onUnread = vi.fn<() => void>();
+const onFlag = vi.fn<() => void>();
+const onLabel = vi.fn<() => void>();
+const labels = [
+  { id: "lb_house", name: "House" },
+  { id: "lb_money", name: "Money" },
+];
 
 beforeEach(() => {
   again.mockReset();
@@ -23,20 +29,33 @@ beforeEach(() => {
   onLinks.mockReset();
   onTrust.mockReset();
   onUnread.mockReset();
+  onFlag.mockReset();
+  onLabel.mockReset();
   onMove.mockReset();
   onOlder.mockReset();
 });
 afterEach(cleanup);
 
-function showState(open: OpenThread, subject?: string, { path = "/", here = "inbox" } = {}) {
+function showState(
+  open: OpenThread,
+  subject?: string,
+  { path = "/", here = "inbox", has = [] as string[] } = {},
+) {
+  const list = listAt(path) ?? SWEEP;
+  const now =
+    open.state === "shown" ? { ...open.read.thread, place: here, ...on(...has) } : undefined;
   return render(
     <ThreadPage
       open={open}
       subject={subject}
-      list={listAt(path) ?? SWEEP}
-      here={here}
+      list={list}
+      name={list.name}
+      now={now}
+      labels={labels}
       canMoveTo={canMoveTo}
       notices={null}
+      onFlag={onFlag}
+      onLabel={onLabel}
       onList={nothing}
       onAgain={again}
       onBody={onBody}
@@ -62,6 +81,7 @@ function show(
     subject?: string;
     path?: string;
     here?: string;
+    has?: string[];
   } = {},
 ) {
   const next = more ? { next: "000000000000000-madeup" } : {};
@@ -362,6 +382,30 @@ test.each([
   show([message({ direction: "out" })], { here });
   expect(names("main")[0]).toBe(other);
   expect(names("main").filter((name) => name === "Trash" || name === "Spam")).toEqual([other]);
+});
+
+test("the flag and the labels of a thread are under its title", async () => {
+  show([message()], { has: ["lb_money", "flagged", "lb_deleted"] });
+  const flag = screen.getByRole("button", { name: "Flagged" });
+  expect(flag.getAttribute("aria-pressed")).toBe("true");
+  expect(flag.textContent).toBe("Flagged");
+  const list = screen.getByRole("list", { name: "Labels" });
+  expect(
+    within(list)
+      .getAllByRole("listitem")
+      .map((one) => one.textContent),
+  ).toEqual(["Money"]);
+  await press("Flagged");
+  expect(onFlag).toHaveBeenCalledOnce();
+  await press("Label");
+  expect(onLabel).toHaveBeenCalledOnce();
+});
+
+test("a thread with no flag can be given one", () => {
+  show([message()]);
+  const flag = screen.getByRole("button", { name: "Flagged" });
+  expect(flag.getAttribute("aria-pressed")).toBe("false");
+  expect(flag.textContent).toBe("Flag");
 });
 
 test("there is nothing to move until the thread is there", () => {

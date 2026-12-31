@@ -1,8 +1,8 @@
 # Architecture
 
 How the web app is built, delivered and connected to `jmail-core`. **Agreed with the owner on 2026-12-30.** Only
-the login, the lists, live updates, reading a thread with its pictures and files, marking it read or unread, and moving it
-are built. **[The first version](PLAN.md) has only part of it:** no local
+the login, the lists, live updates, reading a thread with its pictures and files, marking it read or unread, moving it, and
+its labels and flag are built. **[The first version](PLAN.md) has only part of it:** no local
 store, sync, service worker or offline use. Which domain names to use is still open, and until then the app is at the
 address that AWS gives it.
 [RDK-REQUIREMENTS.md](RDK-REQUIREMENTS.md) has what this needs from rdk.
@@ -84,6 +84,8 @@ on core's API, which needs no login. `web` is this client's name there. Any othe
 - **A change to a thread shows at once, and then as core answers it.** If core refuses or can't be reached, the thread goes
   back to how it was. Until there is a [queue that is kept](#offline), a change is tried twice and not saved.
 - **Changes to one thread go to core in order,** each after the answer to the one before.
+- **One request can change many threads** of an account, and core answers for each of them. `changeThreads` in
+  `src/session.ts` is the only way to change any, and so far each of its callers gives it one.
 - **A list that was asked for before core answered a change may be older than it,** so there the answer counts, unless the
   list has a newer message. A list asked for after that is believed in full. So the app keeps each list as core gave it,
   and works out what shows from that and the changes since, in `src/changes.ts`. That also puts a moved thread in its new
@@ -91,11 +93,25 @@ on core's API, which needs no login. `web` is this client's name there. Any othe
 - **A count doesn't say whether it has a change that was on its way.** So counts that were asked for, or came, during a
   change aren't used. The app works from the last ones before it, and asks once more when no change is on its way.
   It also asks again after a change to a thread that didn't come with the counts, as it can't know how that was counted.
-- **Each list has an address of its own,** with only fixed words in it, such as `/waiting/desk`. The browser's history
+- **Each list has an address of its own,** with only fixed words in it, such as `/waiting/desk`. A label's has its ID, and not
+  its name: `/everything/label/<label>`. The browser's history
   remembers which list a thread was opened from, by that address.
 - **A thread has one too,** `/threads/<account>/<thread>`, with only IDs in it (the owner, 2026-12-31). So
   Back, a reload and a new tab work as on any site. The page's title stays "jmail", as the browser saves titles in its
   history.
+
+### Labels
+
+[What the user sees](PLAN.md#step-4-labels-and-flags) was agreed on 2026-12-31.
+
+- **The names come with `GET /v1/startup`.** A thread has only the IDs of its labels, so a label that is renamed or deleted
+  changes everywhere at once. An ID that has no name isn't shown.
+- **A change to a label shows at once, and then as core answers it,** as a change to a thread does. That is in
+  `src/labels.ts`. An account's changes to its labels go to core one after the other.
+- **A new label has an ID of the app's own until core answers,** which never goes to core. A thread that is to have it waits for
+  that answer.
+- **How many threads each label is on is asked for only while it shows,** and again after each change meanwhile.
+- **Core can say that a label isn't there any more,** if another device deleted it. Then its list says so.
 
 ### Older mail
 
