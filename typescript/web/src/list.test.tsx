@@ -1,7 +1,7 @@
 import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, expect, test, vi } from "vitest";
 import type { Account } from "./core";
-import { account, thread } from "./fakes";
+import { account, on, thread } from "./fakes";
 import { keepLeft, ListPage } from "./list";
 import { listAt, SWEEP } from "./lists";
 import type { Older } from "./session";
@@ -27,10 +27,11 @@ function show(
   return render(
     <ListPage
       list={listAt(state.path) ?? SWEEP}
-      accounts={accounts.map(({ id, name, counts, inbox }) => ({
+      accounts={accounts.map(({ id, name, counts, inbox, labels }) => ({
         id,
         name,
         counts,
+        labels,
         page: state.none ? undefined : inbox,
         older: state.older,
       }))}
@@ -214,6 +215,7 @@ test("Waiting and Everything have their parts, and the others have none", () => 
   expect(links("Everything")).toEqual([
     ["All", "/everything", "page"],
     ["Unread", "/everything/unread", null],
+    ["Flagged", "/everything/flagged", null],
     ["Archive", "/everything/archive", null],
     ["Trash", "/everything/trash", null],
     ["Spam", "/everything/spam", null],
@@ -231,6 +233,33 @@ test("in Everything each thread says where it is, unless the app doesn't know th
   cleanup();
   show([account({ threads })]);
   expect(document.querySelector(".where")).toBeNull();
+});
+
+const LABELS = ["Garden", "House", "Money"].map((name, nth) => ({ id: `lb_${nth}`, name }));
+/** What the last line of the only card says, for a screen reader too. */
+const labelled = (ids: string[], path?: string) => {
+  cleanup();
+  const one = thread({ place: "desk", ...on(...ids) });
+  show([{ ...account({ threads: [one] }), labels: LABELS }], path === undefined ? {} : { path });
+  return document.querySelector(".where")?.textContent;
+};
+
+test("a card has its first two labels, in the order of their names, and how many more", () => {
+  expect(labelled(["desk"])).toBeUndefined();
+  expect(labelled(["desk", "lb_1"])).toBe("Label: House");
+  expect(labelled(["lb_2", "lb_0"])).toBe("Labels: GardenMoney");
+  expect(labelled(["lb_2", "lb_1", "lb_0"])).toBe("Labels: GardenHouse+1 and 1 more");
+  expect(labelled(["lb_1"], "/everything")).toBe("In DeskLabel: House");
+});
+
+test("a card doesn't show a label that core didn't name", () => {
+  expect(labelled(["lb_deleted", "flagged"])).toBeUndefined();
+});
+
+test("a flagged thread has a star before the time, which a screen reader reads out", () => {
+  expect(row({ ...on("flagged") }).querySelector(".when")?.textContent).toMatch(/^Flagged /);
+  cleanup();
+  expect(row({}).querySelector(".when svg")).toBeNull();
 });
 
 const moveOf = (subject: string) => screen.getByRole("button", { name: `Move: ${subject}` });

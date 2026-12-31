@@ -1,5 +1,5 @@
 import { expect, test, vi } from "vitest";
-import { NoAccount, NotThere, openCore } from "./core";
+import { Busy, NameTaken, NoAccount, NotThere, openCore, TooMany, Wrong } from "./core";
 import { account, API, message, places, thread } from "./fakes";
 
 const refuse = () => new Response(null, { status: 401 });
@@ -57,6 +57,8 @@ test.each<[string, unknown]>([
   ["no places", { accounts }],
   ["a place that may be moved to", { accounts, places: [{ id: "now" }] }],
   ["a thread that is nowhere", withThread({ place: undefined })],
+  ["a thread whose labels are missing", withThread({ labels: undefined })],
+  ["a label with no name", { places, accounts: [{ ...account(), labels: [{ id: "lb_a" }] }] }],
   ["an account that is nothing", { places, accounts: [null] }],
   ["an account with no inbox", { places, accounts: [{ ...account(), inbox: undefined }] }],
   ["an account with no channel", { places, accounts: [{ ...account(), liveChannel: undefined }] }],
@@ -232,13 +234,13 @@ const keys = (get: ReturnType<typeof core>["get"]) =>
 test("a change goes to core with a key of its own, and gives the thread as it is now", async () => {
   const given = answered();
   const { get, opened } = core(modified(given), modified(given));
-  expect(await opened.modify("home", change)).toEqual(given.threads[0]);
+  expect(await opened.modify("home", [change])).toEqual(given.threads);
   const [address, init] = get.mock.calls[0] ?? [];
   expect(address).toBe(`${API}/v1/accounts/home/threads:modify`);
   expect(init?.method).toBe("POST");
   expect(init?.body).toBe(JSON.stringify({ threads: [change] }));
   expect(new Headers(init?.headers).get("content-type")).toBe("application/json");
-  await opened.modify("home", change);
+  await opened.modify("home", [change]);
   const [first, second] = keys(get);
   expect(first).toMatch(/^[\da-f-]{36}$/);
   expect(second).not.toBe(first);
@@ -265,14 +267,14 @@ test.each<[string, (() => Response)[], number]>([
   ["no answer and then a 401", [lost, refuse], 3],
 ])("a change is sent again with the same key after %s", async (_name, before, times) => {
   const { get, opened } = core(...before, modified(answered()));
-  expect((await opened.modify("home", change)).id).toBe("abc");
+  expect((await opened.modify("home", [change])).map(({ id }) => id)).toEqual(["abc"]);
   expect(get).toHaveBeenCalledTimes(times);
   expect(new Set(keys(get)).size).toBe(1);
 });
 
 test("a change that gets no answer twice is an error", async () => {
   const { get, opened } = core(lost, failing, modified(answered()));
-  await expect(opened.modify("home", change)).rejects.toThrow("503");
+  await expect(opened.modify("home", [change])).rejects.toThrow("503");
   expect(get).toHaveBeenCalledTimes(2);
 });
 
@@ -280,26 +282,26 @@ test.each([400, 404, 409, 429])(
   "a change that core refuses with a %i isn't sent again",
   async (status) => {
     const { get, opened } = core(() => new Response(null, { status }));
-    await expect(opened.modify("home", change)).rejects.toThrow(String(status));
+    await expect(opened.modify("home", [change])).rejects.toThrow(String(status));
     expect(get).toHaveBeenCalledTimes(1);
   },
 );
 
 test("a 400 for a change is a fault of the app, and doesn't say that something isn't there", async () => {
   const { opened } = core(() => new Response(null, { status: 400 }));
-  await expect(opened.modify("home", change)).rejects.not.toBeInstanceOf(NotThere);
+  await expect(opened.modify("home", [change])).rejects.not.toBeInstanceOf(NotThere);
 });
 
 test("a 403 for a change says that this login has no account", async () => {
   const { opened } = core(() => new Response(null, { status: 403 }));
-  await expect(opened.modify("home", change)).rejects.toBeInstanceOf(NoAccount);
+  await expect(opened.modify("home", [change])).rejects.toBeInstanceOf(NoAccount);
 });
 
 test("a login that has ended isn't tried again", async () => {
   const token = vi.fn<() => Promise<string>>().mockRejectedValue(new Error("ended"));
-  await expect(openCore(API, token, vi.fn<typeof fetch>()).modify("home", change)).rejects.toThrow(
-    "ended",
-  );
+  await expect(
+    openCore(API, token, vi.fn<typeof fetch>()).modify("home", [change]),
+  ).rejects.toThrow("ended");
   expect(token).toHaveBeenCalledTimes(1);
 });
 
@@ -307,14 +309,14 @@ test("a move goes to core as it is, and core can refuse it with the thread as it
   const given = answered({ problem: "conflict" });
   const { get, opened } = core(modified(given));
   const move = { id: "abc", place: "desk", arrived: 1 };
-  expect(await opened.modify("home", move)).toEqual(given.threads[0]);
+  expect(await opened.modify("home", [move])).toEqual(given.threads);
   expect(get.mock.calls[0]?.[1]?.body).toBe(JSON.stringify({ threads: [move] }));
 });
 
 test("core can say why a thread didn't change", async () => {
   const gone = { id: "abc", problem: "notFound" };
   const { opened } = core(modified({ threads: [gone] }));
-  expect(await opened.modify("home", change)).toEqual(gone);
+  expect(await opened.modify("home", [change])).toEqual([gone]);
 });
 
 test.each<[string, unknown]>([
@@ -326,5 +328,104 @@ test.each<[string, unknown]>([
   ["neither a thread nor a problem", answered({ thread: undefined })],
   ["a problem that is no text", answered({ problem: 1 })],
 ])("an answer to a change with %s is an error", async (_name, given) => {
-  await expect(core(modified(given)).opened.modify("home", change)).rejects.toThrow("core");
+  await expect(core(modified(given)).opened.modify("home", [change])).rejects.toThrow("core");
+});
+
+const said = (kind: string, ...names: string[]) =>
+  Response.json(
+    { error: { kind, fields: names.map((name) => ({ in: "body", name })) } },
+    { status: 409 },
+  );
+
+test("many threads change in one request, and the answers are in its order", async () => {
+  const two = { threads: ["one", "two"].map((id) => ({ id, thread: thread({ id }) })) };
+  const wanted = ["one", "two"].map((id) => ({
+    id,
+    putOn: ["lb_a"],
+    takeOff: ["flagged"],
+    arrived: 1,
+  }));
+  const { get, opened } = core(modified(two), modified({ threads: two.threads.toReversed() }));
+  expect(await opened.modify("home", wanted)).toEqual(two.threads);
+  expect(get.mock.calls[0]?.[1]?.body).toBe(JSON.stringify({ threads: wanted }));
+  await expect(opened.modify("home", wanted)).rejects.toThrow("core");
+});
+
+test("a change that others got in the way of is sent again with the same key, which does the rest", async () => {
+  const { get, opened } = core(() => said("conflict"), modified(answered()));
+  await opened.modify("home", [change]);
+  expect(get).toHaveBeenCalledTimes(2);
+  expect(new Set(keys(get)).size).toBe(1);
+});
+
+const HOUSE = { id: "lb_a", name: "House", total: 9, unread: 1 };
+type Call = (opened: ReturnType<typeof openCore>) => Promise<unknown>;
+
+test.each<[string, Call, string, string | undefined, unknown, boolean]>([
+  ["listed", (one) => one.labels("home"), "labels", undefined, undefined, false],
+  ["made", (one) => one.createLabel("home", "House"), "labels", "POST", { name: "House" }, true],
+  [
+    "renamed",
+    (one) => one.renameLabel("home", "lb_a", "Home"),
+    "labels/lb_a",
+    "PATCH",
+    { name: "Home" },
+    false,
+  ],
+  ["deleted", (one) => one.deleteLabel("home", "lb_a"), "labels/lb_a", "DELETE", undefined, false],
+  [
+    "restored",
+    (one) => one.restoreLabel("home", "lb_a"),
+    "labels:restore",
+    "POST",
+    { id: "lb_a" },
+    false,
+  ],
+])("a label is %s", async (what, call, path, method, body, hasKey) => {
+  const { get, opened } = core(() =>
+    what === "deleted"
+      ? new Response(null, { status: 204 })
+      : Response.json(what === "listed" ? { labels: [HOUSE] } : HOUSE),
+  );
+  expect(await call(opened)).toEqual(
+    { listed: [HOUSE], deleted: undefined }[what] ?? (what === "deleted" ? undefined : HOUSE),
+  );
+  const [address, init] = get.mock.calls[0] ?? [];
+  expect([address, init?.method]).toEqual([`${API}/v1/accounts/home/${path}`, method]);
+  expect(init?.body).toBe(body === undefined ? undefined : JSON.stringify(body));
+  expect(typeof keys(get)[0] === "string").toBe(hasKey);
+});
+
+test.each<[string, () => Response, object]>([
+  ["the name is taken", () => said("conflict", "/name"), NameTaken],
+  ["there are too many", () => said("overQuota"), TooMany],
+  ["the name is wrong", () => new Response(null, { status: 400 }), Wrong],
+  ["there is no such label", () => new Response(null, { status: 404 }), NotThere],
+])("core refuses a label once if %s", async (_name, give, kind) => {
+  const { get, opened } = core(give, give);
+  await expect(opened.renameLabel("home", "lb_a", "Home")).rejects.toBeInstanceOf(kind);
+  expect(get).toHaveBeenCalledTimes(1);
+});
+
+test("a label is changed again after no answer, or if others got in the way", async () => {
+  const { get, opened } = core(lost, () => new Response(null, { status: 204 }));
+  await opened.deleteLabel("home", "lb_a");
+  const other = core(
+    () => said("conflict"),
+    () => said("conflict"),
+  );
+  await expect(other.opened.restoreLabel("home", "lb_a")).rejects.toBeInstanceOf(Busy);
+  expect([get, other.get].map((one) => one.mock.calls.length)).toEqual([2, 2]);
+});
+
+test.each<[string, Call, unknown]>([
+  ["no labels", (one) => one.labels("home"), {}],
+  [
+    "a label with no count",
+    (one) => one.labels("home"),
+    { labels: [{ id: "lb_a", name: "House" }] },
+  ],
+  ["a label with no name", (one) => one.createLabel("home", "House"), { id: "lb_a" }],
+])("an answer with %s is an error", async (_name, call, given) => {
+  await expect(call(core(() => Response.json(given)).opened)).rejects.toThrow("core");
 });

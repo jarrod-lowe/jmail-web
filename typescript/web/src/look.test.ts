@@ -108,12 +108,17 @@ function contrast(one: string, other: string): number {
 
 /** The least that WCAG asks for: 3 for the shape of something to press, and 4.5 for words. */
 test.each([
-  ["new", "card", 3],
   ["new-ink", "new", 4.5],
   ["line-edge", "card", 3],
   ["band-ink", "band", 4.5],
   ["undo", "band", 4.5],
-])("a notice over the mail can be seen in light and dark: %s on %s", (one, other, least) => {
+  ["star", "card", 3],
+  ["star", "page", 3],
+  ["ink", "label-fill", 4.5],
+  ["new", "card", 4.5],
+  ["edge", "card", 3],
+  ["button-ink", "button", 4.5],
+])("what matters most can be seen in light and dark: %s on %s", (one, other, least) => {
   for (const dark of [false, true]) {
     expect(contrast(themed(one, dark), themed(other, dark))).toBeGreaterThanOrEqual(least);
   }

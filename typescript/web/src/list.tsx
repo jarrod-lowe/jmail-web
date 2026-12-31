@@ -1,9 +1,19 @@
-import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState } from "react";
+import {
+  type ReactNode,
+  useCallback,
+  useEffect,
+  useId,
+  useLayoutEffect,
+  useRef,
+  useState,
+} from "react";
 import { type ThreadAddress, threadPath } from "./address";
 import type { Thread } from "./core";
 import { shortTime } from "./dates";
 import { Icon } from "./icons";
-import { EVERYTHING, type List, placeName, sumOf, TABS, WAITING } from "./lists";
+import { CardLabels } from "./label";
+import { isFlagged, labelsOn, listName, type OwnLabel } from "./labels";
+import { EVERYTHING, isLabelList, type List, placeName, sumOf, tabOf, WAITING } from "./lists";
 import { Boxes } from "./move";
 import { shownName, visible } from "./names";
 import {
@@ -53,6 +63,7 @@ export function ListPage({
   failed,
   canMoveTo,
   left,
+  menu,
   onGo,
   onMove,
   onOlder,
@@ -68,6 +79,8 @@ export function ListPage({
   /** The places that core can move a thread to. */
   canMoveTo: ReadonlySet<string>;
   left: Left;
+  /** What is after the parts of Everything. */
+  menu?: ReactNode;
   onGo: (path: string) => void;
   onMove: (at: ThreadAddress, thread: Thread, place: string) => void;
   /** The user wants older threads of an account. */
@@ -112,7 +125,12 @@ export function ListPage({
     left.set({ path, nth, wanted });
   };
 
-  const isEverything = EVERYTHING.lists.includes(list);
+  const tab = tabOf(list);
+  const isEverything = tab === EVERYTHING;
+  // A label is of one account.
+  const having = isLabelList(list)
+    ? accounts.filter(({ labels }) => labels.some(({ id }) => id === list.id))
+    : accounts;
   const row = {
     now,
     moving,
@@ -132,14 +150,17 @@ export function ListPage({
     },
   };
   // With several accounts, nobody would ever get past the first.
-  const more = { onOlder, olderByItself: accounts.length === 1 };
-  const tab = TABS.find(({ lists }) => lists.includes(list));
+  const more = { onOlder, olderByItself: having.length === 1 };
   const counts = accounts.flatMap((account) => account.counts);
-  const isHere = accounts.some(({ page }) => page);
+  const isHere = having.some(({ page }) => page);
+  const name = listName(
+    list,
+    having.flatMap(({ labels }) => labels),
+  );
   return (
     <main className={isEverything ? "page everything" : "page"} ref={main}>
       <h1 className="unseen" ref={heading} tabIndex={-1}>
-        {list.name}
+        {name}
       </h1>
       {tab && tab.lists.length > 1 && (
         <nav className={tab === WAITING ? "parts" : "places"} aria-label={tab.name}>
@@ -155,6 +176,7 @@ export function ListPage({
               <HowMany count={sumOf(counts, [one])} />
             </Link>
           ))}
+          {isEverything && menu}
         </nav>
       )}
       {failed && isHere && (
@@ -162,18 +184,24 @@ export function ListPage({
           Couldn’t refresh. This is the list as it was.
         </p>
       )}
-      {!isHere &&
+      {having.length === 0 && (
+        <p className="aside" role="alert">
+          This label isn’t there any more.
+        </p>
+      )}
+      {having.length > 0 &&
+        !isHere &&
         (failed && !refreshing ? (
           <Failed what="Couldn’t get this list." onAgain={onAgain} />
         ) : (
           <output>Loading…</output>
         ))}
       {isHere &&
-        (accounts.length === 1
-          ? accounts.map((account) => (
+        (having.length === 1
+          ? having.map((account) => (
               <Threads key={account.id} account={account} {...row} {...more} />
             ))
-          : accounts.map((account) => (
+          : having.map((account) => (
               <Named key={account.id} account={account} list={list} {...row} {...more} />
             )))}
     </main>
@@ -229,7 +257,7 @@ function Named({
 }
 
 function Threads({
-  account: { id, page, older },
+  account: { id, page, older, labels },
   onOlder,
   olderByItself,
   ...row
@@ -272,7 +300,13 @@ function Threads({
       {threads.length > 0 && (
         <ul ref={list}>
           {threads.map((thread) => (
-            <Row key={thread.id} at={{ account: id, thread: thread.id }} thread={thread} {...row} />
+            <Row
+              key={thread.id}
+              at={{ account: id, thread: thread.id }}
+              thread={thread}
+              labels={labels}
+              {...row}
+            />
           ))}
         </ul>
       )}
@@ -295,6 +329,7 @@ function Threads({
 function Row({
   at,
   thread,
+  labels,
   now,
   moving,
   sliding,
@@ -307,7 +342,10 @@ function Row({
 }: RowNeeds & {
   at: ThreadAddress;
   thread: Thread;
+  /** Those of its account. */
+  labels: OwnLabel[];
 }) {
+  const own = labelsOn(thread, labels);
   const { subject, preview, count, unread, lastAt } = thread;
   const names = thread.people.map(shownName);
   const [first = "Unknown sender"] = names;
@@ -339,7 +377,17 @@ function Row({
               </span>
             )}
           </div>
-          <time dateTime={lastAt}>{shortTime(lastAt, now)}</time>
+          <span className="when">
+            {isFlagged(thread) && (
+              <>
+                <span className="flagged">
+                  <Icon name="flag" />
+                </span>
+                <span className="unseen">Flagged </span>
+              </>
+            )}
+            <time dateTime={lastAt}>{shortTime(lastAt, now)}</time>
+          </span>
           <p className="subject">
             {unread && (
               <>
@@ -353,7 +401,12 @@ function Row({
               <bdi>{preview}</bdi>
             </p>
           )}
-          {place !== undefined && <p className="where">In {place}</p>}
+          {(place !== undefined || own.length > 0) && (
+            <p className="where">
+              {place !== undefined && <span>In {place}</span>}
+              <CardLabels labels={own} />
+            </p>
+          )}
         </Link>
         <button
           type="button"

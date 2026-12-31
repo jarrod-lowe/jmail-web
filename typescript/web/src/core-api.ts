@@ -1,5 +1,5 @@
 // Made by openapi-typescript 7.13.0 from api/openapi.yaml in jmail-core, at commit
-// d54a6ce23961bdc7d7d475ef9173c8a0cda55c3d.
+// c751318a29bea2922d23bf8c511221f6523f2ec5.
 // docs/ARCHITECTURE.md says how to make it again.
 
 /**
@@ -40,8 +40,8 @@ export interface paths {
     };
     /**
      * What a client needs to open, in one call
-     * @description Gives who the caller is, each account that they are a member of, with the first page of its inbox, and the places and
-     *     the types of message that there are. A caller whose login belongs to no user, or who has no account, gets a 403.
+     * @description Gives who the caller is, each account that they are a member of, with the first page of its inbox and its labels, and the
+     *     places and the types of message that there are. A caller whose login belongs to no user, or who has no account, gets a 403.
      */
     get: operations["startup"];
     put?: never;
@@ -90,10 +90,11 @@ export interface paths {
       cookie?: never;
     };
     /**
-     * Lists the threads of a place, of everything or of what is unread
+     * Lists the threads of a place or a label, of everything or of what is unread
      * @description Gives up to 50, the one with the latest message first, and with `before` the next ones. Reading on until `more` is
      *     false gives each thread of the list once. A thread that gets a message meanwhile goes to the front, so the first page
-     *     has it when it is asked for again. An account that isn't the caller's gets a 404, and a list that there isn't a 400.
+     *     has it when it is asked for again. An account that isn't the caller's gets a 404, and so does one of its own labels
+     *     that isn't there or is deleted. Any other list that there isn't gets a 400.
      */
     get: operations["listThreads"];
     put?: never;
@@ -192,9 +193,9 @@ export interface paths {
     get?: never;
     put?: never;
     /**
-     * Moves threads, or marks them read or unread
-     * @description Each thread has either `place`, to move it there, or `read`. The reply gives each one as it is now, which may not be
-     *     as asked.
+     * Moves threads, marks them read or unread, and puts labels on them
+     * @description Each thread has at least one of `place`, to move it there, `read`, `putOn` and `takeOff`. The reply gives each one as
+     *     it is now, which may not be as asked.
      *
      *     A thread is in one place at a time. To undo a move, move it back to where it was, which is `from` in its new place's
      *     label. A thread that is in the place already stays as it is.
@@ -202,17 +203,141 @@ export interface paths {
      *     A thread is unread if the newest message that came in is, so that is the message that `read` marks. Its other messages
      *     stay as they are, and so does a thread that no message came to.
      *
-     *     The changes to all the threads are saved together, or none is. If a thread isn't there, or can't move because a newer
-     *     message has come in, its result has a `problem`, and the others still change. An account that isn't the caller's gets
-     *     a 404.
+     *     A thread can have `flagged` and up to 9 of the account's own labels. The deleted ones count, until they are taken off.
+     *     Putting on a label that is on already changes nothing, nor does taking off one that isn't. A thread keeps its
+     *     labels in trash and spam, but isn't in their lists there.
      *
-     *     For 24 hours, a repeat with the same `Idempotency-Key` changes nothing, and gives the same result for each thread,
-     *     with the thread as it is then. After an error in the 500s, or no answer, the change may have been made: send it again with the same key.
+     *     If a thread isn't there, can't move because a newer message has come in, or would have too many labels, its result has
+     *     a `problem`, and nothing of its change is made. The others still change. An account that isn't the caller's gets a
+     *     404.
+     *
+     *     A 400 names each label that can't be put on or taken off, such as `/threads/0/putOn/1`, and then nothing is changed.
+     *     Only if a label was deleted while the call ran can some of the threads have it.
+     *
+     *     The changes to one thread are saved together, but those to many threads in several steps. So after an error in the
+     *     500s, no answer, or a 409 with no `fields`, some of them may be saved. Send the same request again with the same
+     *     `Idempotency-Key`: that does the rest, changes no thread twice, and gives a result for every thread.
+     *
+     *     For 24 hours, a repeat of a request that was finished changes nothing, and gives the same result for each thread, with
+     *     the thread as it is then.
      *
      *     A 409 that names `Idempotency-Key` means that the key was used for another request. A 409 with no `fields` means that
-     *     other changes kept getting in the way, and nothing was changed: try again.
+     *     other changes kept getting in the way, or that there was no time for all the threads.
      */
     post: operations["modifyThreads"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/v1/accounts/{acct}/labels": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        /**
+         * @description The ID of the account that the call is for
+         * @example madeup1
+         */
+        acct: components["parameters"]["Account"];
+      };
+      cookie?: never;
+    };
+    /**
+     * Lists the labels that people made for the account
+     * @description Gives all of them but the deleted ones, in the order of their names, in which capital letters make no difference.
+     *     Core's own labels, places among them, aren't here. Startup gives the places. An account that isn't the caller's gets
+     *     a 404.
+     */
+    get: operations["listLabels"];
+    put?: never;
+    /**
+     * Makes a label
+     * @description No two labels of an account have the same name, whatever the capital letters. The name of a deleted one can be used.
+     *
+     *     For 24 hours, a repeat with the same `Idempotency-Key` makes no other label, and gives the one that was made, as it is
+     *     then. After an error in the 500s, or no answer, the label may have been made: send it again with the same key.
+     *
+     *     A 409 that names `/name` means that another label has the name, and one that names `Idempotency-Key` that the key was
+     *     used for another request. A 409 with the kind `conflict` and no `fields` means that other changes kept getting in the
+     *     way, and nothing was changed: try again. A 409 with the kind `overQuota` means that the account has 200 labels, the
+     *     deleted ones among them, and can't have more.
+     */
+    post: operations["createLabel"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/v1/accounts/{acct}/labels/{label}": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        /**
+         * @description The ID of the account that the call is for
+         * @example madeup1
+         */
+        acct: components["parameters"]["Account"];
+        /**
+         * @description The ID of a label that a person made
+         * @example lb_mfrggzdfmztwq2lknnwg23tpob
+         */
+        label: components["parameters"]["Label"];
+      };
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    post?: never;
+    /**
+     * Deletes a label, so that it can be restored
+     * @description No list of labels has it from then on, and `labels:restore` brings it back. No thread changes, so those that it is on
+     *     still have its ID. A label that is deleted already gets the same answer. One that was never there gets a 404, and so does an account that isn't the caller's.
+     *
+     *     A 409 means that other changes kept getting in the way, and nothing was changed: try again.
+     */
+    delete: operations["deleteLabel"];
+    options?: never;
+    head?: never;
+    /**
+     * Gives a label another name
+     * @description No thread changes, as threads have only the label's ID. A repeat changes nothing. A label that isn't there, or was
+     *     deleted, gets a 404, and so does an account that isn't the caller's.
+     *
+     *     A 409 that names `/name` means that another label has the name. A 409 with no `fields` means that other changes kept
+     *     getting in the way, and nothing was changed: try again.
+     */
+    patch: operations["renameLabel"];
+    trace?: never;
+  };
+  "/v1/accounts/{acct}/labels:restore": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        /**
+         * @description The ID of the account that the call is for
+         * @example madeup1
+         */
+        acct: components["parameters"]["Account"];
+      };
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Brings a deleted label back
+     * @description It comes back on each thread that it was on, with the name that it had, or with `name` if there is one. A label that
+     *     isn't deleted stays as it is, whatever `name` says, so a repeat changes nothing and needs no key. A label that was never
+     *     there gets a 404, and so does an account that isn't the caller's.
+     *
+     *     A 409 that names `/name` means that another label has the name by now: ask for another name, and send that. A 409 with
+     *     no `fields` means that other changes kept getting in the way, and nothing was changed: try again.
+     */
+    post: operations["restoreLabel"];
     delete?: never;
     options?: never;
     head?: never;
@@ -489,7 +614,8 @@ export interface components {
        *     again, as `authorization`, for each channel.
        *
        *     Listen to each account's `liveChannel`, as startup gives it. Each message is `{"threads":["<id>"]}`, with the IDs
-       *     of the threads that changed and nothing else, so fetch those again. More fields may come. A message can be lost,
+       *     of the threads that changed and nothing else, so fetch those again. If it names none, something else that startup
+       *     gives changed, such as the account's labels, so ask for that again. More fields may come. A message can be lost,
        *     come twice or come out of order. So fetch what you show each time that you have connected and listen, and again
        *     after a while without a connection. AWS ends a connection after 24 hours at most. Close it when the person logs out
        * @example {
@@ -576,7 +702,13 @@ export interface components {
        *         "inbox": {
        *           "threads": [],
        *           "more": false
-       *         }
+       *         },
+       *         "labels": [
+       *           {
+       *             "id": "lb_mfrggzdfmztwq2lknnwg23tpob",
+       *             "name": "Travel"
+       *           }
+       *         ]
        *       }
        *     ]
        */
@@ -786,11 +918,94 @@ export interface components {
       totals: components["schemas"]["PlaceTotals"];
       inbox: components["schemas"]["ThreadPage"];
       /**
-       * @description The whole name of the channel that says which of the account's threads changed. Listen to it at the address that
+       * @description The labels that people made for the account, less the deleted ones, in the order of their names. `listLabels` also
+       *     says how many threads each is on
+       * @example [
+       *       {
+       *         "id": "lb_mfrggzdfmztwq2lknnwg23tpob",
+       *         "name": "Travel"
+       *       }
+       *     ]
+       */
+      labels: components["schemas"]["LabelName"][];
+      /**
+       * @description The whole name of the channel that says which of the account's threads changed, or that its labels did. Listen to it at the address that
        *     getClient gives as `live`. Use it as it is, and take it from each new startup, as it can change
        * @example /madeup-live/changes/madeup1
        */
       liveChannel: string;
+    };
+    /**
+     * @description The label's ID, which never changes
+     * @example lb_mfrggzdfmztwq2lknnwg23tpob
+     */
+    LabelId: string;
+    /**
+     * @description What the label is called, as plain text. No other label of the account has the same, whatever the capital letters
+     * @example Travel
+     */
+    LabelText: string;
+    /**
+     * @description What to call it, as plain text. Core takes off the space around it, makes each run of white space in it one space, and
+     *     puts it in Unicode's form NFC. Then it has to have 1 to 60 characters, and none of them may be a control character
+     * @example Travel
+     */
+    WantedLabelText: string;
+    /** @description A label that a person made */
+    LabelName: {
+      id: components["schemas"]["LabelId"];
+      name: components["schemas"]["LabelText"];
+    };
+    /** @description A label that a person made, and how many threads it is on */
+    Label: {
+      id: components["schemas"]["LabelId"];
+      name: components["schemas"]["LabelText"];
+      /**
+       * Format: int64
+       * @description How many threads it is on, less those in trash or spam
+       * @example 2
+       */
+      total: number;
+      /**
+       * Format: int64
+       * @description How many of those are unread
+       * @example 1
+       */
+      unread: number;
+      /**
+       * Format: date-time
+       * @description When it was deleted, in UTC. Only the answer to a repeat of `createLabel` can have it, if the label was deleted since
+       * @example 2026-12-31T00:15:00.123Z
+       */
+      deleted?: string;
+    };
+    /** @description The labels of an account */
+    LabelList: {
+      /**
+       * @description In the order of their names, in which capital letters make no difference
+       * @example [
+       *       {
+       *         "id": "lb_mfrggzdfmztwq2lknnwg23tpob",
+       *         "name": "Travel",
+       *         "total": 2,
+       *         "unread": 1
+       *       }
+       *     ]
+       */
+      labels: components["schemas"]["Label"][];
+    };
+    /** @description A label to make */
+    NewLabel: {
+      name: components["schemas"]["WantedLabelText"];
+    };
+    /** @description A change to a label */
+    LabelChange: {
+      name: components["schemas"]["WantedLabelText"];
+    };
+    /** @description A label to bring back */
+    RestoredLabel: {
+      id: components["schemas"]["LabelId"];
+      name?: components["schemas"]["WantedLabelText"];
     };
     /** @description A list, and how many threads it has */
     ListCount: {
@@ -944,7 +1159,8 @@ export interface components {
     /** @description A label that is on a thread, and how it got there */
     ThreadLabel: {
       /**
-       * @description The label's ID
+       * @description The label's ID. It can be that of one of the account's own that is deleted, or a new one of core's. So a client
+       *     leaves out what it doesn't know
        * @example archive
        */
       id: string;
@@ -1267,7 +1483,7 @@ export interface components {
        */
       threads: components["schemas"]["ThreadChange"][];
     };
-    /** @description A change to one thread. It has either `place` or `read` */
+    /** @description A change to one thread. It has at least one of `place`, `read`, `putOn` and `takeOff` */
     ThreadChange: {
       /**
        * @description The thread to change
@@ -1296,14 +1512,26 @@ export interface components {
        */
       arrived?: number;
       /**
-       * Format: date-time
-       * @deprecated
-       * @description The old way to say what `arrived` does, which counts for nothing if that is there too. It is the `lastAt` of the
-       *     thread as the client has it. It misses a message that came late, or in the same millisecond
-       * @example 2026-12-30T00:15:00.123Z
+       * @description The labels to put on it, each once: the IDs of the account's own, or `flagged`. None can be a deleted one, a place,
+       *     or one that is in `takeOff` too
+       * @example [
+       *       "flagged"
+       *     ]
        */
-      seen?: string;
+      putOn?: components["schemas"]["LabelOnThread"][];
+      /**
+       * @description The labels to take off it, each once, as in `putOn`. One that is deleted can be taken off
+       * @example [
+       *       "lb_mfrggzdfmztwq2lknnwg23tpob"
+       *     ]
+       */
+      takeOff?: components["schemas"]["LabelOnThread"][];
     };
+    /**
+     * @description The ID of a label that a person can put on a thread
+     * @example flagged
+     */
+    LabelOnThread: string;
     /** @description What became of each thread */
     ModifiedThreads: {
       /**
@@ -1328,11 +1556,12 @@ export interface components {
       /**
        * @description `notFound` means that there is no such thread, and then there is no `thread` either. `conflict` means that it didn't
        *     move, as messages had come in that the client didn't know of: any at all to move it to `trash` or `spam`, or more
-       *     than 100
+       *     than 100. `tooManyLabels` means that it would have had more than 9 of the account's own labels. With any
+       *     `problem`, nothing of the thread's change was made
        * @example notFound
        * @enum {string}
        */
-      problem?: "notFound" | "conflict";
+      problem?: "notFound" | "conflict" | "tooManyLabels";
     };
     /** @description The files to link to */
     WantedFiles: {
@@ -2025,6 +2254,31 @@ export interface components {
         "application/json": components["schemas"]["Error"];
       };
     };
+    /**
+     * @description Things are not as the request takes them to be, and the kind is `conflict`. Or the account has as many as it can, and
+     *     the kind is `overQuota`
+     */
+    ConflictOrFull: {
+      headers: {
+        [name: string]: unknown;
+      };
+      content: {
+        /**
+         * @example {
+         *       "error": {
+         *         "kind": "conflict",
+         *         "fields": [
+         *           {
+         *             "in": "body",
+         *             "name": "/name"
+         *           }
+         *         ]
+         *       }
+         *     }
+         */
+        "application/json": components["schemas"]["Error"];
+      };
+    };
     /** @description The type isn't registered. The kind is `conflict` */
     NotRegistered: {
       headers: {
@@ -2094,6 +2348,11 @@ export interface components {
      * @example mfrggzdfmztwq2lknnwg23tpob
      */
     Thread: string;
+    /**
+     * @description The ID of a label that a person made
+     * @example lb_mfrggzdfmztwq2lknnwg23tpob
+     */
+    Label: string;
     /**
      * @description The `next` of the page before, exactly as it came. Without it, the first page comes, which has the newest
      * @example 001798589700123-mfrggzdfmztwq2lknnwg23tpob
@@ -2224,7 +2483,8 @@ export interface operations {
     parameters: {
       query: {
         /**
-         * @description Which list: the ID of a place, as startup gives them, or `all` or `unread`. Those two leave out trash and spam
+         * @description Which list: the ID of a place, as startup gives them, or of one of the account's own labels, or `flagged`, `all`
+         *     or `unread`. Threads in trash or spam are only in the lists of those two places
          * @example inbox
          */
         list: string;
@@ -2391,6 +2651,200 @@ export interface operations {
         };
         content: {
           "application/json": components["schemas"]["ModifiedThreads"];
+        };
+      };
+      400: components["responses"]["InvalidRequest"];
+      401: components["responses"]["NoLogin"];
+      403: components["responses"]["Forbidden"];
+      404: components["responses"]["NotFound"];
+      409: components["responses"]["Conflict"];
+      429: components["responses"]["TooMany"];
+      500: components["responses"]["Failed"];
+    };
+  };
+  listLabels: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        /**
+         * @description The ID of the account that the call is for
+         * @example madeup1
+         */
+        acct: components["parameters"]["Account"];
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description The labels */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["LabelList"];
+        };
+      };
+      400: components["responses"]["InvalidRequest"];
+      401: components["responses"]["NoLogin"];
+      403: components["responses"]["Forbidden"];
+      404: components["responses"]["NotFound"];
+      429: components["responses"]["TooMany"];
+      500: components["responses"]["Failed"];
+    };
+  };
+  createLabel: {
+    parameters: {
+      query?: never;
+      header: {
+        /**
+         * @description The client makes up a random one for each new request, and sends the same one to repeat it. It is kept apart for
+         *     each account
+         * @example 01981c4e-7a55-7c1e-9f0e-2f6b8a3f5d10
+         */
+        "Idempotency-Key": components["parameters"]["IdempotencyKey"];
+      };
+      path: {
+        /**
+         * @description The ID of the account that the call is for
+         * @example madeup1
+         */
+        acct: components["parameters"]["Account"];
+      };
+      cookie?: never;
+    };
+    /** @description The label to make */
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["NewLabel"];
+      };
+    };
+    responses: {
+      /** @description The label */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["Label"];
+        };
+      };
+      400: components["responses"]["InvalidRequest"];
+      401: components["responses"]["NoLogin"];
+      403: components["responses"]["Forbidden"];
+      404: components["responses"]["NotFound"];
+      409: components["responses"]["ConflictOrFull"];
+      429: components["responses"]["TooMany"];
+      500: components["responses"]["Failed"];
+    };
+  };
+  deleteLabel: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        /**
+         * @description The ID of the account that the call is for
+         * @example madeup1
+         */
+        acct: components["parameters"]["Account"];
+        /**
+         * @description The ID of a label that a person made
+         * @example lb_mfrggzdfmztwq2lknnwg23tpob
+         */
+        label: components["parameters"]["Label"];
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description It is deleted */
+      204: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      400: components["responses"]["InvalidRequest"];
+      401: components["responses"]["NoLogin"];
+      403: components["responses"]["Forbidden"];
+      404: components["responses"]["NotFound"];
+      409: components["responses"]["Conflict"];
+      429: components["responses"]["TooMany"];
+      500: components["responses"]["Failed"];
+    };
+  };
+  renameLabel: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        /**
+         * @description The ID of the account that the call is for
+         * @example madeup1
+         */
+        acct: components["parameters"]["Account"];
+        /**
+         * @description The ID of a label that a person made
+         * @example lb_mfrggzdfmztwq2lknnwg23tpob
+         */
+        label: components["parameters"]["Label"];
+      };
+      cookie?: never;
+    };
+    /** @description Its new name */
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["LabelChange"];
+      };
+    };
+    responses: {
+      /** @description The label as it is now */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["Label"];
+        };
+      };
+      400: components["responses"]["InvalidRequest"];
+      401: components["responses"]["NoLogin"];
+      403: components["responses"]["Forbidden"];
+      404: components["responses"]["NotFound"];
+      409: components["responses"]["Conflict"];
+      429: components["responses"]["TooMany"];
+      500: components["responses"]["Failed"];
+    };
+  };
+  restoreLabel: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        /**
+         * @description The ID of the account that the call is for
+         * @example madeup1
+         */
+        acct: components["parameters"]["Account"];
+      };
+      cookie?: never;
+    };
+    /** @description Which label, and perhaps another name for it */
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["RestoredLabel"];
+      };
+    };
+    responses: {
+      /** @description The label with the name that it has now */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["Label"];
         };
       };
       400: components["responses"]["InvalidRequest"];

@@ -1,12 +1,12 @@
 import { expect, test } from "vitest";
-import { belongs, listAt, placeName, ROW, TABS } from "./lists";
+import { belongs, isLabelList, labelPath, listAt, placeName, ROW, tabOf, TABS } from "./lists";
 
 test("the tabs, and what is in them", () => {
   expect(TABS.map(({ name, lists }) => [name, ...lists.map(({ id }) => id)])).toEqual([
     ["Sweep", "inbox"],
     ["Now", "now"],
     ["Waiting", "listen", "desk", "think"],
-    ["Everything", "all", "unread", "archive", "trash", "spam"],
+    ["Everything", "all", "unread", "flagged", "archive", "trash", "spam"],
   ]);
   expect(ROW.map(({ name }) => name)).toEqual(["Now", "Listen", "Desk", "Think", "Archive"]);
 });
@@ -32,10 +32,12 @@ test("each list has an address of its own", () => {
 });
 
 test("a place has the app's name for it, or none", () => {
-  expect(["inbox", "desk", "trash", "day", "all", "unread", "constructor"].map(placeName)).toEqual([
+  const ids = ["inbox", "desk", "trash", "day", "all", "unread", "flagged", "constructor"];
+  expect(ids.map(placeName)).toEqual([
     "Sweep",
     "Desk",
     "Trash",
+    undefined,
     undefined,
     undefined,
     undefined,
@@ -51,5 +53,25 @@ test.each([
   ["madeup", true, ["all", "unread"]],
 ])("a thread in %s, unread %s, is in %s", (place, unread, lists) => {
   const all = TABS.flatMap((tab) => tab.lists).map(({ id }) => id);
-  expect(all.filter((list) => belongs({ place, unread }, list))).toEqual(lists);
+  expect(all.filter((list) => belongs({ place, unread, labels: [] }, list))).toEqual(lists);
+});
+
+test.each([
+  ["inbox", ["inbox", "all", "flagged", "lb_a"]],
+  ["archive", ["all", "flagged", "archive", "lb_a"]],
+  ["trash", ["trash"]],
+  ["spam", ["spam"]],
+])("a thread in %s with a flag and a label is in %s", (place, lists) => {
+  const one = { place, unread: false, labels: [{ id: place }, { id: "flagged" }, { id: "lb_a" }] };
+  const all = [...TABS.flatMap((tab) => tab.lists).map(({ id }) => id), "lb_a", "lb_b"];
+  expect(all.filter((list) => belongs(one, list))).toEqual(lists);
+});
+
+test("a label has an address of its own, with only its ID in it, under Everything", () => {
+  const list = listAt(labelPath("lb_abc27"));
+  expect(list).toEqual({ id: "lb_abc27", name: "Label", path: "/everything/label/lb_abc27" });
+  expect(list && [isLabelList(list), tabOf(list)?.name]).toEqual([true, "Everything"]);
+  for (const other of ["", "House", "archive", "lb_", "lb_a/b", "lb_A", "lb_a "]) {
+    expect(listAt(`/everything/label/${other}`)).toBeUndefined();
+  }
 });

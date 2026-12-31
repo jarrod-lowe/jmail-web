@@ -1,5 +1,14 @@
-import type { Account, Body, Message, Place, ReadThread, Thread, ThreadChange } from "./core";
-import { belongs, type Count } from "./lists";
+import type {
+  Account,
+  Body,
+  LabelName,
+  Message,
+  Place,
+  ReadThread,
+  Thread,
+  ThreadChange,
+} from "./core";
+import { belongs, type Count, isOwnLabel } from "./lists";
 import type { LiveSettings } from "./live";
 import type { Browser, LoginSettings } from "./login";
 
@@ -42,6 +51,11 @@ export function thread(changes: Partial<Thread> = {}): Thread {
   };
 }
 
+/** The labels that are on an invented thread, by their IDs. */
+export const on = (...ids: string[]): Pick<Thread, "labels"> => ({
+  labels: ids.map((id) => ({ id, by: "you", at: "2026-12-30T00:15:00.123Z" })),
+});
+
 /** Where a page starts that comes after a thread or a message, as core writes it. */
 function cursorOf(last: { id: string; lastAt?: string; sortAt?: string } | undefined): string {
   const at = Date.parse(last?.lastAt ?? last?.sortAt ?? "1970-01-01T00:00:00Z");
@@ -72,6 +86,7 @@ export function account({
     counts: [{ list: "inbox", total, unread }],
     totals: { inbox: { total, unread } },
     inbox: { threads: list, more, ...(more && { next: cursorOf(list.at(-1)) }) },
+    labels: [],
     liveChannel: `/madeup-live/changes/${id}`,
   };
 }
@@ -402,8 +417,14 @@ function liveUpdates(good: (token: unknown) => boolean) {
   return world;
 }
 
+/** A label as core keeps it. */
+interface KeptLabel extends LabelName {
+  isDeleted?: boolean;
+}
+
 interface Call {
   address: string;
+  method: string;
   form: URLSearchParams;
   authorization: string | null;
 }
@@ -434,8 +455,12 @@ export function services() {
     bodies: new Map<string, Body>(),
     /** The threads that aren't in Sweep, by the account. */
     elsewhere: new Map<string, Thread[]>(),
+    /** The labels that people made, by the account. */
+    labels: new Map<string, KeptLabel[]>(),
     /** Each change that core was asked for, as it came. */
     changes: [] as ThreadChange[],
+    /** The same of what was asked of the labels: how, of which one, and with what name. */
+    labelChanges: [] as unknown[][],
     /** Changes what the ID token says. */
     claims: {} as Record<string, unknown>,
     paths: () => calls.map((call) => new URL(call.address, ORIGIN).pathname),
@@ -452,10 +477,18 @@ export function services() {
         init?.body instanceof URLSearchParams ? init.body : undefined,
       );
       const authorization = new Headers(init?.headers).get("authorization");
-      calls.push({ address, form, authorization });
+      const method = init?.method ?? "GET";
+      calls.push({ address, method, form, authorization });
       const [, changed] = /^\/v1\/accounts\/(\w+)\/threads:modify$/.exec(path) ?? [];
       const asked = changed === undefined ? [] : changesIn(init?.body);
       world.changes.push(...asked);
+      const [, labeller, which] =
+        /^\/v1\/accounts\/(\w+)\/labels(:restore|\/\w+)?$/.exec(path) ?? [];
+      const wantedOf = typeof init?.body === "string" ? record(JSON.parse(init.body)) : {};
+      if (labeller !== undefined && method !== "GET") {
+        const id = wantedOf["id"] ?? which?.slice(1);
+        world.labelChanges.push([which === ":restore" ? "RESTORE" : method, id, wantedOf["name"]]);
+      }
       const own = next.get(path);
       if (own) {
         next.delete(path);
@@ -467,10 +500,17 @@ export function services() {
           ? json({ threads: asked.map((change) => modify(changed, change)) })
           : json({}, 401);
       }
+      if (labeller !== undefined) {
+        return signedIn ? labelling(labeller, method, which, wantedOf) : json({}, 401);
+      }
       const [, lister] = /^\/v1\/accounts\/(\w+)\/threads$/.exec(path) ?? [];
       if (lister !== undefined) {
         const wanted = new URL(address).searchParams;
-        const all = listOf(lister, wanted.get("list") ?? "");
+        const list = wanted.get("list") ?? "";
+        if (isOwnLabel(list) && !labelsOf(lister).some(({ id }) => id === list)) {
+          return json({}, 404);
+        }
+        const all = listOf(lister, list);
         const { found, ...rest } = pageOf(all, wanted.get("before"), world.most);
         return signedIn ? json({ threads: found, ...rest }) : json({}, 401);
       }
@@ -504,6 +544,7 @@ export function services() {
                     inbox: firstOf(one.inbox.threads),
                   }),
                   counts: [...one.counts, ...countsOf(one.id)],
+                  labels: labelsOf(one.id).map((label) => ({ id: label.id, name: label.name })),
                 })),
                 places,
                 types: [],
@@ -537,9 +578,51 @@ export function services() {
     });
   }
 
+  /** Those that aren't deleted. */
+  const labelsOf = (at: string) =>
+    (world.labels.get(at) ?? [])
+      .filter(({ isDeleted }) => !isDeleted)
+      .toSorted((a, b) => a.name.localeCompare(b.name));
+
+  /** What core answers about labels as things. */
+  function labelling(
+    at: string,
+    method: string,
+    which: string | undefined,
+    { name, id = which?.slice(1) }: Record<string, unknown>,
+  ): Response {
+    const all = world.labels.get(at) ?? [];
+    if (which === undefined && method === "GET") {
+      const labels = labelsOf(at).map((label) => {
+        const has = listOf(at, label.id);
+        return { ...label, total: has.length, unread: has.filter(({ unread }) => unread).length };
+      });
+      return json({ labels });
+    }
+    const had = all.find((one) => one.id === id);
+    if (which !== undefined && !had) {
+      return json({ error: { kind: "notFound" } }, 404);
+    }
+    const now: KeptLabel = {
+      id: had?.id ?? `lb_made${all.length + 1}`,
+      name: typeof name === "string" ? name : (had?.name ?? ""),
+      isDeleted: method === "DELETE",
+    };
+    const taken = labelsOf(at).some(
+      (one) => one.id !== now.id && one.name.toLowerCase() === now.name.toLowerCase(),
+    );
+    if (!now.isDeleted && taken) {
+      return json({ error: { kind: "conflict", fields: [{ in: "body", name: "/name" }] } }, 409);
+    }
+    world.labels.set(at, [...all.filter((one) => one.id !== now.id), now]);
+    return now.isDeleted
+      ? new Response(null, { status: 204 })
+      : json({ id: now.id, name: now.name, total: 0, unread: 0 });
+  }
+
   /** Changes a thread wherever it is, as core does. */
   function modify(at: string, change: ThreadChange) {
-    const { id, place, read, arrived = -1 } = change;
+    const { id, place, read, putOn = [], takeOff = [], arrived = -1 } = change;
     const known = world.reads.get(id);
     const all = [...sweepOf(at), ...(world.elsewhere.get(at) ?? [])];
     const before = all.find((each) => each.id === id) ?? known?.thread;
@@ -550,8 +633,15 @@ export function services() {
     if (place !== undefined && before.arrived > arrived) {
       return { id, thread: before, problem: "conflict" };
     }
+    const kept = before.labels.filter((one) => !takeOff.includes(one.id));
+    const more = putOn.filter((one) => !kept.some((had) => had.id === one));
+    const labels = [...kept, ...on(...more).labels];
+    if (labels.filter((one) => isOwnLabel(one.id)).length > 9) {
+      return { id, thread: before, problem: "tooManyLabels" };
+    }
     const now = {
       ...before,
+      labels,
       place: place ?? before.place,
       unread: read === undefined ? before.unread : !read,
     };
