@@ -24,5 +24,4 @@
 # changes to the pipeline.
 set -euo pipefail
 
-echo "This fails on purpose, to make GitHub send an email." >&2
-exit 1
+exit 0
