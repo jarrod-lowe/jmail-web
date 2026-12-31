@@ -63,6 +63,10 @@ email showed by itself [22 seconds](BACKLOG.md#check-how-long-an-email-takes-to-
 (2026-12-31): the owner tried it with a reply. They asked for "New message below" then, and that works in `test`
 too.
 
+**Web 6 is built, and not yet proved in `test`** (2026-12-31). The [browser test](ARCHITECTURE.md#the-browser-test-after-a-deploy)
+passed on a computer with stand-ins for core and Cognito, and failed with the app's script blocked. Core's part, the
+test login `web` and its account with a made-up email, is in `test`.
+
 **Live updates moved up to straight after Web 4** (the owner, 2026-12-31). Web 7 has its number because it was added last.
 
 ## What comes next
@@ -218,7 +222,6 @@ Agreed with the owner on 2026-12-31, from sketches. **It works in `test`,** wher
   the owner.
 - **Email 4.8** (safe style sheets) isn't needed first, but without it many newsletters are too wide for a phone.
 - **Cognito's token endpoint answers a page from another site** (tried on 2026-12-31), so the app can log in with no server.
-- **Two test logins at once:** core's tests compare totals before and after, so the browser test needs a made-up account
-  that core's own tests don't use.
+- **The browser test has a made-up account of its own,** as core's tests compare the totals of theirs before and after.
 - **The CDN is on CloudFront's Free plan.** AWS allows three in an account, for all its projects, and each environment takes
   one. Another project had one of them on 2026-12-31.

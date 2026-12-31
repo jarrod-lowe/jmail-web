@@ -27,12 +27,60 @@
     }
   },
   "module": {
+    "app": {
+      "environment": "${var.environment.name}",
+      "policy_statements": [
+        {
+          "actions": [
+            "cognito-idp:AddUserPoolClientSecret",
+            "cognito-idp:DeleteUserPoolClientSecret",
+            "cognito-idp:ListUserPoolClientSecrets"
+          ],
+          "effect": "Allow",
+          "resources": [
+            "${module.core-people.test_logins_arn[\"web\"]}"
+          ]
+        }
+      ],
+      "repository": "${var.deployment.repository}",
+      "role_boundary_name": "${var.roles.boundary}",
+      "role_name": "${replace(replace(var.names[\"app\"][\"role_name\"], \"{account}\", var.deployment.account), \"{region}\", var.deployment.region)}",
+      "role_path": "${var.roles.path}",
+      "source": "./modules/browser-tests",
+      "values": {
+        "RDK_LOGIN": "${module.core-people.test_logins[\"web\"]}",
+        "RDK_SITE_URL": "${module.site.url}"
+      }
+    },
+    "core-people": {
+      "address": "login",
+      "names": {
+        "login/web-test-login": "${var.names[\"core-people\"][\"login/web-test-login\"]}"
+      },
+      "path": "${var.names[\"core-people\"][\"path\"]}",
+      "project": "jmail-core",
+      "source": "./modules/external-user-pool",
+      "test_logins": [
+        "web"
+      ]
+    },
+    "rdk_cdn_numbers": {
+      "log_group_name": "${replace(replace(var.names[\"rdk_cdn_numbers\"][\"log_group_name\"], \"{account}\", var.deployment.account), \"{region}\", var.deployment.region)}",
+      "name": "${replace(replace(var.names[\"rdk_cdn_numbers\"][\"name\"], \"{account}\", var.deployment.account), \"{region}\", var.deployment.region)}",
+      "role_boundary_name": "${var.roles.boundary}",
+      "role_name": "${replace(replace(var.names[\"rdk_cdn_numbers\"][\"role_name\"], \"{account}\", var.deployment.account), \"{region}\", var.deployment.region)}",
+      "role_path": "${var.roles.path}",
+      "source": "./modules/cdn-numbers"
+    },
     "site": {
       "access_name": "${replace(replace(var.names[\"site\"][\"access_name\"], \"{account}\", var.deployment.account), \"{region}\", var.deployment.region)}",
+      "alarm_topic": "${var.deployment.alarm_topic}",
       "bucket_domain_name": "${module.site-files.regional_domain_name}",
       "description": "Serves the web app over HTTPS",
+      "errors_alarm_name": "${replace(replace(var.names[\"site\"][\"errors_alarm_name\"], \"{account}\", var.deployment.account), \"{region}\", var.deployment.region)}",
       "firewall_name": "${replace(replace(var.names[\"site\"][\"firewall_name\"], \"{account}\", var.deployment.account), \"{region}\", var.deployment.region)}",
       "function_name": "${replace(replace(var.names[\"site\"][\"function_name\"], \"{account}\", var.deployment.account), \"{region}\", var.deployment.region)}",
+      "helper_function": "${module.rdk_cdn_numbers.function_name}",
       "source": "./modules/cdn",
       "unknown_paths": "start-page"
     },
@@ -42,6 +90,14 @@
       "description": "The web app's files",
       "name": "${replace(replace(var.names[\"site-files\"][\"name\"], \"{account}\", var.deployment.account), \"{region}\", var.deployment.region)}",
       "source": "./modules/s3-bucket"
+    }
+  },
+  "output": {
+    "rdk_browser_tests": {
+      "description": "For rdk's pipeline, which runs these tests in a browser after the deployment: for each definition, the address of the site, and for those that log in, how to and with which role.",
+      "value": {
+        "app": "${module.app.tests}"
+      }
     }
   }
 }

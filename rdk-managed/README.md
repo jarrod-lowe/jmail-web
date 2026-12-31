@@ -119,6 +119,19 @@ The project's name is in all of them, and AWS cannot rename anything. So `rdk ap
 to change it, or an environment's account, region or state prefix, after the first apply. If
 nothing is deployed yet, run `rdk apply --allow-renames`.
 
+### app
+
+- test
+  - role: `jmail-web-test-app`
+
+### core-people
+
+Another project makes these, under the names that this project's naming policy gives them.
+
+- test
+  - path of all that jmail-core publishes: `/published/test/jmail-core/`
+  - login/web-test-login: `/published/test/jmail-core/login/web-test-login`
+
 ### rdk
 
 - test
@@ -134,17 +147,68 @@ nothing is deployed yet, run `rdk apply --allow-renames`.
   - path of the addresses that projects publish for each other: `/published/test/`
   - path of the addresses that it publishes: `/published/test/jmail-web/`
 
+### rdk_cdn_numbers
+
+rdk adds this function by itself. It reads the numbers of the project's CDNs for their alarms, as CloudFront has them in us-east-1 only.
+
+- test
+  - helper function: `jmail-web-test-rdk-cdn-numbers`
+  - helper function's role: `jmail-web-test-rdk-cdn-numbers`
+  - helper function's log group: `/jmail-web/test/rdk/cdn-numbers`
+
 ### site
 
 - test
   - CloudFront function: `jmail-web-test-site`
   - origin access control: `jmail-web-test-site`
   - firewall: `jmail-web-test-site`
+  - alarm for errors: `jmail-web-test-site-errors`
 
 ### site-files
 
 - test
   - bucket: `jmail-web-test-site-files-{account}-{region}-an`
+
+## Alarms
+
+rdk makes these by itself, in every environment:
+
+- A queue with a function has one for messages that were set aside (`alarm.set_aside` is how many), and one
+  for a message that waits too long (`alarm.oldest_minutes`).
+- A function has one for runs that crash, run out of time or return an error to AWS
+  (`alarm.errors` is how many in 5 minutes). An error of your code behind an API or a queue is none of
+  those: the API's alarm, or the queue's, is about that.
+- An API has one for its answers in the 500s (`alarm.errors` is how many in 5 minutes).
+- A CDN has one for its answers in the 500s (`alarm.errors` is how many within 5 minutes). AWS has the numbers
+  of CDNs in one Region only, some minutes late. So a function of rdk's own reads them, once a minute for each CDN,
+  and the alarm goes on for about 15 minutes after the last such answer. If it says INSUFFICIENT_DATA, that
+  function does not answer, and nothing watches the CDN: its log says why. That is a message too. A site that nobody
+  can reach sets nothing off, as it has no visits.
+
+An alarm sends one message when it goes off, and one when it is over, and nothing in between. So it
+says nothing new of a second message that is set aside, until that queue is empty again. When an alarm is
+new it also sends one that says OK. The text of an alarm says what is wrong and where to look, and has names and numbers only.
+
+They go to an SNS topic of your own: the `alarm_topic` of the environment in the deployment file. rdk makes
+none, and "Who gets the alarms" in the `README.md` of each account, in `bootstrap/`, has the commands to make
+one. To get the messages by email, with the ARN of the topic:
+
+```sh
+aws sns subscribe --region <region> --topic-arn <topic> --protocol email --notification-endpoint <address>
+```
+
+AWS sends a link to that address. Do not follow it. Copy the text after `Token=` in it, up to the next
+`&`, and confirm with this, so that nobody who is sent one of the messages can end your subscription:
+
+```sh
+aws sns confirm-subscription --region <region> --topic-arn <topic> --token <token> --authenticate-on-unsubscribe true
+```
+
+Whether alarms send messages: true in every environment (rdk's default).
+
+When each goes off:
+
+- `site`: `alarm.errors` is 5 in every environment (rdk's default)
 
 ## Bootstrap
 
@@ -254,6 +318,67 @@ The run says what went wrong, and in which definition. What was already made sta
 production is not started if an earlier environment failed. Correct it in a new pull
 request, and merge that: the deployment carries on from there.
 
+## Tests in a browser
+
+After the pipeline has deployed an environment, it opens the site in a real browser and runs
+these tests, with Playwright and Chromium. If they fail in development or stage, production is not
+deployed. In production they undo nothing, and the run is marked as failed:
+
+- `browser-tests/app/`, of the definition `app`. They reach only the site, and `settings_allowed_addresses` of `web`
+
+Their files are yours, and those whose names end in `.spec.ts` have the tests. `rdk apply` writes
+`opens.spec.ts` for each definition, and never changes it again. If it is gone it is written again,
+unless another file in the directory has its test. It checks that the page answers, shows some text
+and throws nothing, and that its scripts and styles load.
+
+- **Import from `../../rdk-managed/browser-tests/rdk.ts`**, which has all that `@playwright/test` has.
+  A test can also ask it for `environment`, with the `name` and the `type`, and for `problems`, which
+  says what went wrong in the page. Other packages cannot be used.
+- **A test that fails is tried once more.** If it then passes, the log has a warning, and the
+  deployment goes on.
+- **No tests, or only skipped ones, are a failure**, except in production.
+- **An address that they may not reach** is in the log, in a line that begins with `refused:`. Only
+  its host and port count, as the rest is encrypted.
+- **Nothing but text comes out**, as anyone can read the log of a public repository: no pictures, and
+  no traces. What your tests print is there too, so print nothing that is private.
+
+The tests and the browser run in a container with no network, and no credentials of AWS or GitHub. A
+small relay in another passes its connections. **Re-run failed jobs** on GitHub runs the tests again
+without another deployment, and then goes on to production.
+
+To run them yourself, against what is deployed now, and to correct their format:
+
+```sh
+rdk-managed/pipeline/browser-tests.sh <environment>
+rdk-managed/pipeline/typescript.sh format browser-tests/app
+```
+
+The first needs Docker Desktop, Colima or Podman, running, and `jq`, `curl` and the AWS CLI. It uses
+your own AWS login, to read the site's address in Terraform's state. The first time, it downloads
+the browser, which is about 1 GB. `--screenshots` keeps a picture of each failure in
+`.rdk/browser-tests/<name>/`, which git ignores.
+
+### Tests that log in
+
+A definition with a connection to a user pool, with `test_login`, can log in as that. `rdk apply` writes
+`logs-in.spec.ts` for it, once. It is skipped until you have said in it what to press, and what the page
+then shows.
+
+- **A test that logs in asks for `login`** in its first argument. It is skipped where test logins are off, as
+  they are in production unless a policy says otherwise. `login.address` is where the login pages are.
+- **Nobody sees Cognito's login pages.** The browser gets an answer of rdk's in their place, as if someone had
+  logged in, and your app's own code goes on from there. The access token is a real one, and the API
+  takes it. It has the scopes of the test login, whatever the app asks for.
+- **The ID token is made up by rdk.** It looks like Cognito's, so the usual login libraries take it, but its
+  signature proves nothing. It has no name or email address, as a test login is no person. An app that
+  checks the signature refuses it, and cannot be tested so.
+- **What this does not test** is all that Cognito does itself: its pages, passkeys, and whether the app's
+  `return_to` and `log_out_to` are right. The log says what rdk refused in the place of the login pages.
+- **The token is taken out of the log**, and is good for 15 minutes. Print it nowhere all the same.
+- **Give these tests a test login of their own.** Those that share one wait for each other, for minutes.
+- **On your own computer** they also need Go, and your AWS login has to be allowed to add, list and delete the
+  secrets of the user pool's apps. A screenshot can show the token, if the page does.
+
 ## TypeScript apps
 
 The pipeline checks these, and builds each once, for all environments:
@@ -342,9 +467,9 @@ Those of Go also run whenever git tracks a `go.mod` outside `rdk-managed/`, and
 - `markdown`: rumdl finds no mistakes in the Markdown files, or in the links in them to files and headings here. Your settings: `.rumdl.toml`. To accept a finding: `<!-- rumdl-disable-next-line MD000 -->` on the line before, and the reason in a comment above that.
 - `secrets`: betterleaks finds no passwords, tokens or private keys in any commit that led to this one. What was removed later counts, as the history still has it. On your computer it also looks in what is not committed. Your settings: `.betterleaks.toml`. To accept a finding: its fingerprint on a line in `.betterleaksignore`, and the reason on the line before, after a `#`.
 - `shell`: shellcheck finds no mistakes in the shell scripts, and shfmt nothing to format. Your settings: `.shellcheckrc` and `.editorconfig`. To accept a finding: `# shellcheck disable=SC0000 # <reason>` on the line before.
-- `ts-lint`: the TypeScript apps in `typescript/` are formatted, oxlint finds no usual mistakes in them, and TypeScript no wrong types. The settings are always rdk's. `rdk-managed/pipeline/typescript.sh format` corrects the format. To accept a finding: `// oxlint-disable-next-line <rule> -- <reason>` on the line before. Without a reason, that is a finding too.
+- `ts-lint`: the TypeScript apps in `typescript/`, and the tests in `browser-tests/`, are formatted, oxlint finds no usual mistakes in them, and TypeScript no wrong types. The settings are always rdk's. `rdk-managed/pipeline/typescript.sh format` corrects the format. To accept a finding: `// oxlint-disable-next-line <rule> -- <reason>` on the line before. Without a reason, that is a finding too.
 - `ts-test`: the tests of the TypeScript apps, `src/**/*.test.ts` and `.test.tsx`, pass, with Vitest and a simulated page. An app with no test fails. It needs Docker or Podman.
-- `ts-vuln`: no npm package that a TypeScript app uses has a known vulnerability or is known to be malicious, says osv-scanner. It sends the names and versions of the packages to Google's osv.dev, and nothing else. To accept a vulnerability for now: a line in `.osv-accept`, below.
+- `ts-vuln`: no npm package that a TypeScript app uses, or that rdk brings for one or for browser tests, has a known vulnerability or is known to be malicious, says osv-scanner. It sends the names and versions of the packages to Google's osv.dev, and nothing else. To accept a vulnerability for now: a line in `.osv-accept`, below.
 - `workflows`: actionlint finds no mistakes in the workflows in `.github`, and zizmor no danger. Your settings: `.github/actionlint.yaml` and `.github/zizmor.yml`. To accept what zizmor finds: `# zizmor: ignore[<rule>] <reason>` at the end of the line.
 
 To run them all on your computer (Linux or macOS), at the same time, use
@@ -364,7 +489,7 @@ GitHub and HashiCorp, with `curl`, `tar`, `xz` and `unzip`. A download is used o
 has the hash that is there. On your computer they are kept in `~/.cache/rdk/tools`, which
 you can delete at any time. A tool of yours, of another version, is not used, so that the
 results are the same everywhere.
-Those for the TypeScript apps get pnpm, TypeScript and tsgolint from the npm registry, in the
+Those for TypeScript get pnpm, TypeScript and tsgolint from the npm registry, in the
 same way.
 
 ### Vulnerabilities in npm packages
@@ -548,7 +673,8 @@ variables and no AWS credentials. The plan and apply hooks see
 number), `RDK_ACCOUNT_NAME` and `RDK_REGION`, and the job's AWS credentials
 are active: the plan role's, which is read-only, in `pre-plan`; the apply
 role's in `pre-apply` and `post-apply`. That one can also change this project's
-and environment's own Lambda functions, log groups, buckets, tables, queues, HTTP APIs and roles, and
+and environment's own Lambda functions, log groups, buckets, vector buckets, tables, queues, HTTP APIs, live updates and roles,
+make and delete its secrets, but not read or replace their values, and
 nothing else: a hook that writes, say, an SSM parameter gets `AccessDenied`. So
 does one that creates a role without the environment's IAM path, permissions
 boundary and tags.
@@ -644,6 +770,9 @@ A file is kept in the CDN's cache for as long as its `Cache-Control` says, and f
 The pipeline marks the files of a `typescript` app that names the bucket. If you upload files yourself, give
 `index.html`, and whatever else changes under the same name, `Cache-Control: no-cache`.
 
+Each has an alarm for its answers in the 500s: see "Alarms" above. A site that nobody can reach has no visits,
+and so sets nothing off.
+
 AWS allows three Free plans in an account, for all its projects together, and none in an account that is on the
 AWS Free Tier. Beyond that a deployment fails, and nobody can reach the files of a new CDN. But the CDN and its
 firewall are then there, and are charged by use, about US$6 a month or more. So choose `plan: pay-as-you-go`
@@ -660,10 +789,46 @@ deploy again. Its address is then gone for good.
 - Description: Serves the web app over HTTPS
 - Bucket: `site-files`
 - A path that is not a file: index.html, unless the last part has a dot in it: that is a 404
+- Connected from: `app`
+
+## User pools of other projects
+
+Tests in a browser log in to these. Each deployment reads how from the other project's environment with
+the same name, in SSM Parameter Store. If that is not there, the plan stops, with the names that it
+looked for. The other project says in `used_by_projects` who may use a test login.
+
+### core-people user pool
+
+- Description: Where the app's people log in, which is core's
+- Project: `jmail-core`
+- Address: `login`
+- Test logins used here: `web`
+- Connected from: `app`
 
 ## Connections
 
+### app (browser-tests)
+
+Connects to:
+
+- core-people (external-user-pool)
+  - Settings: `test_login: web`
+  - Receives: `RDK_LOGIN`
+- site (cdn)
+  - Receives: `RDK_SITE_URL`
+
+### core-people (external-user-pool)
+
+Connected from:
+
+- app (browser-tests)
+  - Settings: `test_login: web`
+
 ### site (cdn)
+
+Connected from:
+
+- app (browser-tests)
 
 Uses values of:
 

@@ -5,6 +5,9 @@ no longer chooses the toolkit, which is React, but its question is still open: i
 enough on an iPhone, an Android phone and a Mac? The simple app runs in a browser tab, and tries logging in there. **It
 doesn't answer part 2,** which is about the installed app.
 
+**Tests 1 and 2, the list and the display of email, are dropped** (the owner, 2026-12-31). The real app has answered most of
+what they were for. What is said of them below is kept only as a record.
+
 It is a throwaway, in `spikes/device-test/`. **All its mail is invented**, and none of its code goes into the
 real app.
 
@@ -38,8 +41,8 @@ Chrome.
 
 | | Do | Passes if |
 | --- | --- | --- |
-| **1. List** | Fling through 50,000 threads of mixed height, jump to a date, open one and go back | No blank rows for longer than a blink, the jump takes under 300 ms, and going back returns to the same place |
-| **2. Email display** | Open eight awkward emails: a wide table, tiny fixed text, dark colours, a very long one, remote images, a script, a form, a broken one | All are readable without sideways scrolling of the page. No script runs, no form sends, and no remote image loads until asked. The frame fits its content with scripts off |
+| **1. List** (dropped) | Fling through 50,000 threads of mixed height, jump to a date, open one and go back | No blank rows for longer than a blink, the jump takes under 300 ms, and going back returns to the same place |
+| **2. Email display** (dropped) | Open eight awkward emails: a wide table, tiny fixed text, dark colours, a very long one, remote images, a script, a form, a broken one | All are readable without sideways scrolling of the page. No script runs, no form sends, and no remote image loads until asked. The frame fits its content with scripts off |
 | **3. Notifications** | Send one with the app open, in the background, and closed. Send ten in a row, and one the next day | Each arrives within a minute, and tapping it opens the right thread in the app |
 | **4. Writing** | Reply on each editor: autocorrect, dictation, select and paste from another app, a list, a link, and an edit inside quoted text | At least one editor loses no text, doesn't jump, and keeps the cursor above the keyboard |
 | **5. Offline** | Turn on flight mode, open the app, read, archive a thread, then reconnect | It opens, saved mail reads, and the archive is sent once |
@@ -78,8 +81,8 @@ in a browser in CI. The rest is checked by hand.
 | PR | What | Done when |
 | --- | --- | --- |
 | 1 🔑 | The empty app, installable, on GitHub Pages, with the results page | It opens from the home screen on all three devices |
-| 2 | List | Test 1 can be run |
-| 3 | Email display | Test 2 can be run |
+| 2 | List | Dropped |
+| 3 | Email display | Dropped |
 | 4 | Writing | Test 4 can be run |
 | 5 | Notifications, and the script that sends them | Test 3 can be run |
 | 6 | Offline and storage | Tests 5 and 7 can be run |

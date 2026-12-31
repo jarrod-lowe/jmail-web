@@ -14,6 +14,8 @@ and flags, and changes many threads at once. All of these work in `test`, on the
 
 - **Proposed:** [one installable web app for every system](docs/PLATFORMS.md).
 - **Being built:** [a first, simple app](docs/PLAN.md) that reads email. Its plan is agreed (the owner, 2026-12-31).
+- **Built, and still to be proved in `test`:** [a browser test after each
+  deployment](docs/ARCHITECTURE.md#the-browser-test-after-a-deploy), which is Web 6.
 - **Agreed:** [what comes next](docs/PLAN.md#what-comes-next), and that prod waits until near the end, probably after sending
   works (the owner, 2026-12-31).
 - **Being tried:** a [clickable mock-up](mockups/three-stages/index.html) of the inbox, with invented mail. Open the file in a

@@ -1,0 +1,5 @@
+kind: external-user-pool
+name: core-people
+description: Where the app's people log in, which is core's
+project: jmail-core
+address: login
