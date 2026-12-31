@@ -8,7 +8,7 @@ export type ReadThread = components["schemas"]["ReadThread"];
 export type Message = components["schemas"]["Message"];
 export type Body = components["schemas"]["Body"];
 export type ThreadPage = components["schemas"]["ThreadPage"];
-export type MessageChanges = components["schemas"]["MessageChanges"];
+export type MessagesChange = components["schemas"]["MessagesChange"];
 export type ThreadChange = components["schemas"]["ThreadChange"];
 export type ModifiedThread = components["schemas"]["ModifiedThread"];
 /** What a person called a label, by its ID. */
@@ -214,7 +214,7 @@ export function openCore(api: string, token: Login["token"], get: typeof fetch):
     },
     mark: async (account, thread, messages, read) => {
       const first = messages.slice(0, MOST_MARKS);
-      const wanted: MessageChanges = { thread, messages: first, read };
+      const wanted: MessagesChange = { thread, messages: first, read };
       const { thread: now } = fields(await askOnce(`accounts/${account}/messages:modify`, wanted));
       if (!isThread(now) || now.id !== thread) {
         throw wrong();

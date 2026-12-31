@@ -3,7 +3,7 @@ import type {
   Body,
   LabelName,
   Message,
-  MessageChanges,
+  MessagesChange,
   Place,
   ReadThread,
   Thread,
@@ -143,7 +143,7 @@ function isChanges(value: unknown): value is { threads: ThreadChange[] } {
   return typeof value === "object" && value !== null && "threads" in value;
 }
 
-function isMarks(value: unknown): value is MessageChanges {
+function isMarks(value: unknown): value is MessagesChange {
   return typeof value === "object" && value !== null && "messages" in value;
 }
 
@@ -474,7 +474,7 @@ export function services() {
     /** Each change that core was asked for, as it came. */
     changes: [] as ThreadChange[],
     /** The same of single messages. */
-    marks: [] as MessageChanges[],
+    marks: [] as MessagesChange[],
     /** The same of what was asked of the labels: how, of which one, and with what name. */
     labelChanges: [] as unknown[][],
     /** Changes what the ID token says. */
@@ -647,7 +647,7 @@ export function services() {
   const threadsOf = (at: string) => [...sweepOf(at), ...(world.elsewhere.get(at) ?? [])];
 
   /** Marks single messages, as core does. */
-  function mark(at: string, { thread: id, messages: wanted, read }: MessageChanges): Response {
+  function mark(at: string, { thread: id, messages: wanted, read }: MessagesChange): Response {
     const known = world.reads.get(id);
     const those = known?.messages.filter((one) => wanted.includes(one.id)) ?? [];
     if (!known || those.length < wanted.length) {

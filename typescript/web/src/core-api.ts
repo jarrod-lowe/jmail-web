@@ -200,8 +200,9 @@ export interface paths {
      *     A thread is in one place at a time. To undo a move, move it back to where it was, which is `from` in its new place's
      *     label. A thread that is in the place already stays as it is.
      *
-     *     A thread is unread if any message that came in is. Marking it read marks every message up to `arrived`, and marking it
-     *     unread marks only the newest that came in. A thread that no message came to stays as it is.
+     *     A thread is unread if any message that came in to it is. Marking it read marks every message that the client had, as
+     *     `arrived` says, and those that came later stay as they are. So the thread stays unread if one of them is. Marking it
+     *     unread marks only the last message that came in, and changes nothing if none did. To mark others, use modifyMessages.
      *
      *     A thread can have `flagged` and up to 9 of the account's own labels. The deleted ones count, until they are taken off.
      *     Putting on a label that is on already changes nothing, nor does taking off one that isn't. A thread keeps its
@@ -247,18 +248,19 @@ export interface paths {
     get?: never;
     put?: never;
     /**
-     * Marks single messages of a thread read or unread
-     * @description Marks each of these messages, and leaves the thread's other messages alone. The reply gives the thread as it is now.
-     *     It is unread if any message that came in is.
+     * Marks some messages of a thread read or unread
+     * @description The thread's other messages stay as they are. The thread is unread if any message that came in to it is, and the reply
+     *     gives it as it is now. Either all of the change is made or none of it.
      *
-     *     If the thread or any of the messages isn't there, or the account isn't the caller's, that is a 404, and nothing is
-     *     changed. A message that was sent from the account is never unread, so one of those gets a 400.
+     *     A thread or a message that isn't there, a message that isn't in the thread, and an account that isn't the caller's get
+     *     a 404. A 400 names each message that can't be marked, such as `/messages/1`: one that is in the list already, or that
+     *     the account sent, as those are always read.
      *
-     *     After an error in the 500s, no answer, or a 409 with no `fields`, some of them may be saved. Send the same request
-     *     again with the same `Idempotency-Key`: that does the rest.
+     *     For 24 hours, a repeat with the same `Idempotency-Key` changes nothing, and gives the thread as it is then. After an
+     *     error in the 500s, or no answer, the change may have been made: send it again with the same key.
      *
      *     A 409 that names `Idempotency-Key` means that the key was used for another request. A 409 with no `fields` means that
-     *     other changes kept getting in the way.
+     *     other changes kept getting in the way, and nothing was changed: try again.
      */
     post: operations["modifyMessages"];
     delete?: never;
@@ -1562,8 +1564,7 @@ export interface components {
        * @description The `arrived` of the thread as the client has it. Moving it needs this, and so does marking it read. Otherwise it
        *     counts for nothing. If more has come in since, a move is made as though that came just after it. So the thread may
        *     be somewhere else than was asked for: look at its `place` in the answer. But it doesn't move to `trash` or `spam`,
-       *     or if more than 100 messages came in. Marking read marks only the messages that the client had, and the thread stays
-       *     unread
+       *     or if more than 100 messages came in. Marking read marks only the messages that the client had
        * @example 1
        */
       arrived?: number;
@@ -1619,15 +1620,15 @@ export interface components {
        */
       problem?: "notFound" | "conflict" | "tooManyLabels";
     };
-    /** @description Messages of one thread to mark */
-    MessageChanges: {
+    /** @description How to mark some messages of one thread */
+    MessagesChange: {
       /**
-       * @description The thread that they are all in
+       * @description The thread that they are in
        * @example mfrggzdfmztwq2lknnwg23tpob
        */
       thread: string;
       /**
-       * @description The IDs of the messages, each once. They all came in
+       * @description The messages to mark, by ID, each once
        * @example [
        *       "mfrggzdfmztwq2lknnwg23tpob"
        *     ]
@@ -1639,7 +1640,7 @@ export interface components {
        */
       read: boolean;
     };
-    /** @description The thread of the messages, as it is now */
+    /** @description The thread that the messages are in */
     ModifiedMessages: {
       thread: components["schemas"]["ListedThread"];
     };
@@ -2762,14 +2763,14 @@ export interface operations {
       };
       cookie?: never;
     };
-    /** @description What to change */
+    /** @description Which messages to mark, and how */
     requestBody: {
       content: {
-        "application/json": components["schemas"]["MessageChanges"];
+        "application/json": components["schemas"]["MessagesChange"];
       };
     };
     responses: {
-      /** @description The thread */
+      /** @description The thread as it is now */
       200: {
         headers: {
           "Cache-Control": components["headers"]["NoStore"];
