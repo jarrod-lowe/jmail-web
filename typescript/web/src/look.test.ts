@@ -116,6 +116,7 @@ test.each([
   ["star", "page", 3],
   ["ink", "label-fill", 4.5],
   ["new", "card", 4.5],
+  ["quiet-ink", "card", 4.5],
   ["edge", "card", 3],
   ["button-ink", "button", 4.5],
 ])("what matters most can be seen in light and dark: %s on %s", (one, other, least) => {

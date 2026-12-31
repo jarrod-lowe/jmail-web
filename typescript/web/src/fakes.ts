@@ -3,6 +3,7 @@ import type {
   Body,
   LabelName,
   Message,
+  MessagesChange,
   Place,
   ReadThread,
   Thread,
@@ -140,6 +141,10 @@ function changesIn(body: unknown): ThreadChange[] {
 
 function isChanges(value: unknown): value is { threads: ThreadChange[] } {
   return typeof value === "object" && value !== null && "threads" in value;
+}
+
+function isMarks(value: unknown): value is MessagesChange {
+  return typeof value === "object" && value !== null && "messages" in value;
 }
 
 type Keep = Pick<Storage, "getItem" | "setItem" | "removeItem"> & { all: () => string };
@@ -417,6 +422,15 @@ function liveUpdates(good: (token: unknown) => boolean) {
   return world;
 }
 
+const isUnread = ({ direction, read }: Message) => direction === "in" && !read;
+
+/** The messages of a thread once it is marked. Marking it read leaves alone the newest ones, which the client doesn't know. */
+function marking(all: Message[], read: boolean, unknown: number): Message[] {
+  const came = all.filter(({ direction }) => direction === "in");
+  const those = read ? came.slice(Math.max(0, unknown)) : came.slice(0, 1);
+  return all.map((one) => (those.includes(one) ? { ...one, read } : one));
+}
+
 /** A label as core keeps it. */
 interface KeptLabel extends LabelName {
   isDeleted?: boolean;
@@ -459,6 +473,8 @@ export function services() {
     labels: new Map<string, KeptLabel[]>(),
     /** Each change that core was asked for, as it came. */
     changes: [] as ThreadChange[],
+    /** The same of single messages. */
+    marks: [] as MessagesChange[],
     /** The same of what was asked of the labels: how, of which one, and with what name. */
     labelChanges: [] as unknown[][],
     /** Changes what the ID token says. */
@@ -489,6 +505,11 @@ export function services() {
         const id = wantedOf["id"] ?? which?.slice(1);
         world.labelChanges.push([which === ":restore" ? "RESTORE" : method, id, wantedOf["name"]]);
       }
+      const [, marked] = /^\/v1\/accounts\/(\w+)\/messages:modify$/.exec(path) ?? [];
+      const marks = marked !== undefined && isMarks(wantedOf) ? wantedOf : undefined;
+      if (marks) {
+        world.marks.push(marks);
+      }
       const own = next.get(path);
       if (own) {
         next.delete(path);
@@ -499,6 +520,9 @@ export function services() {
         return signedIn
           ? json({ threads: asked.map((change) => modify(changed, change)) })
           : json({}, 401);
+      }
+      if (marked !== undefined && marks) {
+        return signedIn ? mark(marked, marks) : json({}, 401);
       }
       if (labeller !== undefined) {
         return signedIn ? labelling(labeller, method, which, wantedOf) : json({}, 401);
@@ -620,12 +644,28 @@ export function services() {
       : json({ id: now.id, name: now.name, total: 0, unread: 0 });
   }
 
+  const threadsOf = (at: string) => [...sweepOf(at), ...(world.elsewhere.get(at) ?? [])];
+
+  /** Marks single messages, as core does. */
+  function mark(at: string, { thread: id, messages: wanted, read }: MessagesChange): Response {
+    const known = world.reads.get(id);
+    const those = known?.messages.filter((one) => wanted.includes(one.id)) ?? [];
+    if (!known || those.length < wanted.length) {
+      return json({ error: { kind: "notFound" } }, 404);
+    }
+    if (those.some(({ direction }) => direction === "out")) {
+      return json({ error: { kind: "invalid" } }, 400);
+    }
+    const now = known.messages.map((one) => (those.includes(one) ? { ...one, read } : one));
+    const before = threadsOf(at).find((each) => each.id === id) ?? known.thread;
+    return json({ thread: put(at, { ...before, unread: now.some(isUnread) }, now) });
+  }
+
   /** Changes a thread wherever it is, as core does. */
   function modify(at: string, change: ThreadChange) {
     const { id, place, read, putOn = [], takeOff = [], arrived = -1 } = change;
     const known = world.reads.get(id);
-    const all = [...sweepOf(at), ...(world.elsewhere.get(at) ?? [])];
-    const before = all.find((each) => each.id === id) ?? known?.thread;
+    const before = threadsOf(at).find((each) => each.id === id) ?? known?.thread;
     if (!before) {
       return { id, problem: "notFound" };
     }
@@ -639,16 +679,21 @@ export function services() {
     if (labels.filter((one) => isOwnLabel(one.id)).length > 9) {
       return { id, thread: before, problem: "tooManyLabels" };
     }
-    const now = {
-      ...before,
-      labels,
-      place: place ?? before.place,
-      unread: read === undefined ? before.unread : !read,
-    };
-    if (known) {
-      world.reads.set(id, { ...known, thread: now });
+    const marked =
+      known && read !== undefined && marking(known.messages, read, before.arrived - arrived);
+    const unread = marked ? marked.some(isUnread) : read === undefined ? before.unread : !read;
+    const now = { ...before, labels, place: place ?? before.place, unread };
+    return { id, thread: put(at, now, marked || known?.messages) };
+  }
+
+  /** Keeps a thread as it is now, wherever it is. */
+  function put(at: string, now: Thread, messagesNow: Message[] | undefined): Thread {
+    const { id } = now;
+    const known = world.reads.get(id);
+    if (known && messagesNow) {
+      world.reads.set(id, { ...known, thread: now, messages: messagesNow });
     }
-    const after = all.map((each) => (each.id === id ? now : each));
+    const after = threadsOf(at).map((each) => (each.id === id ? now : each));
     world.elsewhere.set(
       at,
       after.filter((one) => one.place !== "inbox"),
@@ -660,7 +705,7 @@ export function services() {
     world.accounts = world.accounts.map((one) =>
       one.id === at ? account({ ...one, unread, threads: sweep, more: one.inbox.more }) : one,
     );
-    return { id, thread: now };
+    return now;
   }
 
   function exchange(form: URLSearchParams): Response {

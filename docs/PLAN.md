@@ -101,11 +101,27 @@ order](https://github.com/jarrod-lowe/jmail-core/blob/main/docs/design/IMPLEMENT
 
 - **Opening a thread marks it read,** once its messages show. In a tab that nobody can see, that waits until somebody looks
   at it.
-- **If the newest message that came in is `suspect`,** the thread stays unread until the user presses "Show it anyway" on
-  that message.
-- **"Mark unread" in an open thread** goes back to the list. Opening the thread again marks it read again.
+- **Each suspect message that is unread stays so** until the user asks for it, and the others are marked. This supersedes, on
+  2026-12-31, "if the newest message that came in is `suspect`, the thread stays unread until the user presses 'Show it anyway'
+  on that message" (the owner). See [one message](#one-message-read-or-unread).
+- **"Mark unread" at the top of an open thread** marks its newest message, and goes back to the list. Opening the thread again marks it read again.
 - **A change shows at once,** and then as core answers it. If core refuses or can't be reached, the thread goes back to how
   it was. The list says so only for "Mark unread", as nobody asked for the other.
+
+### One message, read or unread
+
+**Built** (2026-12-31), as agreed with the owner on that day, from sketches. It needs core 5.6, and **core has to be deployed
+first**.
+
+- **A thread is unread if any message that came in is.** Until then, only the newest counted.
+- **Each unfolded message that came in has "Mark unread",** beside its addresses. Pressing it stays in the thread. The message
+  gets a dot, also when it is folded, and the button becomes "Mark read".
+- **The mark stays until the user next opens the thread,** which marks it read again. "Refresh" there isn't opening it, so
+  what is unread stays so, and only messages that are new to the app are marked.
+- **Opening a thread marks all its messages read that had arrived,** also those that are folded.
+- **A suspect message that is unread stays so** until the user presses "Show it anyway" or "Mark read" on it. The app can't know
+  of one that is on an older page, so that is marked with the rest.
+- **The list, the counts and Unread follow at once.** If core refuses, the message goes back to how it was, and a line says so.
 
 ### Web 9: places
 

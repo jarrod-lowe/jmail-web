@@ -4,6 +4,7 @@ import {
   isAsAsked,
   isAt,
   isUnmoved,
+  type Mark,
   openChanges,
   opposite,
   type Page,
@@ -113,6 +114,8 @@ export interface LoggedIn {
   thread: OpenThread | undefined;
   /** The open thread as it is now, once core has given it. */
   opened: Thread | undefined;
+  /** Its messages that show as unread, by their IDs. A new one that isn't in sight yet mostly doesn't. */
+  unread: ReadonlySet<string>;
 }
 
 /** Something to tell the user, perhaps about a thread. */
@@ -149,7 +152,8 @@ export type OpenThread = ThreadAddress &
     | { state: "loading" | "failed" | "gone" }
     /**
      * `now` is when it came, as the times of its messages depend on it, and `asked` when it was asked for. `seen` is
-     * `read` as it was when the user last saw its newest message. What came in since may be further down.
+     * `read` as it was when the user last saw its newest message. What came in since may be further down. `marks` has
+     * whether each message is read, by its ID, as in `read` a message stays as it first came.
      */
     | {
         state: "shown";
@@ -157,10 +161,14 @@ export type OpenThread = ThreadAddress &
         seen: ReadThread;
         now: Date;
         asked: number;
+        marks: ReadonlyMap<string, Mark>;
         older?: Older;
       }
   );
 type ShownThread = Extract<OpenThread, { state: "shown" }>;
+
+/** Whether the open thread was marked read: not yet, all of it, or only the messages that core has given. */
+type Marked = "no" | "all" | "some";
 
 /** What the page shows. */
 export type Screen =
@@ -186,7 +194,7 @@ export interface Session {
   go: (path: string) => void;
   /** Leaves the open thread: back to the list that it was opened from, or to Sweep. */
   goToList: () => void;
-  /** Gets the thread that is open again. */
+  /** Gets the thread that is open again, from its newest messages. What is unread stays so. */
   again: () => Promise<void>;
   /** Gets what a message of an account says. */
   body: (account: string, message: Message) => Promise<Body>;
@@ -196,6 +204,8 @@ export interface Session {
   saw: (message: Message) => void;
   /** The user chose to see a suspect message of the open thread. */
   trust: (message: Message) => void;
+  /** Marks a message of the open thread. */
+  mark: (message: Message, read: boolean) => Promise<void>;
   /** Marks the open thread unread, and leaves it. */
   markUnread: () => Promise<void>;
   /** Moves a thread of the list that shows. */
@@ -275,8 +285,14 @@ export function createSession(page: Document, browser: Browser): Session {
   const queue = new Map<string, Promise<unknown>>();
   /** Whether the page shows how many threads each label is on. */
   let counting = false;
-  /** The open thread, until it is marked read. It is held back while its newest message hides behind a warning. */
-  let unmarked: { thread: ShownThread; held: boolean } | undefined;
+  let marked: Marked = "no";
+  /** What `marked` was before the user got the open thread again, if they did. */
+  let wasMarked: Marked | undefined;
+  /**
+   * The messages of the open thread that only the user marks from now on, by their IDs: those that they marked, and
+   * those that they had seen before they got the thread again.
+   */
+  const left = new Set<string>();
 
   function put(next: Screen): void {
     screen = next.name === "loggedIn" ? asSeen(next) : next;
@@ -320,7 +336,30 @@ export function createSession(page: Document, browser: Browser): Session {
         };
       }),
       opened: thread?.state === "shown" ? asOpened(thread) : undefined,
+      unread: new Set(
+        thread?.state === "shown"
+          ? unreadIn(thread)
+              // The others are about to be marked read, once they are in sight.
+              .filter(
+                (one) =>
+                  one.suspect ||
+                  left.has(one.id) ||
+                  (marked !== "no" && thread.seen.messages.includes(one)),
+              )
+              .map(({ id }) => id)
+          : [],
+      ),
     };
+  }
+
+  /** Those of these messages of the open thread that are unread now. */
+  function unreadIn(shown: ShownThread, messages = shown.read.messages): Message[] {
+    const came = shown.read.messages.filter(({ direction }) => direction === "in");
+    const unread = changes.unread(
+      shown,
+      came.flatMap(({ id }) => shown.marks.get(id) ?? []),
+    );
+    return messages.filter(({ id }) => unread.has(id));
   }
 
   /** The open thread as it is now, but with only the messages that the user has seen. */
@@ -588,6 +627,7 @@ export function createSession(page: Document, browser: Browser): Session {
           onLabels: undefined,
           thread: undefined,
           opened: undefined,
+          unread: new Set(),
         };
         if (show(mail)) {
           await arrive();
@@ -722,8 +762,20 @@ export function createSession(page: Document, browser: Browser): Session {
     }
   }
 
-  /** Shows the page that the address is for, once somebody is logged in. */
-  async function arrive(): Promise<void> {
+  /** Gets the open thread again. That isn't opening it, so it marks only what the user hasn't seen. */
+  async function again(): Promise<void> {
+    const shown = opened();
+    if (shown && marked !== "no") {
+      wasMarked = marked;
+      for (const { id } of shown.seen.messages) {
+        left.add(id);
+      }
+    }
+    await arrive(wasMarked);
+  }
+
+  /** Shows the page that the address is for, once somebody is logged in. `before` is what `marked` was, for a thread that was open already. */
+  async function arrive(before?: Marked): Promise<void> {
     if (screen.name !== "loggedIn" || !jmail) {
       return;
     }
@@ -731,7 +783,11 @@ export function createSession(page: Document, browser: Browser): Session {
     const { pathname } = browser.location;
     const at = threadAt(pathname);
     const { show, fail } = beginPart("address");
-    unmarked = undefined;
+    marked = "no";
+    wasMarked = before;
+    if (before === undefined) {
+      left.clear();
+    }
     threadPace.stop();
     const list = listAt(at ? browser.history.state : pathname) ?? SWEEP;
     const waiting = WAITING.lists.includes(list) ? list : screen.waiting;
@@ -799,10 +855,11 @@ export function createSession(page: Document, browser: Browser): Session {
         seen,
         now: new Date(),
         asked,
+        marks: withMarks(before?.marks, given, asked),
         older: before?.older,
       };
       if (show({ thread }) && !before) {
-        sawNewest(thread);
+        markRead();
       }
     } catch (error) {
       const isGone = error instanceof NotThere;
@@ -838,6 +895,7 @@ export function createSession(page: Document, browser: Browser): Session {
         if (next === undefined) {
           break;
         }
+        const asked = changes.tick();
         const got = await core.thread(account, thread, next);
         const one = now();
         if (!one) {
@@ -847,7 +905,11 @@ export function createSession(page: Document, browser: Browser): Session {
           const read = withOlder(one.read, got);
           // Those on a page may all be there already.
           isMore = read.messages.length === one.read.messages.length;
-          show({ read });
+          const marks = withMarks(one.marks, got, asked);
+          show({ read, seen: withOlder(one.seen, got), marks });
+          if (marked === "some") {
+            markSeen(notIn(one.read, got.messages));
+          }
         }
       }
       show({ older: undefined });
@@ -857,28 +919,13 @@ export function createSession(page: Document, browser: Browser): Session {
     }
   }
 
-  /** The user can see all of the thread, so it is to be marked read if it is unread. */
-  function sawNewest(thread: ShownThread, unread = asOpened(thread).unread): void {
-    const message = newestIn(thread.read);
-    // Without it, it is older than what core gave, so the user hasn't seen it, nor been warned if it is suspect.
-    if (message && unread) {
-      unmarked = { thread, held: message.suspect };
-      markRead();
-    }
-  }
-
   function saw(message: Message): void {
     const shown = opened();
     if (screen.name !== "loggedIn" || !shown || shown.read.messages[0] !== message) {
       return;
     }
-    const thread = { ...shown, seen: shown.read };
-    put({ ...screen, thread });
-    // If nothing else came in, it is unread because the user said so on another device.
-    if (newestIn(shown.seen) !== newestIn(shown.read)) {
-      // A mark that core hasn't answered yet covers only what the user had seen by then, so what core gave counts too.
-      sawNewest(thread, asOpened(thread).unread || thread.read.thread.unread);
-    }
+    put({ ...screen, thread: { ...shown, seen: shown.read } });
+    markSeen(notIn(shown.seen, shown.read.messages));
   }
 
   /**
@@ -908,6 +955,10 @@ export function createSession(page: Document, browser: Browser): Session {
         if (back?.result && isUnmoved(back)) {
           // It didn't happen, so there is nothing to undo.
           change.result = back.result;
+        } else if (what.only) {
+          const { messages } = what.only;
+          const thread = await core.mark(account, at.thread, messages, what.read === true);
+          change.result = { id: at.thread, thread };
         } else if (!isEmpty(what)) {
           // The user knows of no more than core's answer to the change that this undoes.
           wanted.push(toSend(change, back ? (changes.answered(at) ?? shown) : shown));
@@ -1471,12 +1522,74 @@ export function createSession(page: Document, browser: Browser): Session {
     }
   }
 
-  /** Marks the open thread read, if it isn't yet. In a tab that nobody can see, that waits until somebody does. */
+  /**
+   * Marks the thread that opened read. A suspect message that is unread stays so until the user asks for it, and then the
+   * others are marked by themselves. In a tab that nobody can see, that waits until somebody does.
+   */
   function markRead(): void {
-    if (unmarked && !unmarked.held && page.visibilityState === "visible") {
-      const { thread } = unmarked;
-      unmarked = undefined;
-      void changeOpen(thread, { read: true });
+    const shown = opened();
+    if (!shown || marked !== "no" || !visible()) {
+      return;
+    }
+    const { messages } = shown.seen;
+    if (wasMarked !== undefined) {
+      marked = wasMarked;
+      markSeen(messages);
+      return;
+    }
+    const unread = unreadIn(shown, messages);
+    // If none came in, those that did are older than what core gave, so the user hasn't seen them.
+    if (
+      unread.some(({ suspect }) => suspect) ||
+      !messages.some(({ direction }) => direction === "in")
+    ) {
+      marked = "some";
+      markSeen(messages);
+      return;
+    }
+    marked = "all";
+    if (unread.length > 0 || asOpened(shown).unread) {
+      void changeOpen(shown, { read: true });
+    }
+  }
+
+  /** Marks read what the user has seen of the open thread, and nothing else, as they may have marked that unread. */
+  function markSeen(messages: Message[]): void {
+    const shown = opened();
+    if (shown) {
+      const those = unreadIn(shown, messages).filter(
+        ({ id, suspect }) => !suspect && !left.has(id),
+      );
+      void markMessages(shown, those, true);
+    }
+  }
+
+  async function markMessages(
+    shown: ShownThread,
+    those: Message[],
+    read: boolean,
+  ): Promise<string | undefined> {
+    if (those.length === 0) {
+      return undefined;
+    }
+    // Only core knows whether there are more on older pages.
+    const isMaybeMore = shown.read.next !== undefined && asOpened(shown).unread;
+    const unread = !read || isMaybeMore || unreadIn(shown).some((one) => !those.includes(one));
+    return changeOpen(shown, { read, only: { messages: those.map(({ id }) => id), unread } });
+  }
+
+  async function mark(message: Message, read: boolean): Promise<void> {
+    const shown = opened();
+    if (!shown) {
+      return;
+    }
+    const turn = turns.screen;
+    left.add(message.id);
+    dismiss();
+    const why = await markMessages(shown, [message], read);
+    if (why !== undefined && turn === turns.screen && screen.name === "loggedIn") {
+      const says = `Couldn’t mark a message as ${read ? "read" : "unread"}`;
+      put({ ...screen, problem: { says, subject: shown.read.thread.subject } });
     }
   }
 
@@ -1488,9 +1601,9 @@ export function createSession(page: Document, browser: Browser): Session {
   }
 
   function trust(message: Message): void {
-    if (unmarked && newestIn(unmarked.thread.read) === message) {
-      unmarked.held = false;
-      markRead();
+    const shown = opened();
+    if (shown) {
+      void markMessages(shown, unreadIn(shown, [message]), true);
     }
   }
 
@@ -1610,11 +1723,12 @@ export function createSession(page: Document, browser: Browser): Session {
     olderMessages,
     go,
     goToList,
-    again: arrive,
+    again,
     body,
     links,
     saw,
     trust,
+    mark,
     markUnread,
     move: (at, thread, place) => move(at, thread, place),
     moveOpen,
@@ -1763,9 +1877,21 @@ function firstPages({ given, asked }: Pick<LoggedIn, "given" | "asked">): Held {
   return { asked, pages: Object.fromEntries(given.map(({ id, inbox }) => [id, [inbox]])) };
 }
 
-/** The message that says whether a thread is read. */
-function newestIn({ messages }: ReadThread): Message | undefined {
-  return messages.find(({ direction }) => direction === "in");
+/** What core says of whether each message is read, unless it was asked before what is there already. */
+function withMarks(
+  had: ReadonlyMap<string, Mark> = new Map(),
+  { thread: { arrived }, messages }: ReadThread,
+  asked: number,
+): ReadonlyMap<string, Mark> {
+  const marks = new Map(had);
+  for (const { id, read } of messages) {
+    const before = had.get(id);
+    if (!before || before.asked < asked) {
+      const first = Math.min(arrived, before?.arrived ?? arrived);
+      marks.set(id, { id, read, asked, arrived: first });
+    }
+  }
+  return marks;
 }
 
 /** The screen for a login that can't go on, or nothing if trying again may work. */

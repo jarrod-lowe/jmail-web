@@ -8,6 +8,7 @@ export type ReadThread = components["schemas"]["ReadThread"];
 export type Message = components["schemas"]["Message"];
 export type Body = components["schemas"]["Body"];
 export type ThreadPage = components["schemas"]["ThreadPage"];
+export type MessagesChange = components["schemas"]["MessagesChange"];
 export type ThreadChange = components["schemas"]["ThreadChange"];
 export type ModifiedThread = components["schemas"]["ModifiedThread"];
 /** What a person called a label, by its ID. */
@@ -62,6 +63,8 @@ export interface Core {
    * `problem`.
    */
   modify: (account: string, changes: ThreadChange[]) => Promise<ModifiedThread[]>;
+  /** Marks messages of a thread that came in, and gives the thread as it is then. */
+  mark: (account: string, thread: string, messages: string[], read: boolean) => Promise<Thread>;
   /** The labels that people made, with how many threads each is on. */
   labels: (account: string) => Promise<Label[]>;
   createLabel: (account: string, name: string) => Promise<LabelName>;
@@ -75,6 +78,8 @@ export interface Core {
 const WAIT = 15_000;
 /** How many files core gives links to in one call. */
 const MOST_LINKS = 50;
+/** How many messages it marks in one. */
+const MOST_MARKS = 100;
 
 /** For what does no more if it is done twice. `most` is how often it is sent at the most. */
 async function twice(send: () => Promise<unknown>, most = 2): Promise<unknown> {
@@ -150,7 +155,7 @@ export function openCore(api: string, token: Login["token"], get: typeof fetch):
     return twice(() => ask(path, body, key), most);
   }
 
-  return {
+  const opened: Core = {
     startup: async () => {
       const { accounts, places } = fields(await ask("startup"));
       if (!isListOf(accounts, isAccount) || !isListOf(places, isPlace)) {
@@ -207,6 +212,16 @@ export function openCore(api: string, token: Login["token"], get: typeof fetch):
       }
       return threads;
     },
+    mark: async (account, thread, messages, read) => {
+      const first = messages.slice(0, MOST_MARKS);
+      const wanted: MessagesChange = { thread, messages: first, read };
+      const { thread: now } = fields(await askOnce(`accounts/${account}/messages:modify`, wanted));
+      if (!isThread(now) || now.id !== thread) {
+        throw wrong();
+      }
+      const rest = messages.slice(MOST_MARKS);
+      return rest.length > 0 ? opened.mark(account, thread, rest, read) : now;
+    },
     labels: async (account) => {
       const { labels } = fields(await ask(`accounts/${account}/labels`));
       if (!isListOf(labels, isLabel)) {
@@ -223,6 +238,7 @@ export function openCore(api: string, token: Login["token"], get: typeof fetch):
     restoreLabel: (account, label) =>
       labelIn(twice(() => ask(`accounts/${account}/labels:restore`, { id: label }))),
   };
+  return opened;
 
   async function some(account: string, message: string, wanted: string[]) {
     const { files } = fields(

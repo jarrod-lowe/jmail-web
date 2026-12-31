@@ -3,7 +3,21 @@ import type { ModifiedThread, Thread, ThreadChange } from "./core";
 import { belongs, type Count } from "./lists";
 
 /** What can be changed of a thread. The labels are by their IDs, and the flag is one of them. */
-export type What = Pick<ThreadChange, "read" | "place" | "putOn" | "takeOff">;
+export type What = Pick<ThreadChange, "read" | "place" | "putOn" | "takeOff"> & {
+  /** With `read`, that this is only for some messages, by their IDs, and whether the thread is unread then. */
+  only?: { messages: string[]; unread: boolean };
+};
+
+/**
+ * Whether a message that came in is read, as core said. `asked` is when it was asked, by the count of `openChanges`.
+ * `arrived` is that of the thread when core first gave the message, so it had come in by then.
+ */
+export interface Mark {
+  id: string;
+  read: boolean;
+  asked: number;
+  arrived: number;
+}
 
 /** A change to one thread that the user asked for, until core has answered it. Several can go to core together. */
 export interface Change {
@@ -25,6 +39,7 @@ export interface Page {
 
 interface Answer {
   at: ThreadAddress;
+  what: What;
   /** The thread before the change, and as core answered. */
   was: Thread;
   thread: Thread;
@@ -48,6 +63,8 @@ export interface Changes {
   answered: (at: ThreadAddress) => Thread | undefined;
   /** A thread that was asked for at `asked`, with what has become of it since. */
   thread: (at: ThreadAddress, thread: Thread, asked: number) => Thread;
+  /** Which messages of a thread are unread, by their IDs. The newest is first. */
+  unread: (at: ThreadAddress, came: Mark[]) => Set<string>;
   /** A list with the threads that are in it now. */
   list: (account: string, list: string, page: Page) => { threads: Thread[]; more: boolean };
   /**
@@ -78,6 +95,25 @@ export function openChanges(): Changes {
     const answer = answers.findLast(isAt(at));
     const base = answer && answer.when > asked ? newest(given, answer.thread) : given;
     return waiting.filter(isAt(at)).reduce((now, { what }) => changed(now, what), base);
+  }
+
+  function unread(at: ThreadAddress, came: Mark[]): Set<string> {
+    const [latest] = came;
+    const isFor = ({ read, only }: What, was: Thread, mark: Mark) =>
+      only
+        ? only.messages.includes(mark.id)
+        : read === true
+          ? mark.arrived <= was.arrived
+          : read === false && mark === latest;
+    const isUnread = (mark: Mark) => {
+      const since = [
+        ...answers.filter(({ when }) => when > mark.asked),
+        ...waiting.map((one) => ({ ...one, was: one.shown })),
+      ];
+      const last = since.filter(isAt(at)).findLast(({ what, was }) => isFor(what, was, mark));
+      return !(last?.what.read ?? mark.read);
+    };
+    return new Set(came.filter(isUnread).map(({ id }) => id));
   }
 
   /** The threads that changed after the page was asked for, or are changing, and aren't on it, as they are now. */
@@ -120,15 +156,18 @@ export function openChanges(): Changes {
       waiting = waiting.filter((one) => !together.includes(one));
       count += 1;
       ended = count;
-      for (const { at, shown: was, result } of together) {
+      for (const { at, what: asked, shown: was, result } of together) {
         if (result?.thread) {
-          answers = [...answers, { at, was, thread: result.thread, when: count }];
+          // With a problem, core did none of it.
+          const what = result.problem === undefined ? asked : {};
+          answers = [...answers, { at, what, was, thread: result.thread, when: count }];
         }
       }
     },
     before: (at) => waiting.findLast(isAt(at)),
     answered: (at) => answers.findLast(isAt(at))?.thread,
     thread,
+    unread,
     list: (account, list, page) => {
       const here = page.threads.map((one) => thread({ account, thread: one.id }, one, page.asked));
       const came = others(account, page).filter((one) => !isTooOld(one, page));
@@ -223,12 +262,13 @@ export function isUnmoved(change: Change): boolean {
   );
 }
 
-function changed(thread: Thread, { read, place, putOn = [], takeOff = [] }: What): Thread {
+function changed(thread: Thread, what: What): Thread {
+  const { read, only, place, putOn = [], takeOff = [] } = what;
   const kept = thread.labels.filter(({ id }) => !takeOff.includes(id));
   const more = putOn.filter((id) => !kept.some((one) => one.id === id));
   return {
     ...thread,
-    unread: read === undefined ? thread.unread : !read,
+    unread: only?.unread ?? (read === undefined ? thread.unread : !read),
     place: place ?? thread.place,
     // Nothing shows when it was put on, and core's answer says it.
     labels: [...kept, ...more.map((id) => ({ id, by: "you", at: thread.lastAt }))],

@@ -50,7 +50,8 @@ test("someone logs in, and reads and moves an email", async ({ page, login, prob
 
   // Opening it has marked it read, or is about to. The app sends the changes to a thread in order, so this comes last.
   const unread = changed(page, '"read":false');
-  await page.getByRole("button", { name: "Mark unread" }).click();
+  // The first is that of the thread. The email has one too.
+  await page.getByRole("button", { name: "Mark unread" }).first().click();
   await unread;
   await expect(email.getByText("New", { exact: true })).toBeVisible();
 

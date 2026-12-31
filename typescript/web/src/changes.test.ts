@@ -1,5 +1,13 @@
 import { expect, test } from "vitest";
-import { type Change, openChanges, opposite, type Page, toSend, type What } from "./changes";
+import {
+  type Change,
+  type Mark,
+  openChanges,
+  opposite,
+  type Page,
+  toSend,
+  type What,
+} from "./changes";
 import type { Thread } from "./core";
 import { thread } from "./fakes";
 
@@ -248,4 +256,60 @@ test("what undoes a change of labels is the other way round", () => {
     putOn: ["lb_b"],
     takeOff: ["lb_a"],
   });
+});
+
+const mark = (id: string, more: Partial<Mark> = {}): Mark => ({
+  id,
+  read: true,
+  asked: 0,
+  arrived: 1,
+  ...more,
+});
+const only = (read: boolean, unread: boolean, ...messages: string[]): What => ({
+  read,
+  only: { messages, unread },
+});
+
+test("a mark on single messages counts for them, and for the thread as it says", () => {
+  const { begin, end, tick, unread, thread: now } = open();
+  const one = T("one", 5);
+  const both = [mark("b"), mark("a")];
+  const left = () => [[...unread(at("one"), both)], now(at("one"), one, 0).unread];
+  const first = begin(one, only(false, true, "a"));
+  expect(left()).toEqual([["a"], true]);
+  const second = begin(one, only(true, false, "a"));
+  expect(left()).toEqual([[], false]);
+  end(first, { unread: true });
+  expect(left()).toEqual([[], false]);
+  end(second, { unread: false });
+  expect(left()).toEqual([[], false]);
+  // What core is asked for after that counts.
+  const later = tick();
+  expect([...unread(at("one"), [mark("a", { read: false, asked: later })])]).toEqual(["a"]);
+  expect([...unread(at("other"), [mark("a", { read: false })])]).toEqual(["a"]);
+});
+
+test("a mark that core refused counts for nothing", () => {
+  const { begin, cannot, unread } = open();
+  cannot(begin(T("one", 5), only(false, true, "a")));
+  const refused = begin(T("one", 5), { place: "trash", read: false });
+  refused.result = { id: "one", thread: T("one", 5), problem: "conflict" };
+  expect([...unread(at("one"), [mark("a")])]).toEqual(["a"]);
+  cannot(refused);
+  expect([...unread(at("one"), [mark("a")])]).toEqual([]);
+});
+
+test("marking a thread read is for the messages that the user had, and unread for the newest", () => {
+  const { begin, unread } = open();
+  const came = [
+    mark("late", { read: false, arrived: 3 }),
+    mark("b", { read: false, arrived: 2 }),
+    mark("a", { read: false }),
+  ];
+  begin(T("one", 5, { arrived: 2 }), { read: true });
+  expect([...unread(at("one"), came)]).toEqual(["late"]);
+  begin(T("one", 5, { arrived: 3 }), { read: true });
+  expect([...unread(at("one"), came)]).toEqual([]);
+  begin(T("one", 5, { arrived: 3 }), { read: false });
+  expect([...unread(at("one"), came)]).toEqual(["late"]);
 });

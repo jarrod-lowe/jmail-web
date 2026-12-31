@@ -84,7 +84,7 @@ function Mail({
 }) {
   const [leftOf] = useState(keepLeft);
   const [notices, setNotices] = useState<HTMLElement | null>(null);
-  const { accounts, thread, list, places, done, refreshing, opened, onLabels } = screen;
+  const { accounts, thread, list, places, done, refreshing, opened, unread, onLabels } = screen;
   const { id: listId } = list;
   const left = useMemo(() => leftOf(listId), [leftOf, listId]);
   const all = accounts.flatMap(({ labels }) => labels);
@@ -156,6 +156,7 @@ function Mail({
           list={list}
           name={listName(list, all)}
           now={opened}
+          unread={unread}
           labels={ofThread?.labels ?? []}
           canMoveTo={canMoveTo}
           notices={notices}
@@ -169,6 +170,7 @@ function Mail({
           onOlder={() => void session.olderMessages()}
           onTrust={session.trust}
           onUnread={() => void session.markUnread()}
+          onMark={(message, read) => void session.mark(message, read)}
           onMove={(place) => void session.moveOpen(place)}
         />
       ) : (

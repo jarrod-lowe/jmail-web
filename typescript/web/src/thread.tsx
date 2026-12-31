@@ -1,4 +1,13 @@
-import { type Ref, useCallback, useEffect, useId, useLayoutEffect, useRef, useState } from "react";
+import {
+  type ReactNode,
+  type Ref,
+  useCallback,
+  useEffect,
+  useId,
+  useLayoutEffect,
+  useRef,
+  useState,
+} from "react";
 import { createPortal } from "react-dom";
 import type { Body, Message, Thread } from "./core";
 import { fullTime, shortTime } from "./dates";
@@ -15,12 +24,16 @@ import type { Older, OpenThread, Session } from "./session";
 
 const MOST_PEOPLE = 3;
 
+/** The user wants a message to be read, or unread. */
+type OnMark = (message: Message, read: boolean) => void;
+
 export function ThreadPage({
   open,
   subject,
   list,
   name,
   now,
+  unread,
   labels,
   canMoveTo,
   notices,
@@ -34,6 +47,7 @@ export function ThreadPage({
   onOlder,
   onTrust,
   onUnread,
+  onMark,
   onMove,
 }: {
   open: OpenThread;
@@ -45,6 +59,8 @@ export function ThreadPage({
   name: string;
   /** The thread as it is now, once core has given it. */
   now: Thread | undefined;
+  /** Its messages that are unread, by their IDs. */
+  unread: ReadonlySet<string>;
   /** The labels of its account. */
   labels: OwnLabel[];
   /** The places that core can move a thread to. */
@@ -63,6 +79,7 @@ export function ThreadPage({
   onOlder: () => void;
   onTrust: Session["trust"];
   onUnread: () => void;
+  onMark: OnMark;
   onMove: (place: string) => void;
 }) {
   const heading = useRef<HTMLHeadingElement>(null);
@@ -143,6 +160,7 @@ export function ThreadPage({
               account={open.account}
               read={open.read}
               now={open.now}
+              unread={unread}
               notices={notices}
               onBody={onBody}
               onLinks={onLinks}
@@ -150,6 +168,7 @@ export function ThreadPage({
               older={open.older}
               onOlder={onOlder}
               onTrust={onTrust}
+              onMark={onMark}
             />
           </>
         )}
@@ -181,6 +200,7 @@ function Messages({
   account,
   read: { messages, next },
   now,
+  unread,
   notices,
   onBody,
   onLinks,
@@ -188,10 +208,12 @@ function Messages({
   older,
   onOlder,
   onTrust,
+  onMark,
 }: {
   account: string;
   read: Extract<OpenThread, { state: "shown" }>["read"];
   now: Date;
+  unread: ReadonlySet<string>;
   notices: HTMLElement | null;
   onBody: Session["body"];
   onLinks: Session["links"];
@@ -199,6 +221,7 @@ function Messages({
   older: Older;
   onOlder: () => void;
   onTrust: Session["trust"];
+  onMark: OnMark;
 }) {
   const [newest] = messages;
   const isOpen = (message: Message) =>
@@ -317,10 +340,12 @@ function Messages({
             account={account}
             message={message}
             now={now}
+            unread={unread.has(message.id)}
             startsOpen={isOpen(message)}
             onBody={onBody}
             onLinks={onLinks}
             onTrust={onTrust}
+            onMark={onMark}
             onShown={isNew || above > 0 ? stay : settle}
           />
         ))}
@@ -348,20 +373,24 @@ function Card({
   account,
   message,
   now,
+  unread,
   startsOpen,
   onBody,
   onLinks,
   onTrust,
+  onMark,
   onShown,
 }: {
   ref: Ref<HTMLElement>;
   account: string;
   message: Message;
   now: Date;
+  unread: boolean;
   startsOpen: boolean;
   onBody: Session["body"];
   onLinks: Session["links"];
   onTrust: Session["trust"];
+  onMark: OnMark;
   onShown: () => void;
 }) {
   const [open, setOpen] = useState(startsOpen);
@@ -382,13 +411,18 @@ function Card({
   const names = senders.map(shownName);
   const name = message.direction === "out" ? "You" : (names[0] ?? "Unknown sender");
   return (
-    <article className="message" ref={ref} aria-labelledby={id}>
+    <article className={unread ? "message unread" : "message"} ref={ref} aria-labelledby={id}>
       <Mark name={name} />
       <h2>
         <button type="button" id={id} aria-expanded={open} onClick={() => setOpen(!open)}>
           <span className="names">
             <Listing texts={message.direction === "out" || names.length === 0 ? [name] : names} />
           </span>
+          {unread && (
+            <span className="dot">
+              <span className="unseen"> Unread </span>
+            </span>
+          )}
           <time dateTime={message.sortAt}>
             {(open ? fullTime : shortTime)(message.sortAt, now)}
           </time>
@@ -396,7 +430,13 @@ function Card({
       </h2>
       {open && (
         <>
-          <Addresses message={message} from={senders.map(({ value }) => value)} />
+          <Addresses message={message} from={senders.map(({ value }) => value)}>
+            {message.direction === "in" && (
+              <Button onPress={() => onMark(message, unread)} quiet>
+                {unread ? "Mark read" : "Mark unread"}
+              </Button>
+            )}
+          </Addresses>
           {message.suspect && (
             <div className="notice">
               <p>
@@ -434,8 +474,16 @@ function Card({
   );
 }
 
-/** Whose address it is from, and who it went to. */
-function Addresses({ message, from }: { message: Message; from: string[] }) {
+/** Whose address it is from, and who it went to, with a button beside them. */
+function Addresses({
+  message,
+  from,
+  children,
+}: {
+  message: Message;
+  from: string[];
+  children: ReactNode;
+}) {
   const { participants, participantCount, deliveredTo } = message;
   const own = new Set(deliveredTo.map((address) => address.toLowerCase()));
   const to = participants.filter(({ role }) => role !== "from");
@@ -445,16 +493,19 @@ function Addresses({ message, from }: { message: Message; from: string[] }) {
   const more = participantCount - participants.length + others.slice(MOST_PEOPLE).length;
   return (
     <div className="addresses">
-      {from.length > 0 && (
-        <p>
-          <Listing texts={from} />
-        </p>
-      )}
-      {shown.length > 0 && (
-        <p>
-          to <Listing texts={shown} more={more} />
-        </p>
-      )}
+      <div>
+        {from.length > 0 && (
+          <p>
+            <Listing texts={from} />
+          </p>
+        )}
+        {shown.length > 0 && (
+          <p>
+            to <Listing texts={shown} more={more} />
+          </p>
+        )}
+      </div>
+      {children}
       {message.direction === "in" && message.senderVerified !== "yes" && !message.suspect && (
         <p className="unsure">We couldn’t confirm that this address sent it.</p>
       )}

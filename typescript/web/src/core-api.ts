@@ -1,5 +1,7 @@
 // Made by openapi-typescript 7.13.0 from api/openapi.yaml in jmail-core, at commit
 // 0d534c00c21deb093bed79d32ba6ad6d1f6e5329.
+// messages:modify, and what threads:modify says of read marks, were added by hand as they are at commit
+// ed93d940162f814b25075588291ed0196326b10a.
 // docs/ARCHITECTURE.md says how to make it again.
 
 /**
@@ -200,8 +202,9 @@ export interface paths {
      *     A thread is in one place at a time. To undo a move, move it back to where it was, which is `from` in its new place's
      *     label. A thread that is in the place already stays as it is.
      *
-     *     A thread is unread if the newest message that came in is, so that is the message that `read` marks. Its other messages
-     *     stay as they are, and so does a thread that no message came to.
+     *     A thread is unread if any message that came in to it is. Marking it read marks every message that the client had, as
+     *     `arrived` says, and those that came later stay as they are. So the thread stays unread if one of them is. Marking it
+     *     unread marks only the last message that came in, and changes nothing if none did. To mark others, use modifyMessages.
      *
      *     A thread can have `flagged` and up to 9 of the account's own labels. The deleted ones count, until they are taken off.
      *     Putting on a label that is on already changes nothing, nor does taking off one that isn't. A thread keeps its
@@ -225,6 +228,43 @@ export interface paths {
      *     other changes kept getting in the way, or that there was no time for all the threads.
      */
     post: operations["modifyThreads"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/v1/accounts/{acct}/messages:modify": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        /**
+         * @description The ID of the account that the call is for
+         * @example madeup1
+         */
+        acct: components["parameters"]["Account"];
+      };
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Marks some messages of a thread read or unread
+     * @description The thread's other messages stay as they are. The thread is unread if any message that came in to it is, and the reply
+     *     gives it as it is now. Either all of the change is made or none of it.
+     *
+     *     A thread or a message that isn't there, a message that isn't in the thread, and an account that isn't the caller's get
+     *     a 404. A 400 names each message that can't be marked, such as `/messages/1`: one that is in the list already, or that
+     *     the account sent, as those are always read.
+     *
+     *     For 24 hours, a repeat with the same `Idempotency-Key` changes nothing, and gives the thread as it is then. After an
+     *     error in the 500s, or no answer, the change may have been made: send it again with the same key.
+     *
+     *     A 409 that names `Idempotency-Key` means that the key was used for another request. A 409 with no `fields` means that
+     *     other changes kept getting in the way, and nothing was changed: try again.
+     */
+    post: operations["modifyMessages"];
     delete?: never;
     options?: never;
     head?: never;
@@ -1526,8 +1566,7 @@ export interface components {
        * @description The `arrived` of the thread as the client has it. Moving it needs this, and so does marking it read. Otherwise it
        *     counts for nothing. If more has come in since, a move is made as though that came just after it. So the thread may
        *     be somewhere else than was asked for: look at its `place` in the answer. But it doesn't move to `trash` or `spam`,
-       *     or if more than 100 messages came in. Marking read marks only the last one that the client had, and the thread
-       *     stays unread
+       *     or if more than 100 messages came in. Marking read marks only the messages that the client had
        * @example 1
        */
       arrived?: number;
@@ -1582,6 +1621,30 @@ export interface components {
        * @enum {string}
        */
       problem?: "notFound" | "conflict" | "tooManyLabels";
+    };
+    /** @description How to mark some messages of one thread */
+    MessagesChange: {
+      /**
+       * @description The thread that they are in
+       * @example mfrggzdfmztwq2lknnwg23tpob
+       */
+      thread: string;
+      /**
+       * @description The messages to mark, by ID, each once
+       * @example [
+       *       "mfrggzdfmztwq2lknnwg23tpob"
+       *     ]
+       */
+      messages: string[];
+      /**
+       * @description Whether to mark them read or unread
+       * @example false
+       */
+      read: boolean;
+    };
+    /** @description The thread that the messages are in */
+    ModifiedMessages: {
+      thread: components["schemas"]["ListedThread"];
     };
     /** @description The files to link to */
     WantedFiles: {
@@ -2671,6 +2734,52 @@ export interface operations {
         };
         content: {
           "application/json": components["schemas"]["ModifiedThreads"];
+        };
+      };
+      400: components["responses"]["InvalidRequest"];
+      401: components["responses"]["NoLogin"];
+      403: components["responses"]["Forbidden"];
+      404: components["responses"]["NotFound"];
+      409: components["responses"]["Conflict"];
+      429: components["responses"]["TooMany"];
+      500: components["responses"]["Failed"];
+    };
+  };
+  modifyMessages: {
+    parameters: {
+      query?: never;
+      header: {
+        /**
+         * @description The client makes up a random one for each new request, and sends the same one to repeat it. It is kept apart for
+         *     each account
+         * @example 01981c4e-7a55-7c1e-9f0e-2f6b8a3f5d10
+         */
+        "Idempotency-Key": components["parameters"]["IdempotencyKey"];
+      };
+      path: {
+        /**
+         * @description The ID of the account that the call is for
+         * @example madeup1
+         */
+        acct: components["parameters"]["Account"];
+      };
+      cookie?: never;
+    };
+    /** @description Which messages to mark, and how */
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["MessagesChange"];
+      };
+    };
+    responses: {
+      /** @description The thread as it is now */
+      200: {
+        headers: {
+          "Cache-Control": components["headers"]["NoStore"];
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ModifiedMessages"];
         };
       };
       400: components["responses"]["InvalidRequest"];

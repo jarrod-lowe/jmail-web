@@ -316,9 +316,15 @@ function reads(...minutes: number[]): void {
   world.reads.set("kiaora", { thread: thread({ id: "kiaora" }), messages, more: false });
 }
 
-test("older messages come above, and what is on the screen stays where it is", async () => {
-  reads(9, 8, 7, 6, 5);
+/** Opens it. That marked them all read, and they are unread again, so that older ones are unfolded as they come. */
+async function openThread(...minutes: number[]): Promise<void> {
+  reads(...minutes);
   await show("/threads/madeup1/kiaora");
+  reads(...minutes);
+}
+
+test("older messages come above, and what is on the screen stays where it is", async () => {
+  await openThread(9, 8, 7, 6, 5);
   expect(texts()).toEqual(["At 8", "At 9"]);
   // Each message is 100 high, below 50 of what is above them.
   vi.spyOn(Element.prototype, "getBoundingClientRect").mockImplementation(function top(
@@ -347,8 +353,7 @@ test("older messages come above, and what is on the screen stays where it is", a
 });
 
 test("a message that comes in after the older ones is at the bottom, and they stay", async () => {
-  reads(9, 8, 7, 6);
-  await show("/threads/madeup1/kiaora");
+  await openThread(9, 8, 7, 6);
   await press("Show older messages");
   reads(10, 9, 8, 7, 6);
   await says();
@@ -357,8 +362,7 @@ test("a message that comes in after the older ones is at the bottom, and they st
 });
 
 test("older messages that couldn't be got say so, and can be tried again", async () => {
-  reads(9, 8, 7);
-  await show("/threads/madeup1/kiaora");
+  await openThread(9, 8, 7);
   world.next.set(THREAD, noNetwork);
   await press("Show older messages");
   expect(screen.getByRole("alert").textContent).toContain("Couldn’t get older messages.");
@@ -368,8 +372,7 @@ test("older messages that couldn't be got say so, and can be tried again", async
 });
 
 test("older messages that come after the thread was left change nothing", async () => {
-  reads(9, 8, 7);
-  await show("/threads/madeup1/kiaora");
+  await openThread(9, 8, 7);
   const { messages } = world.reads.get("kiaora") ?? { messages: [] };
   const give = hold(THREAD, { thread: thread({ id: "kiaora" }), messages, more: false });
   await press("Show older messages");

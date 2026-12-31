@@ -98,6 +98,13 @@ const saying = (text: string, more: Partial<Message> = {}) =>
 const first = saying("The first");
 const second = saying("The second");
 
+/** What core is asked for when the newest message has been seen. */
+const seen = () => ({
+  thread: "kiaora",
+  messages: [world.reads.get("kiaora")?.messages[0]?.id],
+  read: true,
+});
+
 /** What core has of the thread. The newest is first. */
 function has(messages: Message[], changes: Partial<Thread> = {}, more = false): void {
   const now = thread({ id: "kiaora", subject: "Kia ora", ...changes });
@@ -291,14 +298,15 @@ test("a new message is marked read once the user has scrolled to it", async () =
   await wait(60_000);
   // Only its edge.
   await scrollToIt(0.2);
-  expect(world.changes).toEqual([]);
+  expect(world.marks).toEqual([]);
   await scrollToIt();
   await scrollToIt();
-  expect(world.changes).toEqual([{ id: "kiaora", read: true, arrived: 2 }]);
+  expect(world.marks).toEqual([seen()]);
   await wait(3_000);
   await says("kiaora");
   await scrollToIt();
-  expect(world.changes).toHaveLength(1);
+  expect(world.marks).toHaveLength(1);
+  expect(world.changes).toEqual([]);
 });
 
 test("a new message is marked read too, while core hasn't answered an older mark", async () => {
@@ -315,13 +323,11 @@ test("a new message is marked read too, while core hasn't answered an older mark
   comes();
   await says("kiaora");
   await scrollToIt();
-  const marked = { id: "kiaora", read: true };
-  expect(world.changes).toEqual([{ ...marked, arrived: 1 }]);
+  expect(world.changes).toEqual([{ id: "kiaora", read: true, arrived: 1 }]);
+  expect(world.marks).toEqual([]);
   await after(() => give?.());
-  expect(world.changes).toEqual([
-    { ...marked, arrived: 1 },
-    { ...marked, arrived: 2 },
-  ]);
+  expect(world.marks).toEqual([seen()]);
+  expect(world.changes).toHaveLength(1);
 });
 
 test("a new message in a tab that nobody sees is seen only once they come back and it is in sight", async () => {
@@ -331,13 +337,13 @@ test("a new message in a tab that nobody sees is seen only once they come back a
   await says("kiaora");
   await scrollToIt();
   expect(texts()).toContain("The third");
-  expect(world.changes).toEqual([]);
+  expect(world.marks).toEqual([]);
 
   tab.mockReturnValue("visible");
   await after(() => document.dispatchEvent(new Event("visibilitychange")));
-  expect(world.changes).toEqual([]);
+  expect(world.marks).toEqual([]);
   await scrollToIt();
-  expect(world.changes).toHaveLength(1);
+  expect(world.marks).toHaveLength(1);
 });
 
 test("a move covers a new message only once the user has scrolled to it", async () => {
@@ -365,9 +371,10 @@ test("a suspect one waits for Show it anyway", async () => {
   await wait(3_000);
   // Another fetch in between changes nothing of that.
   await says("kiaora");
-  expect(world.changes).toEqual([]);
+  expect(world.marks).toEqual([]);
   await press("Show it anyway");
-  expect(world.changes).toEqual([{ id: "kiaora", read: true, arrived: 2 }]);
+  expect(world.marks).toEqual([seen()]);
+  expect(world.changes).toEqual([]);
 });
 
 test.each([
@@ -427,7 +434,7 @@ test("it counts those that haven't been in sight, and a screen reader hears only
   expect([notice(), spoken()]).toEqual(["3 new messages below", "3 new messages below"]);
   await scrollToCard(2);
   expect([notice(), spoken()]).toEqual(["2 new messages below", "3 new messages below"]);
-  expect(world.changes).toEqual([]);
+  expect(world.marks).toEqual([]);
   await wait(3_000);
   const before = status().firstChild;
   await come(4);
@@ -436,7 +443,7 @@ test("it counts those that haven't been in sight, and a screen reader hears only
   expect(status().firstChild).not.toBe(before);
   await scrollToCard(5);
   expect([notice(), spoken()]).toEqual([undefined, ""]);
-  expect(world.changes).toHaveLength(1);
+  expect(world.marks.map(({ messages }) => messages)).toEqual([["new4", "new3", "new2", "new1"]]);
 });
 
 test("older messages that come above don't count as new, and leave the notice as it was", async () => {
