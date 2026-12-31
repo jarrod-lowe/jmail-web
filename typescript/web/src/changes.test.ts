@@ -21,20 +21,27 @@ function open() {
     change.result = { id: change.at.thread, thread: { ...change.shown, ...now } };
     changes.end(change);
   };
-  return { ...changes, begin, end, cannot: changes.end };
+  /** How many there are of a list, and how many are unread, if core said these of it. */
+  const count = (list: string, [total, unread]: [number, number], given = page(0, [])) =>
+    changes
+      .counts("home", [{ list, total, unread }], given)
+      .map((one) => [one.total, one.unread])[0];
+  return { ...changes, count, begin, end, cannot: changes.end };
 }
 
 test("a moved thread leaves its list at once, and joins the other in its place by time", () => {
-  const { begin, end, list, unread } = open();
+  const { begin, end, list, count } = open();
   const one = T("one", 5, { unread: true });
   const sweep = page(0, [T("new", 9), one]);
   const desk = page(0, [T("a", 7, { place: "desk" }), T("b", 3, { place: "desk" })]);
   const look = () => [
     ids(list("home", "inbox", sweep)),
     ids(list("home", "desk", desk)),
-    unread("home", 1, sweep),
+    count("inbox", [2, 1]),
+    count("desk", [2, 0]),
+    count("unread", [1, 1]),
   ];
-  const moved = [["new"], ["a", "one", "b"], 0];
+  const moved = [["new"], ["a", "one", "b"], [1, 0], [3, 1], [1, 1]];
   const change = begin(one, { place: "desk" });
   expect(look()).toEqual(moved);
   end(change, { place: "desk" });
@@ -117,32 +124,58 @@ test("what is unread is kept to, in the lists that core works out", () => {
   expect(change.shown.unread).toBe(true);
 });
 
-test("the count follows a thread that is too old for the page, through several changes", () => {
-  const { begin, end, unread } = open();
-  const old = T("old", 1, { unread: true });
-  const sweep = page(0, [T("a", 7)], true);
-  end(begin(old, { read: true }), { unread: false });
-  expect(unread("home", 3, sweep)).toBe(2);
-  const move = begin({ ...old, unread: false }, { place: "now" });
-  expect(unread("home", 3, sweep)).toBe(2);
-  end(move, { unread: false, place: "now" });
-  expect(unread("home", 3, sweep)).toBe(2);
+test("the counts have a thread as it was before its first change out, and as it is now in", () => {
+  const { begin, end, cannot, count } = open();
+  const one = T("one", 5, { unread: true });
+  const look = () => [count("inbox", [9, 3]), count("now", [4, 0]), count("unread", [5, 5])];
+  // Core couldn't be asked for the first, so it is still unread.
+  const read = begin(one, { read: true });
+  const move = begin({ ...one, unread: false }, { place: "now" });
+  expect(look()).toEqual([
+    [8, 2],
+    [5, 0],
+    [4, 4],
+  ]);
+  cannot(read);
+  end(move, { unread: true, place: "now" });
+  expect(look()).toEqual([
+    [8, 2],
+    [5, 1],
+    [5, 5],
+  ]);
 });
 
-test("a thread that comes into Sweep counts once", () => {
-  const { begin, end, unread } = open();
-  const one = T("one", 5, { unread: true, place: "desk" });
-  const change = begin(one, { place: "inbox" });
-  expect(unread("home", 0, page(0, []))).toBe(1);
-  end(change, { place: "inbox" });
-  expect(unread("home", 0, page(0, []))).toBe(1);
-  // Core had it there already.
-  expect(unread("home", 1, page(0, [{ ...one, place: "inbox" }]))).toBe(1);
+test("counts that were asked for after a change have it, and other accounts' never do", () => {
+  const { begin, end, counts, count, tick } = open();
+  end(begin(T("one", 5, { place: "desk", unread: true }), { place: "now" }), { place: "now" });
+  expect(count("desk", [2, 1])).toEqual([1, 0]);
+  expect(count("desk", [1, 0], page(tick(), []))).toEqual([1, 0]);
+  const desk = [{ list: "desk", total: 2, unread: 1 }];
+  expect(counts("club", desk, page(0, []))).toEqual(desk);
 });
 
-test("a thread as old as the last on the page was counted, if it was left off", () => {
-  const { begin, end, unread } = open();
-  const sweep = page(0, [T("new", 9), T("last", 5)], true);
-  end(begin(T("one", 5, { unread: true }), { place: "desk" }), { place: "desk" });
-  expect(unread("home", 1, sweep)).toBe(0);
+test("a thread that came with the counts is counted out as it was then", () => {
+  const { begin, end, count, guessed } = open();
+  const old = T("one", 5);
+  const given = page(0, [old, T("two", 4, { unread: true })]);
+  expect(guessed("home", given)).toBe(false);
+  // The user opened it after a new message had come in.
+  end(begin(T("one", 9, { unread: true }), { read: true }), { unread: false });
+  expect(count("inbox", [2, 1], given)).toEqual([2, 1]);
+  expect([
+    guessed("home", given),
+    guessed("home", page(0, [])),
+    guessed("club", page(0, [])),
+  ]).toEqual([false, true, false]);
+});
+
+test("it isn't quiet if a change was on its way at any time since", () => {
+  const { begin, cannot, quietSince, tick } = open();
+  const early = tick();
+  expect(quietSince(early)).toBe(true);
+  const change = begin(T("one", 5), { place: "desk" });
+  const during = tick();
+  expect([early, during].map(quietSince)).toEqual([false, false]);
+  cannot(change);
+  expect([early, during, tick()].map(quietSince)).toEqual([false, false, true]);
 });

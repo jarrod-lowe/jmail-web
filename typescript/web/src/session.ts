@@ -14,7 +14,7 @@ import {
   type ThreadPage,
   Unsure,
 } from "./core";
-import { type List, listAt, placeName, SWEEP, WAITING } from "./lists";
+import { type Count, type List, listAt, placeName, SWEEP, WAITING } from "./lists";
 import { type Live, openLive } from "./live";
 import { type Browser, type Login, LoginEnded, openLogin } from "./login";
 import { createPace } from "./pace";
@@ -24,8 +24,8 @@ import { loadSettings } from "./settings";
 export interface Listed {
   id: string;
   name: string;
-  /** How many threads are unread in Sweep. */
-  unread: number;
+  /** How many threads its lists have. */
+  counts: Count[];
   /** Its threads in the list that shows, or nothing if core hasn't given them yet. */
   page: ThreadPage | undefined;
 }
@@ -38,6 +38,8 @@ export interface LoggedIn {
   asked: number;
   /** The other lists that were looked at, by their IDs, also as core gave them. Each has a page for each account. */
   lists: Record<string, { asked: number; pages: Record<string, Page> }>;
+  /** The last answer whose counts can be used, as no change was on its way meanwhile. It is often the same one. */
+  counted: Pick<LoggedIn, "given" | "asked">;
   places: Place[];
   /** The list that shows, or that the open thread goes back to. */
   list: List;
@@ -100,7 +102,7 @@ export interface Session {
   subscribe: (listener: () => void) => () => void;
   /** Finds out what to show. Also for trying again. */
   open: () => Promise<void>;
-  /** Gets the list that shows again, and what is unread in Sweep. What there is still shows. */
+  /** Gets the list that shows again, and all the counts. What there is still shows. */
   refresh: () => Promise<void>;
   /** Goes to a page of the app. */
   go: (path: string) => void;
@@ -183,16 +185,19 @@ export function createSession(page: Document, browser: Browser): Session {
 
   /** Works out what the user sees, from what core gave and the changes since. */
   function asSeen(next: LoggedIn): LoggedIn {
-    const { given, asked, lists, list, thread } = next;
+    const { given, asked, counted, lists, list, thread } = next;
     return {
       ...next,
-      accounts: given.map(({ id, name, totals, inbox }) => {
+      accounts: given.map(({ id, name, counts, inbox }) => {
         const sweep = { ...inbox, asked };
+        // An account that is new has no earlier counts.
+        const base = counted.given.find((one) => one.id === id);
+        const came = base ? { ...base.inbox, asked: counted.asked } : sweep;
         const held = list === SWEEP ? sweep : lists[list.id]?.pages[id];
         return {
           id,
           name,
-          unread: changes.unread(id, totals.inbox.unread, sweep),
+          counts: changes.counts(id, base ? base.counts : counts, came),
           page: held && changes.list(id, list.id, held),
         };
       }),
@@ -213,10 +218,31 @@ export function createSession(page: Document, browser: Browser): Session {
   }
 
   /** Gets the accounts with their Sweep, and the places. */
-  async function getStartup(core: Core): Promise<Pick<LoggedIn, "given" | "asked" | "places">> {
+  async function getStartup(
+    core: Core,
+  ): Promise<Pick<LoggedIn, "given" | "asked" | "counted" | "places">> {
     const asked = changes.tick();
     const { accounts, places } = await core.startup();
-    return { given: accounts, asked, places };
+    const came = { given: accounts, asked };
+    const had = screen.name === "loggedIn" ? screen.counted : came;
+    return { ...came, counted: changes.quietSince(asked) ? came : had, places };
+  }
+
+  /**
+   * Gets the counts again, once no change is on its way, if the last ones can't be used, or if a thread changed that
+   * they came without.
+   */
+  function settleCounts(): void {
+    if (screen.name !== "loggedIn" || !changes.quietSince(changes.tick())) {
+      return;
+    }
+    const { counted, asked } = screen;
+    if (
+      counted.asked < asked ||
+      counted.given.some(({ id, inbox }) => changes.guessed(id, { ...inbox, asked: counted.asked }))
+    ) {
+      pace.changed();
+    }
   }
 
   /** Gets one of the other lists for each account, and keeps it, unless a newer one is there. */
@@ -365,7 +391,7 @@ export function createSession(page: Document, browser: Browser): Session {
     }
     try {
       await Promise.all([
-        getStartup(core).then(show),
+        getStartup(core).then((startup) => show(startup) && settleCounts()),
         // Sweep came with the accounts. Behind an open thread, a list is got when the user comes back to it.
         !thread && list !== SWEEP && getList(core, list),
       ]);
@@ -532,6 +558,7 @@ export function createSession(page: Document, browser: Browser): Session {
       changes.end(change);
     }
     redraw();
+    settleCounts();
     return why;
   }
 

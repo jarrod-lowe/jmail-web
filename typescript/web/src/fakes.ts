@@ -1,5 +1,5 @@
 import type { Account, Body, Message, Place, ReadThread, Thread, ThreadChange } from "./core";
-import { belongs } from "./lists";
+import { belongs, type Count } from "./lists";
 import type { LiveSettings } from "./live";
 import type { Browser, LoginSettings } from "./login";
 
@@ -49,12 +49,14 @@ export function account({
   unread = 0,
   threads: list = [] as Thread[],
   more = false,
+  total = Math.max(list.length, unread),
 } = {}): Account {
   return {
     id,
     name,
     language: "en",
-    totals: { inbox: { total: list.length, unread } },
+    counts: [{ list: "inbox", total, unread }],
+    totals: { inbox: { total, unread } },
     inbox: { threads: list, more },
     liveChannel: `/madeup-live/changes/${id}`,
   };
@@ -472,7 +474,10 @@ export function services() {
           return signedIn
             ? json({
                 user: { id: "madeup", name: "Sam Sample" },
-                accounts: world.accounts,
+                accounts: world.accounts.map((one) => ({
+                  ...one,
+                  counts: [...one.counts, ...countsOf(one.id)],
+                })),
                 places,
                 types: [],
               })
@@ -490,6 +495,14 @@ export function services() {
     return [...sweepOf(at), ...(world.elsewhere.get(at) ?? [])]
       .filter((one) => belongs(one, list))
       .toSorted((a, b) => Date.parse(b.lastAt) - Date.parse(a.lastAt));
+  }
+
+  /** Of the lists but Sweep, whose count a test may give. */
+  function countsOf(at: string): Count[] {
+    return ["now", "listen", "desk", "think", "unread"].map((list) => {
+      const has = listOf(at, list);
+      return { list, total: has.length, unread: has.filter(({ unread }) => unread).length };
+    });
   }
 
   /** Changes a thread wherever it is, as core does. */
@@ -523,7 +536,7 @@ export function services() {
       .toSorted((a, b) => Date.parse(b.lastAt) - Date.parse(a.lastAt));
     const unread = sweep.filter((each) => each.unread).length;
     world.accounts = world.accounts.map((one) =>
-      one.id === at ? account({ ...one, unread, threads: sweep }) : one,
+      one.id === at ? account({ ...one, unread, threads: sweep, more: one.inbox.more }) : one,
     );
     return { id, thread: now };
   }

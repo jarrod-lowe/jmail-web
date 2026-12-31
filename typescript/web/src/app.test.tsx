@@ -657,8 +657,8 @@ function listed(): [isNew: boolean, title: string | null] {
   expect(within(link).queryByText("New") !== null).toBe(bold);
   return [bold, screen.getByRole("link", { name: /^Sweep/ }).textContent];
 }
-const NEW = [true, "Sweep 2 unread"];
-const OLD = [false, "Sweep 1 unread"];
+const NEW = [true, "Sweep 2 conversations, 2 unread"];
+const OLD = [false, "Sweep 2 conversations, 1 unread"];
 
 test("opening a thread marks it read, once, and the inbox follows with no other call", async () => {
   const tab = await showUnread();
@@ -992,9 +992,13 @@ test("a message that came in after core's answer shows, though the refresh began
   await comeBack(tab);
   await follow(/Kia ora/);
   await goBack(tab);
+  world.accounts = inboxWith(withReply);
   await inbox();
-  expect(listed()).toEqual(NEW);
+  expect(listed()[0]).toBe(NEW[0]);
   expect(screen.getByText("Or on Wednesday?")).toBeTruthy();
+  // The count comes with the next answer, as this one may or may not have the read mark.
+  await press("Refresh");
+  expect(listed()).toEqual(NEW);
 });
 
 test("a change that fails after a refresh leaves what the refresh brought", async () => {

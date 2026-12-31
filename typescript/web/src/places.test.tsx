@@ -74,8 +74,10 @@ const claim = (more: Partial<Thread> = {}) =>
 
 const press = (name: string | RegExp) =>
   after(() => fireEvent.click(screen.getByRole("button", { name })));
-const follow = (name: string | RegExp) =>
-  after(() => fireEvent.click(screen.getByRole("link", { name })));
+/** A text is how the name begins, as the number of threads comes after it. */
+const linkOf = (name: string | RegExp) =>
+  screen.getByRole("link", { name: typeof name === "string" ? new RegExp(`^${name}`) : name });
+const follow = (name: string | RegExp) => after(() => fireEvent.click(linkOf(name)));
 async function move(subject: string, place: string): Promise<void> {
   await press(`Move: ${subject}`);
   await press(place);
@@ -123,18 +125,69 @@ const now = (one: Thread, problem?: string) => ({
 });
 const pageOf = (...threads: Thread[]) => ({ threads, more: false });
 
-test("the tabs, with a count on Sweep alone", async () => {
-  await open([bike(), bill(), tent()]);
-  const nav = screen.getByRole("navigation", { name: "Lists" });
-  const links = within(nav).getAllByRole("link");
-  expect(links.map((one) => one.textContent)).toEqual([
-    "Sweep 2 unread",
-    "Now",
-    "Waiting",
+const tabs = () => within(screen.getByRole("navigation", { name: "Lists" })).getAllByRole("link");
+const names = (links: HTMLElement[]) => links.map((one) => one.textContent);
+const numbers = () => names(tabs()).slice(0, 3);
+/** The numbers in the tabs that say that some are unread. */
+const coloured = () => [...document.querySelectorAll(".tabs .some")].map((one) => one.textContent);
+
+test("the tabs say how many threads they have, but for Everything", async () => {
+  await open(
+    [bike(), bill(), tent()],
+    [claim({ unread: true }), claim({ id: "b", place: "think" }), tent({ id: "c", place: "now" })],
+  );
+  expect(names(tabs())).toEqual([
+    "Sweep 3 conversations, 2 unread",
+    "Now 1 conversation",
+    "Waiting 2 conversations, 1 unread",
     "Everything",
   ]);
-  expect(links.map((one) => one.getAttribute("aria-current"))).toEqual(["page", null, null, null]);
+  expect(coloured()).toEqual(["3 conversations, 2 unread", "2 conversations, 1 unread"]);
+  expect(tabs().map((one) => one.getAttribute("aria-current"))).toEqual(["page", null, null, null]);
   expect(document.body.textContent).not.toContain("Inbox");
+});
+
+test("a place with nothing in it has no number, and one with very many has a short one", async () => {
+  await open([bike()]);
+  expect(names(tabs()).slice(1)).toEqual(["Now", "Waiting", "Everything"]);
+  world.accounts = [account({ id: "home", threads: [bike()], total: 1000, more: true })];
+  await press("Refresh");
+  expect(count()).toBe("Sweep 999+ conversations");
+});
+
+test("a tab counts all the accounts, and each part of it is counted by itself", async () => {
+  await open([bike()], [claim()], "/waiting/desk");
+  world.accounts = [...world.accounts, account({ id: "club", name: "Club", total: 4 })];
+  world.elsewhere.set("club", [claim({ id: "roster" }), claim({ id: "b", place: "listen" })]);
+  await press("Refresh");
+  expect(names(tabs()).slice(0, 3)).toEqual([
+    "Sweep 5 conversations, 1 unread",
+    "Now",
+    "Waiting 3 conversations",
+  ]);
+  const parts = () => names(within(screen.getByRole("main")).getAllByRole("link")).slice(0, 5);
+  expect(parts().slice(0, 3)).toEqual(["Listen 1 conversation", "Desk 2 conversations", "Think"]);
+  expect(screen.getAllByRole("heading", { level: 2 }).map((one) => one.textContent)).toEqual([
+    "Home 1 conversation",
+    "Club 1 conversation",
+  ]);
+  await follow("Everything");
+  expect(parts()).toEqual(["All", "Unread 1 conversation", "Archive", "Trash", "Spam"]);
+});
+
+test("a move and a read mark change every count at once, and core's answer leaves them right", async () => {
+  await open([bike(), bill()], [claim()]);
+  const answer = later(MODIFY, now(bill({ place: "desk" })));
+  await move("Bill", "Desk");
+  const moved = ["Sweep 1 conversation, 1 unread", "Now", "Waiting 2 conversations, 1 unread"];
+  expect(numbers()).toEqual(moved);
+  await answer();
+  expect(numbers()).toEqual(moved);
+  await follow(/Bike/);
+  expect(numbers()).toEqual(["Sweep 1 conversation", "Now", "Waiting 2 conversations, 1 unread"]);
+  await press("Now");
+  const last = ["Sweep", "Now 1 conversation", "Waiting 2 conversations, 1 unread"];
+  expect(numbers()).toEqual(last);
 });
 
 test.each([
@@ -176,9 +229,7 @@ test("what was used last is gone after logging out", async () => {
   const session = createSession(page, tab);
   render(<App session={session} />);
   await act(session.open);
-  expect(screen.getByRole("link", { name: "Waiting" }).getAttribute("href")).toBe(
-    "/waiting/listen",
-  );
+  expect(linkOf("Waiting").getAttribute("href")).toBe("/waiting/listen");
 });
 
 test("a list is got when it shows, with the one there was showing meanwhile", async () => {
@@ -190,7 +241,7 @@ test("a list is got when it shows, with the one there was showing meanwhile", as
   await first();
   expect(cards()).toEqual([]);
   await follow("Desk");
-  await follow("Sweep 1 unread");
+  await follow("Sweep");
   const again = later(LIST, pageOf(claim(), tent({ place: "desk" })));
   await follow("Waiting");
   expect(cards()).toEqual(["Claim"]);
@@ -211,7 +262,7 @@ test("Refresh, coming back and a message get the list that shows, and Sweep's co
   world.accounts = [account({ id: "home", threads: [bike(), bill()], unread: 2 })];
   await after(() => world.live.publish("/madeup-live/changes/home", "{}"));
   expect([startups(), asked("desk")]).toEqual([5, 5]);
-  expect(count()).toBe("Sweep 2 unread");
+  expect(count()).toBe("Sweep 2 conversations, 2 unread");
 });
 
 test("a list that can't be got says so, and keeps what there was", async () => {
@@ -235,7 +286,7 @@ test("a move shows at once, says where, and leaves the count right", async () =>
   await move("Bill", "Desk");
   expect([cards(), count(), line(), focused()]).toEqual([
     ["Bike", "Tent"],
-    "Sweep 1 unread",
+    "Sweep 2 conversations, 1 unread",
     "Moved to Desk: Bill",
     "Tent",
   ]);
@@ -243,7 +294,7 @@ test("a move shows at once, says where, and leaves the count right", async () =>
   await answer();
   expect([cards(), count(), line(), focused()]).toEqual([
     ["Bike", "Tent"],
-    "Sweep 1 unread",
+    "Sweep 2 conversations, 1 unread",
     "Moved to Desk: Bill",
     "Tent",
   ]);
@@ -276,7 +327,7 @@ test("Undo is a move back, with what core last said of the thread", async () => 
   await press("Undo");
   expect(world.changes.at(-1)).toEqual({ id: "bill", place: "inbox", arrived: 8 });
   expect(cards()).toEqual(["Bike", "Bill"]);
-  expect(count()).toBe("Sweep 2 unread");
+  expect(count()).toBe("Sweep 2 conversations, 2 unread");
   expect(line()).toBe("Moved back to Sweep: Bill");
   expect(focused()).toBe("Bill");
   expect(screen.queryByRole("button", { name: "Undo" })).toBeNull();
@@ -303,6 +354,7 @@ test("Undo of a move that core refused sends nothing, and says why", async () =>
   const answer = later(MODIFY, now(newer, "conflict"));
   await move("Bill", "Archive");
   await press("Undo");
+  coreHas([newer], []);
   await answer();
   expect(world.changes).toHaveLength(1);
   expect(alert()).toBe("Something new came in, so this wasn’t moved: Bill");
@@ -343,7 +395,7 @@ test.each<[string, () => Response, string]>([
   await move("Bill", "Desk");
   expect([cards(), count(), alert(), line()]).toEqual([
     ["Bill", "Tent"],
-    "Sweep 1 unread",
+    "Sweep 2 conversations, 1 unread",
     why,
     undefined,
   ]);
@@ -378,6 +430,137 @@ test("the line says where core put it, if that isn't where it was to go", async 
   );
   await move("Bill", "Desk");
   expect(line()).toBe("Moved to another place, as your rules say: Bill");
+});
+
+/** What core has from now on, as after a change that it hasn't answered yet. */
+function coreHas(sweep: Thread[], elsewhere: Thread[]): void {
+  const unread = sweep.filter((one) => one.unread).length;
+  world.accounts = [account({ id: "home", name: "Home", threads: sweep, unread })];
+  world.elsewhere.set("home", elsewhere);
+}
+
+test.each<[string, Thread[], Thread[], () => Promise<void>, Thread, string[]]>([
+  [
+    "a move between two other places",
+    [],
+    [claim(), claim({ id: "roster", subject: "Roster" })],
+    () => move("Claim", "Now"),
+    claim({ place: "now" }),
+    ["Sweep", "Now 1 conversation", "Waiting 1 conversation"],
+  ],
+  [
+    "a move from Sweep",
+    [bike(), tent()],
+    [],
+    () => move("Bike", "Now"),
+    bike({ place: "now" }),
+    ["Sweep 1 conversation", "Now 1 conversation, 1 unread", "Waiting"],
+  ],
+  [
+    "a read mark",
+    [bike(), tent()],
+    [],
+    () => follow(/Bike/),
+    bike({ unread: false }),
+    ["Sweep 2 conversations", "Now", "Waiting"],
+  ],
+])(
+  "%s that a refresh has already isn't counted twice",
+  async (_name, sweep, elsewhere, change, done, expected) => {
+    await open(sweep, elsewhere, sweep.length > 0 ? "/" : "/waiting/desk");
+    const answer = later(MODIFY, now(done));
+    await change();
+    expect(numbers()).toEqual(expected);
+    const rest = [...sweep, ...elsewhere].filter(({ id }) => id !== done.id);
+    const all = [done, ...rest];
+    coreHas(
+      all.filter(({ place }) => place === "inbox"),
+      all.filter(({ place }) => place !== "inbox"),
+    );
+    await press("Refresh");
+    expect(numbers()).toEqual(expected);
+    await pass(2_000);
+    const before = startups();
+    await answer();
+    expect(numbers()).toEqual(expected);
+    // Core is asked once more, as its answer from before can't be used.
+    await pass(10_000);
+    await after(() => undefined);
+    expect(startups()).toBe(before + 1);
+    expect(numbers()).toEqual(expected);
+  },
+);
+
+test("the counts are right through quick moves, whichever of them a refresh has", async () => {
+  await open([bike(), tent()]);
+  await follow("Everything");
+  const first = later(MODIFY, now(bike({ place: "desk" })));
+  await move("Bike", "Desk");
+  await move("Bike", "Now");
+  const expected = ["Sweep 1 conversation", "Now 1 conversation, 1 unread", "Waiting"];
+  coreHas([tent()], [bike({ place: "desk" })]);
+  await press("Refresh");
+  expect(numbers()).toEqual(expected);
+  const second = later(MODIFY, now(bike({ place: "now" })));
+  await pass(2_000);
+  const before = startups();
+  await first();
+  expect(numbers()).toEqual(expected);
+  // The other is still on its way, so it is too early to ask.
+  expect(startups()).toBe(before);
+  coreHas([tent()], [bike({ place: "now" })]);
+  await second();
+  expect(startups()).toBe(before + 1);
+  expect(numbers()).toEqual(expected);
+});
+
+test("a move that core refuses leaves the counts as they were, after a refresh meanwhile too", async () => {
+  await open([bike(), tent()]);
+  const answer = later(MODIFY, now(bike(), "conflict"));
+  await move("Bike", "Now");
+  await press("Refresh");
+  expect(numbers()).toEqual(["Sweep 1 conversation", "Now 1 conversation, 1 unread", "Waiting"]);
+  await answer();
+  expect(numbers()).toEqual(["Sweep 2 conversations, 1 unread", "Now", "Waiting"]);
+});
+
+test("a thread that is newer than the counts is counted as it was in them", async () => {
+  await open([bike({ unread: false }), bill()]);
+  const newer = bike({ lastAt: at(12), arrived: 12 });
+  world.reads.set("bike", { thread: newer, messages: [message()], more: false });
+  world.next.set(MODIFY, () => Response.json(now({ ...newer, unread: false })));
+  await follow(/Bike/);
+  expect(numbers()[0]).toBe("Sweep 2 conversations, 1 unread");
+});
+
+test("a thread that the counts came without has them asked for again", async () => {
+  await open(
+    [],
+    [claim(), claim({ id: "roster", subject: "Roster", unread: true })],
+    "/waiting/desk",
+  );
+  const newer = claim({ lastAt: at(12), arrived: 12, unread: true });
+  world.reads.set("claim", { thread: newer, messages: [message()], more: false });
+  world.next.set(MODIFY, () => Response.json(now({ ...newer, unread: false })));
+  const before = startups();
+  await follow(/Claim/);
+  await pass(2_000);
+  await after(() => undefined);
+  expect(startups()).toBe(before + 1);
+  expect(numbers()).toEqual(["Sweep", "Now", "Waiting 2 conversations, 1 unread"]);
+});
+
+test("a refresh that a move began and ended in is asked for once more", async () => {
+  await open([bike(), tent()]);
+  const answer = later("/v1/startup", { accounts: world.accounts, places });
+  await press("Refresh");
+  await move("Bike", "Now");
+  const expected = ["Sweep 1 conversation", "Now 1 conversation, 1 unread", "Waiting"];
+  await pass(2_000);
+  const before = startups();
+  await answer();
+  expect(numbers()).toEqual(expected);
+  expect(startups()).toBe(before + 1);
 });
 
 test("quick moves of one thread go one after the other, and the last counts", async () => {
@@ -421,7 +604,7 @@ test.each([
     expect(cards()).toEqual(rest);
     await answer();
     expect(cards()).toEqual(rest);
-    expect(count()).toBe("Sweep");
+    expect(count()).toBe("Sweep 1 conversation");
   },
 );
 
@@ -457,7 +640,7 @@ test("a move from an open thread returns to the list that it is from", async () 
   await follow(/Bill/);
   const back = within(screen.getByRole("main")).getByRole("link", { name: "Desk" });
   expect(back.getAttribute("href")).toBe("/waiting/desk");
-  expect(screen.getByRole("link", { name: "Waiting" }).getAttribute("aria-current")).toBe("true");
+  expect(linkOf("Waiting").getAttribute("aria-current")).toBe("true");
   await press("Archive");
   expect([where(), cards(), line(), focused()]).toEqual([
     "/waiting/desk",
@@ -473,7 +656,11 @@ test("a move from an open thread goes after its mark, with only the messages tha
   await follow(/Bill/);
   await press("Trash");
   expect(world.changes).toEqual([{ id: "bill", read: true, arrived: 8 }]);
-  expect([cards(), count(), line()]).toEqual([["Tent"], "Sweep", "Moved to Trash: Bill"]);
+  expect([cards(), count(), line()]).toEqual([
+    ["Tent"],
+    "Sweep 1 conversation",
+    "Moved to Trash: Bill",
+  ]);
   await marked();
   expect(world.changes.at(-1)).toEqual({ id: "bill", place: "trash", arrived: 8 });
 });
@@ -573,7 +760,7 @@ test("each account has its own threads in each list, and a move is of that accou
   world.elsewhere.set("club", [other]);
   await press("Refresh");
   await press("Refresh");
-  const club = screen.getByRole("region", { name: "Club" });
+  const club = screen.getByRole("region", { name: /^Club/ });
   expect(within(club).getByText("Roster")).toBeTruthy();
   expect(within(club).queryByText("Claim")).toBeNull();
   await move("Roster", "Now");

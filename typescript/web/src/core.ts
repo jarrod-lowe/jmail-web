@@ -181,15 +181,20 @@ function wrong(): Error {
 // that breaks.
 
 function isAccount(value: unknown): value is Account {
-  const { id, name, totals, inbox, liveChannel } = fields(value);
+  const { id, name, counts, inbox, liveChannel } = fields(value);
   return (
     typeof id === "string" &&
     typeof name === "string" &&
     typeof liveChannel === "string" &&
     liveChannel !== "" &&
-    typeof fields(fields(totals)["inbox"])["unread"] === "number" &&
+    isListOf(counts, isCount) &&
     isPage(inbox)
   );
+}
+
+function isCount(value: unknown): value is Account["counts"][number] {
+  const { list, total, unread } = fields(value);
+  return isText(list) && typeof total === "number" && typeof unread === "number";
 }
 
 function isPlace(value: unknown): value is Place {

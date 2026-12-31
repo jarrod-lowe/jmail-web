@@ -35,7 +35,7 @@ const left = keepLeft()("inbox");
 const page = (threads: Thread[]) => (
   <ListPage
     list={SWEEP}
-    accounts={[{ id: "home", name: "Home", unread: 0, page: { threads, more: false } }]}
+    accounts={[{ id: "home", name: "Home", counts: [], page: { threads, more: false } }]}
     now={new Date()}
     refreshing={false}
     failed={false}

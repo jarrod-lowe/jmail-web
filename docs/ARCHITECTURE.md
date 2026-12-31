@@ -87,7 +87,10 @@ on core's API, which needs no login. `web` is this client's name there. Any othe
 - **A list that was asked for before core answered a change may be older than it,** so there the answer counts, unless the
   list has a newer message. A list asked for after that is believed in full. So the app keeps each list as core gave it,
   and works out what shows from that and the changes since, in `src/changes.ts`. That also puts a moved thread in its new
-  list, and keeps Sweep's count right.
+  list.
+- **A count doesn't say whether it has a change that was on its way.** So counts that were asked for, or came, during a
+  change aren't used. The app works from the last ones before it, and asks once more when no change is on its way.
+  It also asks again after a change to a thread that didn't come with the counts, as it can't know how that was counted.
 - **Each list has an address of its own,** with only fixed words in it, such as `/waiting/desk`. The browser's history
   remembers which list a thread was opened from, by that address.
 - **A thread has one too,** `/threads/<account>/<thread>`, with only IDs in it (the owner, 2026-12-31). So
@@ -99,8 +102,9 @@ on core's API, which needs no login. `web` is this client's name there. Any othe
 [Core tells the page which threads changed](https://github.com/jarrod-lowe/jmail-core/blob/main/docs/design/architecture/PROTOCOL.md#live-updates),
 over a WebSocket to AWS AppSync Events. The owner agreed on 2026-12-31 how the page uses that:
 
-- **A message is only a reason to fetch.** For now any message fetches the list that shows, and what is
-  unread in Sweep, whichever threads it names. An open thread is fetched only if the message names it, or can't say which.
+- **A message is only a reason to fetch.** For now any message fetches the list that shows, and the
+  [counts](PLAN.md#step-3-older-mail-and-counts), whichever threads it names. An open thread is fetched only if the message
+  names it, or can't say which.
 - **It fetches each time that it begins to listen,** as a message may have been lost before that. So what shows is
   fetched twice when the app opens: startup is what names the channels, and something may change before the page listens to them.
 - **The user's own change comes back as a message too.** It costs one more quiet fetch, and [what core answered
