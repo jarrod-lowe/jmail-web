@@ -108,6 +108,11 @@ test("the text shows before the links are there, and then the attached pictures 
   expect(frame()).not.toBe(before);
   // Before it has loaded, so that the page doesn't jump.
   expect(frame().style.height).toBe("640px");
+  // It takes the place of the other at once.
+  expect([before, frame()].map(({ classList }) => classList.contains("again"))).toEqual([
+    false,
+    true,
+  ]);
   expect(shown()).toEqual(["/email-pictures.html", LOGO]);
   expect(page.head.querySelector("meta")?.content).toContain(
     "img-src data: https://files.example.com",

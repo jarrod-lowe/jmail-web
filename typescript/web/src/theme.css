@@ -145,8 +145,12 @@
   --hairline: 1px;
   --underline-gap: 4px;
   --hover: brightness(1.12);
-  /* How a card goes to its place after a swipe. */
-  --glide: 0.2s cubic-bezier(0.2, 0.7, 0.3, 1);
+  /* How anything on the screen moves or fades, and how far: a page and a card sideways, and what is small up or down. */
+  --glide: 0.22s cubic-bezier(0.2, 0.7, 0.3, 1);
+  --slide-page: 3rem;
+  --slide-card: 2rem;
+  --slide-line: 1.5rem;
+  --slide-menu: 0.5rem;
 }
 
 /* Five places have to fit over a card on a narrow phone, with "Move" beside them. */

@@ -21,6 +21,7 @@ import { shownName, visible } from "./names";
 import { Button, Deed, Failed, Link, Listing, Mark, OlderButton, Subject } from "./parts";
 import { Email } from "./pictures";
 import type { Older, OpenThread, Session } from "./session";
+import type { Side } from "./smooth";
 
 const MOST_PEOPLE = 3;
 
@@ -29,6 +30,7 @@ type OnMark = (message: Message, read: boolean) => void;
 
 export function ThreadPage({
   open,
+  side,
   subject,
   list,
   name,
@@ -51,6 +53,8 @@ export function ThreadPage({
   onMove,
 }: {
   open: OpenThread;
+  /** The side that it comes in from, if it does. */
+  side?: Side | undefined;
   /** What the list says that it is about, to show until core has given the thread. */
   subject: string | undefined;
   /** The list to go back to. */
@@ -101,7 +105,7 @@ export function ThreadPage({
   }, [known]);
   return (
     <>
-      <main className="reading">
+      <main className={side ? `reading from-${side}` : "reading"}>
         <div className="keep">
           <Link to={list.path} className="back" onPress={onList}>
             <Icon name="back" />

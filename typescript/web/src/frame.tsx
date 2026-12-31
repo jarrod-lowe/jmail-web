@@ -19,6 +19,7 @@ export function EmailFrame({
   html,
   pictures,
   height,
+  isNext = false,
   title,
   onShown,
   onFailed,
@@ -27,6 +28,8 @@ export function EmailFrame({
   pictures: Pictures;
   /** How high the email is, or 0 at first. The next frame starts with it, so that the page doesn't jump. */
   height: RefObject<number>;
+  /** It is in the place of another, so it doesn't fade in. */
+  isNext?: boolean;
   title: string;
   onShown: () => void;
   /** The frame isn't as it should be, so nothing was put in it. */
@@ -57,7 +60,7 @@ export function EmailFrame({
   return (
     <iframe
       ref={frame}
-      className="email"
+      className={isNext ? "email again" : "email"}
       title={title}
       sandbox="allow-same-origin allow-popups allow-popups-to-escape-sandbox"
       src={pictures.remote || pictures.links.size > 0 ? "/email-pictures.html" : "/email.html"}

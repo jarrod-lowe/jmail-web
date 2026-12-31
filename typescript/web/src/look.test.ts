@@ -124,3 +124,25 @@ test.each([
     expect(contrast(themed(one, dark), themed(other, dark))).toBeGreaterThanOrEqual(least);
   }
 });
+
+/** The look, but for what is only for somebody who hasn't asked for less motion. */
+function withLessMotion(source: string): string {
+  const [before = "", ...parts] = source.split("@media (prefers-reduced-motion: no-preference) {");
+  const after = parts.map((part) => {
+    let depth = 1;
+    let end = 0;
+    while (depth > 0 && end < part.length) {
+      depth += part[end] === "{" ? 1 : part[end] === "}" ? -1 : 0;
+      end += 1;
+    }
+    return part.slice(end);
+  });
+  return [before, ...after].join("");
+}
+
+test("nothing moves for somebody who asked for less motion", () => {
+  const source = (all["./app.css"] ?? "").replace(/\/\*[\s\S]*?\*\//g, "");
+  const moves = /\b(?:transition|animation)[\w-]*:|@starting-style|@keyframes/;
+  expect(source).toMatch(moves);
+  expect(withLessMotion(source)).not.toMatch(moves);
+});

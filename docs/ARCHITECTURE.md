@@ -231,6 +231,23 @@ npm_config_before=2026-09-01 npm_config_ignore_scripts=true npx --yes -p openapi
 - An email brings its own styles, inside its frame. The frame takes the app's colours from the theme file, unless the
   email has colours of its own.
 
+### What moves
+
+[Things glide or fade](PLAN.md#smooth-changes) when they change. **It is our own code, with no library** (the owner, 2027-01-01).
+
+- **`src/smooth.tsx` moves the cards.** It looks where each card is before and after a change, and lets it glide from the one to
+  the other. The cards themselves move, so they can be pressed all the while. If something else changes meanwhile, they go
+  on from where they are.
+- **A card that has left is only a picture,** outside the list, that no key, press or screen reader can reach.
+- **CSS does the rest,** at the end of `src/app.css`: each thing has a style for the first moment that it is there. Messages in a
+  thread only fade, as the page scrolls to one of them while it opens.
+- **The time, the curve and the distances are in the theme file.** With less motion the time is nothing, for the cards too.
+- **Libraries that we looked at** (2027-01-01), the first two in Chromium:
+  - React's own `ViewTransition` moves pictures of the cards, so presses were lost for 0.3 to 0.6 seconds after each move.
+  - AutoAnimate made the cards on the screen jump by about 100 pixels when mail came in above them.
+  - Motion would add about 50 KB to the 108 KB of code that the browser downloads. The part that takes a leaving card out of the
+    list adds a `<style>`, which the page's limits stop.
+
 ### Showing an email
 
 Core gives [HTML that is safe by itself](https://github.com/jarrod-lowe/jmail-core/blob/main/docs/design/architecture/EMAIL.md#parsing).
