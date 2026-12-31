@@ -18,6 +18,7 @@ import { DoneLine, ProblemLine } from "./move";
 import { Actions, Band, Button, Says } from "./parts";
 import { PickLabels } from "./pick";
 import type { LoggedIn, Session } from "./session";
+import type { Side } from "./smooth";
 import { ThreadPage } from "./thread";
 
 export function App({ session }: { session: Session }) {
@@ -92,6 +93,19 @@ function Mail({
   /** The dialog over a page of the app. It goes with the page, and doesn't come back with it. */
   const [dialog, setDialog] = useState<{ what: "pick" | "manage"; account: string; on: string }>();
   const page = thread ? threadPath(thread) : listId;
+  /** The side that the page came from: a thread is to the right of its list, and all lists are in one spot. */
+  const [came, setCame] = useState<{ page: string; isThread: boolean; side?: Side }>({
+    page,
+    isThread: thread !== undefined,
+  });
+  if (came.page !== page) {
+    const isThread = thread !== undefined;
+    setCame({
+      page,
+      isThread,
+      ...(isThread !== came.isThread && { side: isThread ? "right" : "left" }),
+    });
+  }
   const shown = dialog?.on === page ? dialog : undefined;
   if (dialog && !shown) {
     setDialog(undefined);
@@ -152,6 +166,7 @@ function Mail({
         <ThreadPage
           key={threadPath(thread)}
           open={thread}
+          side={came.side}
           subject={listed?.subject}
           list={list}
           name={listName(list, all)}
@@ -177,6 +192,7 @@ function Mail({
         <ListPage
           key={list.id}
           list={list}
+          side={came.side}
           accounts={accounts}
           now={screen.now}
           refreshing={refreshing}

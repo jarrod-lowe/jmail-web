@@ -33,6 +33,8 @@ export function Email({
   const [pictures, setPictures] = useState<Pictures>({ links: NONE, remote: remote && !waits });
   const [failed, setFailed] = useState(false);
   const height = useRef(0);
+  const frame = [pictures.remote, ...pictures.links.values()].join(" ");
+  const [first] = useState(frame);
 
   // Again when the user asks for the remote ones, as that takes another frame, and links soon end.
   useEffect(() => {
@@ -75,7 +77,8 @@ export function Email({
         <Failed what="Couldn’t get this email’s pictures." onAgain={() => setFailed(false)} />
       )}
       <EmailFrame
-        key={[pictures.remote, ...pictures.links.values()].join(" ")}
+        key={frame}
+        isNext={frame !== first}
         html={html}
         pictures={pictures}
         height={height}

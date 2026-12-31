@@ -240,6 +240,23 @@ Agreed with the owner on 2026-12-31, from sketches. **It works in `test`,** wher
   only mark the newest message unread.
 - **New mail isn't chosen by itself,** and a thread that leaves the list isn't chosen any more.
 
+### Smooth changes
+
+**Built** (2027-01-01), as agreed with the owner on that day, from a copy of the app with invented mail that they tried.
+Before, everything changed abruptly.
+
+- **Cards glide to their new spots.** One that leaves slides out to the right and fades, and one that comes slides in from the
+  left. They can be pressed while they move.
+- **Older threads that load at the end of a list just appear,** and so does a whole list.
+- **A thread comes in a little from the right, and its list comes back from the left.** Another list fades in.
+- **Notices, the row of places, the menu and dialogs** slide or fade in.
+- **What goes away goes at once,** except cards. When a message unfolds, what it says fades in, and the messages under it still
+  jump.
+- **It takes 0.22 seconds,** and so does the glide after a swipe.
+- **Nothing moves if the device is set to reduce motion.**
+
+[How it works](ARCHITECTURE.md#what-moves), and why there is no library for it.
+
 ## Worth knowing before building
 
 - **The empty site comes first** because AWS gives a CDN its address only when it makes it. Core has to list that address,
