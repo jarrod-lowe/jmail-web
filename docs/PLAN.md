@@ -75,7 +75,7 @@ order](https://github.com/jarrod-lowe/jmail-core/blob/main/docs/design/IMPLEMENT
 | --- | --- | --- | --- |
 | 1. Web 8 | [Mark threads read and unread](#web-8-read-and-unread) | Core 5.1, done | |
 | 2. Web 9 | [See each place, and move threads between them](#web-9-places) | Core 5.2, done | |
-| 3 | [See mail older than the newest 50, and a count on each place](#step-3-older-mail-and-counts) | Core 5.4, 5.7 and 10.4 | |
+| 3 | [See mail older than the newest 50, and a count on each place](#step-3-older-mail-and-counts) | Core 5.4, 5.7 and 10.4, done | |
 | 4 | [Use your own labels and flags](#step-4-labels-and-flags), and then change many threads at once | Core 5.5 | |
 | 5 | Have your own rules label and move new mail, through core's API and not in the app | Core 6.14, 6.15, 6.23 and 6.18 | |
 | 6 | Search | Core 6.1 to 6.6, and 6.8 | R17 to R21, and R23 |
@@ -106,7 +106,8 @@ order](https://github.com/jarrod-lowe/jmail-core/blob/main/docs/design/IMPLEMENT
 ### Web 9: places
 
 **Done** (2026-12-31): the owner tried moves, Undo, the row in an open thread, Trash and a second device in `test`, and it
-worked. The swipe came after that. It is **built, and still to be tried in `test`**.
+worked. The swipe came after that. That works in `test` too, on the
+owner's phone.
 
 - **Tabs:** Sweep, Now, Waiting (Listen, Desk, Think) and Everything (All, Unread, Archive, Trash, Spam).
 - **The first place is called Sweep** (the owner, 2026-12-31). "Inbox", which the app said until then, was only a stand-in.
@@ -135,8 +136,8 @@ worked. The swipe came after that. It is **built, and still to be tried in `test
 
 Agreed with the owner on 2026-12-31. Two PRs: first the counts, then older mail.
 
-**The counts are merged, and still to be tried in `test`** (2026-12-31). The app needs core 10.4, as it can't open without
-`counts` in core's answer.
+**The counts work in `test`** (2026-12-31): the owner moved threads, and the numbers followed. The app needs core 10.4, as it
+can't open without `counts` in core's answer.
 
 - **A place's number is how many threads are there,** read or not, as in the
   [mock-up](../mockups/three-stages/index.html). Before, Sweep's was only those that are unread. The number is in a coloured
@@ -146,7 +147,8 @@ Agreed with the owner on 2026-12-31. Two PRs: first the counts, then older mail.
 - **They add up all the accounts.** With several, each account's name has its own number beside it.
 - **A move or a read mark changes them at once,** and then they follow what core says.
 
-**Older mail is built, and still to be tried in `test`** (2026-12-31). It needs core 5.7, which is there.
+**Older mail works in `test`** (2026-12-31): with 125 invented emails, the owner scrolled to the oldest, and got the older
+messages of a long thread. It needs core 5.7.
 
 - **Older threads come by themselves,** 50 at a time, when the user is within three screens of the end. With one
   screen, the owner got to the end before they came (2026-12-31). If they can't be got, the page says so, with "Try again".
