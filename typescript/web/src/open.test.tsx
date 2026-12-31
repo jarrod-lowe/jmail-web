@@ -18,7 +18,7 @@ const LATER = "2026-12-30T01:00:00.456Z";
 let world: ReturnType<typeof services>;
 let phone: ReturnType<typeof device>;
 /** What the page waits to see, and what to call then. */
-let awaited: Map<Element, () => void>;
+let awaited: Map<Element, (part: number) => void>;
 
 beforeEach(() => {
   vi.useFakeTimers({
@@ -32,15 +32,17 @@ beforeEach(() => {
   vi.stubGlobal(
     "IntersectionObserver",
     class {
-      readonly #said: (entries: { isIntersecting: boolean }[]) => void;
+      readonly #said: (entries: { isIntersecting: boolean; intersectionRatio: number }[]) => void;
       #at: Element | undefined;
-      constructor(said: (entries: { isIntersecting: boolean }[]) => void) {
+      constructor(
+        said: (entries: { isIntersecting: boolean; intersectionRatio: number }[]) => void,
+      ) {
         this.#said = said;
       }
       observe(at: Element) {
         this.#at = at;
-        awaited.set(at, () => this.#said([{ isIntersecting: true }]));
-        this.#said([{ isIntersecting: false }]);
+        awaited.set(at, (part) => this.#said([{ isIntersecting: true, intersectionRatio: part }]));
+        this.#said([{ isIntersecting: false, intersectionRatio: 0 }]);
       }
       disconnect() {
         if (this.#at) {
@@ -73,11 +75,11 @@ const press = (name: string | RegExp) =>
   });
 const says = (...threads: string[]) =>
   after(() => world.live.publish("/madeup-live/changes/madeup1", JSON.stringify({ threads })));
-/** The user scrolls to what came last. */
-const scrollToIt = () =>
+/** The user scrolls to what came last, until this part of its first line is in sight. */
+const scrollToIt = (part = 1) =>
   after(() => {
     for (const seen of awaited.values()) {
-      seen();
+      seen(part);
     }
   });
 const asked = () => world.paths().filter((path) => path === CALL).length;
@@ -279,6 +281,8 @@ test("a new message is marked read once the user has scrolled to it", async () =
   comes();
   await says("kiaora");
   await wait(60_000);
+  // Only its edge.
+  await scrollToIt(0.2);
   expect(world.changes).toEqual([]);
   await scrollToIt();
   await scrollToIt();

@@ -112,6 +112,8 @@ export function ThreadPage({
 }
 
 const stay = () => undefined;
+/** How much of a new message's first line has to be in sight before it counts as seen. */
+const LEGIBLE = 0.9;
 
 /**
  * The oldest is on top, and the page starts at the first one that is open. What comes in later is added at the bottom,
@@ -167,11 +169,12 @@ function Messages({
     const covered = Number.parseFloat(scrollPaddingBottom) || 0;
     const watcher = new IntersectionObserver(
       (seen) => {
-        if (seen.some(({ isIntersecting }) => isIntersecting)) {
+        // The first word of it comes whatever part is in sight.
+        if (seen.some(({ intersectionRatio }) => intersectionRatio >= LEGIBLE)) {
           onSaw(newest);
         }
       },
-      { rootMargin: `9999999px 0px -${covered}px 0px`, threshold: 0.9 },
+      { rootMargin: `9999999px 0px -${covered}px 0px`, threshold: LEGIBLE },
     );
     // Nothing is in sight in a tab that nobody can see. Watching again says at once whether it is by now.
     const watch = () => {
