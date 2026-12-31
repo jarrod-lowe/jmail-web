@@ -87,7 +87,9 @@ on core's API, which needs no login. `web` is this client's name there. Any othe
 - **A list that was asked for before core answered a change may be older than it,** so there the answer counts, unless the
   list has a newer message. A list asked for after that is believed in full. So the app keeps each list as core gave it,
   and works out what shows from that and the changes since, in `src/changes.ts`. That also puts a moved thread in its new
-  list, and keeps the counts right.
+  list.
+- **A count doesn't say whether it has a change that was on its way.** So counts that were asked for, or came, during a
+  change aren't used. The app works from the last ones before it, and asks once more when no change is on its way.
 - **Each list has an address of its own,** with only fixed words in it, such as `/waiting/desk`. The browser's history
   remembers which list a thread was opened from, by that address.
 - **A thread has one too,** `/threads/<account>/<thread>`, with only IDs in it (the owner, 2026-12-31). So

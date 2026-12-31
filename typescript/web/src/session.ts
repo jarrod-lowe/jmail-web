@@ -38,6 +38,8 @@ export interface LoggedIn {
   asked: number;
   /** The other lists that were looked at, by their IDs, also as core gave them. Each has a page for each account. */
   lists: Record<string, { asked: number; pages: Record<string, Page> }>;
+  /** The last answer whose counts can be used, as no change was on its way meanwhile. It is often the same one. */
+  counted: Pick<LoggedIn, "given" | "asked">;
   places: Place[];
   /** The list that shows, or that the open thread goes back to. */
   list: List;
@@ -183,16 +185,18 @@ export function createSession(page: Document, browser: Browser): Session {
 
   /** Works out what the user sees, from what core gave and the changes since. */
   function asSeen(next: LoggedIn): LoggedIn {
-    const { given, asked, lists, list, thread } = next;
+    const { given, asked, counted, lists, list, thread } = next;
     return {
       ...next,
       accounts: given.map(({ id, name, counts, inbox }) => {
+        // An account that is new has no earlier counts.
+        const base = counted.given.find((one) => one.id === id);
         const sweep = { ...inbox, asked };
         const held = list === SWEEP ? sweep : lists[list.id]?.pages[id];
         return {
           id,
           name,
-          counts: changes.counts(id, counts, sweep),
+          counts: changes.counts(id, base ? base.counts : counts, base ? counted.asked : asked),
           page: held && changes.list(id, list.id, held),
         };
       }),
@@ -213,10 +217,25 @@ export function createSession(page: Document, browser: Browser): Session {
   }
 
   /** Gets the accounts with their Sweep, and the places. */
-  async function getStartup(core: Core): Promise<Pick<LoggedIn, "given" | "asked" | "places">> {
+  async function getStartup(
+    core: Core,
+  ): Promise<Pick<LoggedIn, "given" | "asked" | "counted" | "places">> {
     const asked = changes.tick();
     const { accounts, places } = await core.startup();
-    return { given: accounts, asked, places };
+    const came = { given: accounts, asked };
+    const had = screen.name === "loggedIn" ? screen.counted : came;
+    return { ...came, counted: changes.quietSince(asked) ? came : had, places };
+  }
+
+  /** Gets the counts again if the last ones can't be used, once no change is on its way. */
+  function settleCounts(): void {
+    if (
+      screen.name === "loggedIn" &&
+      screen.counted.asked < screen.asked &&
+      changes.quietSince(changes.tick())
+    ) {
+      pace.changed();
+    }
   }
 
   /** Gets one of the other lists for each account, and keeps it, unless a newer one is there. */
@@ -365,7 +384,7 @@ export function createSession(page: Document, browser: Browser): Session {
     }
     try {
       await Promise.all([
-        getStartup(core).then(show),
+        getStartup(core).then((startup) => show(startup) && settleCounts()),
         // Sweep came with the accounts. Behind an open thread, a list is got when the user comes back to it.
         !thread && list !== SWEEP && getList(core, list),
       ]);
@@ -532,6 +551,7 @@ export function createSession(page: Document, browser: Browser): Session {
       changes.end(change);
     }
     redraw();
+    settleCounts();
     return why;
   }
 
