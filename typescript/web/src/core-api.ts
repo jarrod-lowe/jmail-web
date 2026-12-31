@@ -1,5 +1,5 @@
 // Made by openapi-typescript 7.13.0 from api/openapi.yaml in jmail-core, at commit
-// c751318a29bea2922d23bf8c511221f6523f2ec5.
+// 0d534c00c21deb093bed79d32ba6ad6d1f6e5329.
 // docs/ARCHITECTURE.md says how to make it again.
 
 /**
@@ -436,6 +436,26 @@ export interface paths {
      * @description A repeat changes nothing. Only a login for tests may call it, and a person gets a 403.
      */
     put: operations["putMadeUpRows"];
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/sys/v1/checks/browser-rows": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    /**
+     * Writes a made-up account of its own for the browser tests of a client, and makes the caller its only member
+     * @description A repeat changes nothing. As for made-up-rows, a person gets a 403.
+     */
+    put: operations["putBrowserRows"];
     post?: never;
     delete?: never;
     options?: never;
@@ -2960,6 +2980,29 @@ export interface operations {
     requestBody?: never;
     responses: {
       /** @description They are there */
+      204: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content?: never;
+      };
+      400: components["responses"]["InvalidRequest"];
+      401: components["responses"]["NoLogin"];
+      403: components["responses"]["Forbidden"];
+      429: components["responses"]["TooMany"];
+      500: components["responses"]["Failed"];
+    };
+  };
+  putBrowserRows: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description It is there */
       204: {
         headers: {
           [name: string]: unknown;
