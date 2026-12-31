@@ -59,9 +59,9 @@ In Chromium, with invented mail, nothing remote loaded before the button was pre
 **Web 7 works in `test`** (2026-12-31): when the owner moved a thread on one device, the other followed at once. A new
 email showed by itself [22 seconds](BACKLOG.md#check-how-long-an-email-takes-to-show) after the owner pressed send in Gmail.
 
-**A new message shows in a [thread that is open](ARCHITECTURE.md#a-thread-that-is-open)** (built 2026-12-31, and not yet
-proved in `test`). In Chromium it was added at the bottom of a thread longer than the screen, with nothing above it moved
-or loaded again.
+**A new message shows in a [thread that is open](ARCHITECTURE.md#a-thread-that-is-open),** and that works in `test`
+(2026-12-31): the owner tried it with a reply. They asked for "New message below" then, which is built, and not yet proved
+in `test`.
 
 **Live updates moved up to straight after Web 4** (the owner, 2026-12-31). Web 7 has its number because it was added last.
 

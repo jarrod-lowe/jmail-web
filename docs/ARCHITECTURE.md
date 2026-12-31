@@ -136,8 +136,13 @@ exactly 1.3.0. Its code is in Cloudflare's PartyKit repository, npm lists one pu
 - **A new message counts as seen once its first line has been in sight,** above the row of places, in a tab that somebody can
   see. Until then a move or a read mark says to core that the user hasn't seen it. So core can keep the thread from
   going to Archive with it.
-- **Then the thread is marked read,** by the same rules as [when it opens](PLAN.md#web-8-read-and-unread). If it only became
-  unread, with nothing new that came in, it stays unread, as the user did that on another device.
+- **Until then a button says "New message below",** or how many there are (the owner, 2026-12-31). It lies over the mail, above
+  the row of places and any other notice, so nothing moves when it comes or goes. It counts the user's own messages from
+  elsewhere too, and doesn't say who a message is from, as that may be forged. Pressing it goes to the first one that
+  hasn't been in sight, and so does the focus.
+- **Once it has been in sight, the thread is marked read,** by the same rules as [when it
+  opens](PLAN.md#web-8-read-and-unread). If it only became unread, with nothing new that came in, it stays unread, as the
+  user did that on another device.
 
 ### The types from core
 

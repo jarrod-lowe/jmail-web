@@ -70,6 +70,7 @@ function Mail({
   onLogOut: () => void;
 }) {
   const [leftOf] = useState(keepLeft);
+  const [notices, setNotices] = useState<HTMLElement | null>(null);
   const { accounts, thread, list, places, moved, problem, refreshing } = screen;
   const left = useMemo(() => leftOf(list.id), [leftOf, list]);
   const canMoveTo = useMemo(
@@ -112,6 +113,7 @@ function Mail({
           list={list}
           here={screen.here}
           canMoveTo={canMoveTo}
+          notices={notices}
           onList={session.goToList}
           onAgain={() => void session.again()}
           onBody={session.body}
@@ -145,14 +147,11 @@ function Mail({
           </>
         )}
       </output>
-      {(moved || problem) && (
-        <div className="moved">
-          {problem && <ProblemLine problem={problem} onClose={session.dismiss} />}
-          {moved && (
-            <MovedLine key={moved.nth} moved={moved} onUndo={undo} onEnd={session.forget} />
-          )}
-        </div>
-      )}
+      {/* An open thread puts a notice of its own here, so that none lies over another. */}
+      <div className="moved" ref={setNotices}>
+        {problem && <ProblemLine problem={problem} onClose={session.dismiss} />}
+        {moved && <MovedLine key={moved.nth} moved={moved} onUndo={undo} onEnd={session.forget} />}
+      </div>
     </>
   );
 }

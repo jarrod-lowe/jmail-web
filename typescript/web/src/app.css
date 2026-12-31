@@ -494,6 +494,10 @@ ul {
   pointer-events: none;
 }
 
+.moved:empty {
+  display: none;
+}
+
 .foot ~ .moved {
   bottom: calc(var(--box) + var(--space));
   background: none;
@@ -530,6 +534,12 @@ ul {
   color: var(--undo);
   font-weight: var(--weight-title);
   text-decoration: none;
+}
+
+/* What came in further down. It is above the other notices, as it stays for longer. */
+.line.below {
+  order: -1;
+  padding-inline: var(--space-tiny);
 }
 
 .line :focus-visible {
