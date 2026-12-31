@@ -89,6 +89,8 @@ order](https://github.com/jarrod-lowe/jmail-core/blob/main/docs/design/IMPLEMENT
   had no place here.
 - **5 needs nothing from the app.** Having rules that run and can be edited through the API is far more urgent than a UI editor
   for them (the owner, 2026-12-31). The editor comes later, with core's preview of a rule (6.24).
+- **A status such as "Failed" is a label that a rule puts on,** and not a mark of its own in the app
+  ([why](BACKLOG.md#a-status-beside-the-labels)).
 - **Steps 6 and 7 have no close plan yet.**
 - **Sending and search both wait for rdk's events** (R17 to R20), as they are designed now. Search also waits for R21 and
   R23. The numbers are from [core's
@@ -125,8 +127,8 @@ core 5.6, and **core has to be deployed first**.
 
 ### The controls of a long thread
 
-**Built** (2027-01-01), as agreed with the owner on that day, from sketches. In a long thread they had to scroll all the way up
-to reach the controls.
+**Done** (2027-01-01): the owner tried it in `test`, and it worked. It is as agreed with them on that day, from
+sketches. In a long thread they had to scroll all the way up to reach the controls.
 
 - **One row under the tabs stays there while the thread scrolls:** the way back to the list, Unread, Flag, Label, Trash and
   Spam. It replaces three rows, two of them under the title. Moving was in reach already, at the bottom.

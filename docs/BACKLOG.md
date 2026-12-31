@@ -44,6 +44,18 @@ trust.
   plan](https://github.com/jarrod-lowe/jmail-core/blob/main/docs/design/IMPLEMENTATION-PLAN.md),** which makes small copies.
   Without them, a page would fetch each whole photo.
 
+## A status beside the labels
+
+**Dropped** (the owner, 2027-01-01). Core says [what a notification is about and how that
+stood](https://github.com/jarrod-lowe/jmail-core/blob/main/docs/design/architecture/ORGANISING.md#who-sent-it-and-what-its-about),
+such as a build that failed. The app was to show that on cards and in an open thread, in colour and with a link.
+
+- **A rule can put a label on instead,** so a special mark is more than this needs. The app shows labels already, and a label also
+  has a list and a count.
+- **What labels don't do:** they have no colours. They are on a whole thread, and stay until a rule or the user takes them off. A
+  rule can't make one from words that nobody knew before, such as "Due Friday".
+- **Look at it again if** more services than GitHub say how something stands, and labels turn out not to be enough.
+
 ## Record what goes wrong in real browsers
 
 **Wanted before other people use the app, and not in a step yet** (the owner, 2026-12-31). Amazon CloudWatch RUM (real user
