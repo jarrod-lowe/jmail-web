@@ -119,6 +119,19 @@ The project's name is in all of them, and AWS cannot rename anything. So `rdk ap
 to change it, or an environment's account, region or state prefix, after the first apply. If
 nothing is deployed yet, run `rdk apply --allow-renames`.
 
+### app
+
+- test
+  - role: `jmail-web-test-app`
+
+### core-people
+
+Another project makes these, under the names that this project's naming policy gives them.
+
+- test
+  - path of all that jmail-core publishes: `/published/test/jmail-core/`
+  - login/web-test-login: `/published/test/jmail-core/login/web-test-login`
+
 ### rdk
 
 - test
@@ -304,6 +317,66 @@ included, can approve.
 The run says what went wrong, and in which definition. What was already made stays, and
 production is not started if an earlier environment failed. Correct it in a new pull
 request, and merge that: the deployment carries on from there.
+
+## Tests in a browser
+
+After the pipeline has deployed an environment, it opens the site in a real browser and runs
+these tests, with Playwright and Chromium. If they fail in development or stage, production is not
+deployed. In production they undo nothing, and the run is marked as failed:
+
+- `browser-tests/app/`, of the definition `app`. They reach only the site, and `settings_allowed_addresses` of `web`
+
+Their files are yours, and those whose names end in `.spec.ts` have the tests. `rdk apply` writes
+`opens.spec.ts` for each definition, and never changes it again. If it is gone it is written again,
+unless another file in the directory has its test. It checks that the page answers, shows some text
+and throws nothing, and that its scripts and styles load.
+
+- **Import from `../../rdk-managed/browser-tests/rdk.ts`**, which has all that `@playwright/test` has.
+  A test can also ask it for `environment`, with the `name` and the `type`, and for `problems`, which
+  says what went wrong in the page. Other packages cannot be used.
+- **A test that fails is tried once more.** If it then passes, the log has a warning, and the
+  deployment goes on.
+- **No tests, or only skipped ones, are a failure**, except in production.
+- **An address that they may not reach** is in the log, in a line that begins with `refused:`. Only
+  its host and port count, as the rest is encrypted.
+- **Nothing but text comes out**, as anyone can read the log of a public repository: no pictures, and
+  no traces. What your tests print is there too, so print nothing that is private.
+
+The tests and the browser run in a container with no network, and no credentials of AWS or GitHub. A
+small relay in another passes its connections. **Re-run failed jobs** on GitHub runs the tests again
+without another deployment, and then goes on to production.
+
+To run them yourself, against what is deployed now, and to correct their format:
+
+```sh
+rdk-managed/pipeline/browser-tests.sh <environment>
+rdk-managed/pipeline/typescript.sh format browser-tests/app
+```
+
+The first needs Docker Desktop, Colima or Podman, running, and `jq`, `curl` and the AWS CLI. It uses
+your own AWS login, to read the site's address in Terraform's state. The first time, it downloads
+the browser, which is about 1 GB. `--screenshots` keeps a picture of each failure in
+`.rdk/browser-tests/<name>/`, which git ignores.
+
+### Tests that log in
+
+A definition with a connection to a user pool, with `test_login`, can log in as that. `rdk apply` writes
+`logs-in.spec.ts` for it, once. It is skipped until you have said in it what to press, and what the page
+then shows.
+
+- **A test that logs in asks for `login`** in its first argument. It is skipped where test logins are off, as
+  they are in production unless a policy says otherwise. `login.address` is where the login pages are.
+- **Nobody sees Cognito's login pages.** The browser gets an answer of rdk's in their place, as if someone had
+  logged in, and your app's own code goes on from there. The access token is a real one, and the API
+  takes it. It has the scopes of the test login, whatever the app asks for.
+- **The ID token has no signature**, and no name or email address, as a test login is no person. An
+  app that checks the signature cannot be tested so.
+- **What this does not test** is all that Cognito does itself: its pages, passkeys, and whether the app's
+  `return_to` and `log_out_to` are right. The log says what rdk refused in the place of the login pages.
+- **The token is taken out of the log**, and is good for 15 minutes. Print it nowhere all the same.
+- **Give these tests a test login of their own.** Those that share one wait for each other, for minutes.
+- **On your own computer** they also need Go, and your AWS login has to be allowed to add, list and delete the
+  secrets of the user pool's apps. A screenshot can show the token, if the page does.
 
 ## TypeScript apps
 
@@ -715,11 +788,46 @@ deploy again. Its address is then gone for good.
 - Description: Serves the web app over HTTPS
 - Bucket: `site-files`
 - A path that is not a file: index.html, unless the last part has a dot in it: that is a 404
-- Connected from: nothing
+- Connected from: `app`
+
+## User pools of other projects
+
+Tests in a browser log in to these. Each deployment reads how from the other project's environment with
+the same name, in SSM Parameter Store. If that is not there, the plan stops, with the names that it
+looked for. The other project says in `used_by_projects` who may use a test login.
+
+### core-people user pool
+
+- Description: Where the app's people log in, which is core's
+- Project: `jmail-core`
+- Address: `login`
+- Test logins used here: `web`
+- Connected from: `app`
 
 ## Connections
 
+### app (browser-tests)
+
+Connects to:
+
+- core-people (external-user-pool)
+  - Settings: `test_login: web`
+  - Receives: `RDK_LOGIN`
+- site (cdn)
+  - Receives: `RDK_SITE_URL`
+
+### core-people (external-user-pool)
+
+Connected from:
+
+- app (browser-tests)
+  - Settings: `test_login: web`
+
 ### site (cdn)
+
+Connected from:
+
+- app (browser-tests)
 
 Uses values of:
 

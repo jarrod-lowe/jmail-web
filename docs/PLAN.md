@@ -63,6 +63,11 @@ email showed by itself [22 seconds](BACKLOG.md#check-how-long-an-email-takes-to-
 proved in `test`). In Chromium it was added at the bottom of a thread longer than the screen, with nothing above it moved
 or loaded again.
 
+**Web 6 is built, and not yet proved in `test`** (2026-12-31). The [browser test](ARCHITECTURE.md#the-browser-test-after-a-deploy)
+passed on a computer with stand-ins for core and Cognito, and failed with the app's script blocked. **Core's part goes first:**
+the test login `web`, and its account with a made-up email. It also needs an rdk release whose stand-in login gives an ID token
+that says `RS256`, as the app's login library refuses the one in v0.5.15.
+
 **Live updates moved up to straight after Web 4** (the owner, 2026-12-31). Web 7 has its number because it was added last.
 
 ## What comes next
@@ -102,7 +107,7 @@ order](https://github.com/jarrod-lowe/jmail-core/blob/main/docs/design/IMPLEMENT
 ### Web 9: places
 
 **Done** (2026-12-31): the owner tried moves, Undo, the row in an open thread, Trash and a second device in `test`, and it
-worked. The swipe came after that. It is **built, and still to be tried in `test`**.
+worked. The swipe came after that, and all of it works on their phone.
 
 - **Tabs:** Sweep, Now, Waiting (Listen, Desk, Think) and Everything (All, Unread, Archive, Trash, Spam).
 - **The first place is called Sweep** (the owner, 2026-12-31). "Inbox", which the app said until then, was only a stand-in.
@@ -138,7 +143,6 @@ worked. The swipe came after that. It is **built, and still to be tried in `test
   the owner.
 - **Email 4.8** (safe style sheets) isn't needed first, but without it many newsletters are too wide for a phone.
 - **Cognito's token endpoint answers a page from another site** (tried on 2026-12-31), so the app can log in with no server.
-- **Two test logins at once:** core's tests compare totals before and after, so the browser test needs a made-up account
-  that core's own tests don't use.
+- **The browser test has a made-up account of its own,** as core's tests compare the totals of theirs before and after.
 - **The CDN is on CloudFront's Free plan.** AWS allows three in an account, for all its projects, and each environment takes
   one. Another project had one of them on 2026-12-31.

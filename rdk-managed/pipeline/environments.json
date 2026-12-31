@@ -44,5 +44,12 @@
         }
       }
     }
+  ],
+  "browser_tests": [
+    {
+      "name": "app",
+      "app": "web",
+      "login": true
+    }
   ]
 }

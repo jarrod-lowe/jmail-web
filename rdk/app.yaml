@@ -1,0 +1,6 @@
+kind: browser-tests
+name: app
+description: Opens the app in a browser after each deployment, logs in, and reads and moves a made-up email
+connections:
+  site: [{}]
+  core-people: [{ test_login: web }] # it belongs to a made-up account of its own, which core's tests fill

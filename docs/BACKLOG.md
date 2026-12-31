@@ -18,8 +18,9 @@ page that is already open, with nobody touching the page.
 
 - **How:** a test after a deploy opens the inbox, sends a made-up email to an address of its own, and waits for it to show.
   It starts the clock when Amazon SES receives the email, as the time before that isn't ours.
-- **It needs [Web 6](PLAN.md#the-steps) first,** for the browser and the test login. It also needs a way for the test to
-  send email, and an address that comes to the browser test's account.
+- **It still waits after [Web 6](PLAN.md#the-steps)** (the owner, 2026-12-31). The browser test there reaches only the site and
+  core, with no login for AWS, so it has no way to send an email. It needs something that sends one, and an address that comes
+  to the browser test's account.
 - **Set the limit from what is measured,** so that a slow creep is noticed.
 - **Seen on 2026-12-31, from the logs of one email:** about 5 seconds from when `ses-mail` first handled it until core had
   it. The page then waited up to 30 seconds more, until its next check.

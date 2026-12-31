@@ -296,7 +296,21 @@ end the rule that this repo has none.
 | --- | --- | --- |
 | **Unit** | Sync, the queue and the local store, with no browser | Every push |
 | **Browser** | The whole app against a stand-in for core, made from its OpenAPI document, with invented mail. Includes hostile emails, going offline, two tabs, updating, and accessibility checks | Every push |
-| **After a deploy** | A few real checks on test: open, log in with [core's test login](https://github.com/jarrod-lowe/jmail-core/blob/main/docs/design/RDK-REQUIREMENTS.md#the-test-login), and list mail. A failure holds back prod | Every deploy |
+| **After a deploy** | [A real browser on test](#the-browser-test-after-a-deploy) logs in with core's test login, then reads, marks and moves a made-up email. A failure holds back prod | Every deploy of this repo |
 | **By hand** | Real phones, passkeys and a screen reader | Before a big change goes to people |
 
 The app also runs on a laptop against the same stand-in, so nobody needs AWS or real mail to work on it.
+
+### The browser test after a deploy
+
+It is in [browser-tests/app](../browser-tests/app), and rdk runs it in Chromium with Playwright, in a container that reaches
+only the site and the addresses in [web.yaml](../rdk/web.yaml).
+
+- **It logs in as `web`,** a test login that core makes for this repo, with an account of its own. Core's tests after a deploy
+  put one email in that account. So deploy core before this test can pass, and again after a wipe of test.
+- **rdk answers in place of Cognito's login pages,** and the token that the app gets is a real one. So the app's login code
+  and core's API are tested. Cognito's pages, passkeys and the app's return address aren't.
+- **It passes whatever an earlier run left behind,** as rdk tries a failed test once more.
+- **It runs only after this repo's deploys.** A change in core that breaks the app shows at the next one. Core's own tests check
+  its calls after each of its deploys.
+- **It leaves out attached pictures,** as it can't reach where core keeps files.
