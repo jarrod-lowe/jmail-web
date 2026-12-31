@@ -402,6 +402,20 @@ test("a mixed label can be taken off threads that are all full", async () => {
   expect(world.changes.map(({ id, takeOff }) => [id, takeOff])).toEqual([["bill", ["lb_n0"]]]);
 });
 
+test("the Enter key puts a mixed label on them all, also after it was unticked", async () => {
+  await open("/", three());
+  await choose("Bill", "Tent");
+  await press("Label");
+  await tick("House");
+  await tick("House");
+  expect(boxes()).toContain("House");
+  const find = screen.getByRole("textbox");
+  await after(() => fireEvent.change(find, { target: { value: "House" } }));
+  await after(() => fireEvent.submit(find.closest("form") ?? find));
+  await press("Done");
+  expect(world.changes.map(({ id, putOn }) => [id, putOn])).toEqual([["tent", ["lb_house"]]]);
+});
+
 test("each thread gets only its own change of labels, and Undo gives each its own back", async () => {
   await open("/", three());
   await choose("Bill", "Tent");

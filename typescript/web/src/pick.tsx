@@ -100,7 +100,7 @@ export function PickLabels({
       isNow = false;
     }
     const next = new Map(ticks);
-    if (was.get(id) === "some" && ticks.get(id) === false) {
+    if (!isEnter && was.get(id) === "some" && ticks.get(id) === false) {
       // It was mixed, then ticked, then not, and is mixed again.
       next.delete(id);
     } else {

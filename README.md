@@ -5,18 +5,18 @@ The user interface for jmail, a personal messaging service. It talks only to the
 
 ## Status (2026-12-31)
 
-**The app can log in and out, show the newest mail, open a thread to read it, and mark it read or unread,** which are steps
-Web 2 to 4, and 8, of [the plan](docs/PLAN.md). It also shows an email's pictures and attachments (Web 5), follows changes
-live (Web 7), and moves threads (Web 9). All of these work in `test`, on the owner's devices. The swipe that opens a card's
-row of places, the counts, older mail, labels and flags, and changing many threads at once are built, but **not yet proved
-in `test`**. The app's code is in
-[typescript/web/](typescript/web/), and [rdk](https://github.com/jarrod-lowe/rdk) builds and publishes it.
+**The app can log in and out, show the newest mail, open a thread to read it, and mark it read or unread,** which are
+steps Web 2 to 4, and 8, of [the plan](docs/PLAN.md). It also shows an email's pictures and attachments (Web 5),
+follows changes live (Web 7), moves threads (Web 9), and has labels and flags. All of these work in `test`, on the
+owner's devices. The swipe that opens a card's row of places, the counts, older mail, and changing many threads at
+once are built, but **not yet proved in `test`**. The app's code is in [typescript/web/](typescript/web/), and
+[rdk](https://github.com/jarrod-lowe/rdk) builds and publishes it.
 
 - **Proposed:** [one installable web app for every system](docs/PLATFORMS.md).
 - **Being built:** [a first, simple app](docs/PLAN.md) that reads email. Its plan is agreed (the owner, 2026-12-31).
 - **Built, and still to be tried in `test`:** swiping a card to open its row of places, which was added to Web 9,
-  [counts and older mail](docs/PLAN.md#step-3-older-mail-and-counts), and [labels and
-  flags](docs/PLAN.md#step-5-labels-and-flags).
+  [counts and older mail](docs/PLAN.md#step-3-older-mail-and-counts), and [changing many threads at
+  once](docs/PLAN.md#many-threads-at-once).
 - **Agreed:** [what comes next](docs/PLAN.md#what-comes-next), and that prod waits until near the end, probably after sending
   works (the owner, 2026-12-31).
 - **Being tried:** a [clickable mock-up](mockups/three-stages/index.html) of the inbox, with invented mail. Open the file in a

@@ -105,7 +105,7 @@ on core's API, which needs no login. `web` is this client's name there. Any othe
 
 ### Labels
 
-[What the user sees](PLAN.md#step-5-labels-and-flags) was agreed on 2026-12-31.
+[What the user sees](PLAN.md#step-4-labels-and-flags) was agreed on 2026-12-31.
 
 - **The names come with `GET /v1/startup`.** A thread has only the IDs of its labels, so a label that is renamed or deleted
   changes everywhere at once. An ID that has no name isn't shown.
