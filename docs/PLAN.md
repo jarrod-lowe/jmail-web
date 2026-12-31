@@ -76,16 +76,20 @@ order](https://github.com/jarrod-lowe/jmail-core/blob/main/docs/design/IMPLEMENT
 | 1. Web 8 | [Mark threads read and unread](#web-8-read-and-unread) | Core 5.1, done | |
 | 2. Web 9 | [See each place, and move threads between them](#web-9-places) | Core 5.2, done | |
 | 3 | [See mail older than the newest 50, and a count on each place](#step-3-older-mail-and-counts) | Core 5.4, 5.7 and 10.4 | |
-| 4 | Write drafts, reply and send | Core 12.1, 12.4 and 12.8, and email 12.5 | R17 to R20, and permission to send through SES |
-| 5 | Use your own labels and flags, and change many threads at once | Core 5.5 | |
+| 4 | Use your own labels and flags, and change many threads at once | Core 5.5 | |
+| 5 | Have your own rules label and move new mail, through core's API and not in the app | Core 6.14, 6.15, 6.23 and 6.18 | |
 | 6 | Search | Core 6.1 to 6.6, and 6.8 | R17 to R21, and R23 |
+| 7 | Write drafts, reply and send | Core 12.1, 12.4 and 12.8, and email 12.5 | R17 to R20, and permission to send through SES |
 
-- **Steps 4 to 6 have no close plan yet.**
+- **5 to 7 were settled later that day** (the owner, 2026-12-31). Until then, sending came before labels and search, and rules
+  had no place here.
+- **5 needs nothing from the app.** Having rules that run and can be edited through the API is far more urgent than a UI editor
+  for them (the owner, 2026-12-31). The editor comes later, with core's preview of a rule (6.24).
+- **Steps 6 and 7 have no close plan yet.**
 - **Sending and search both wait for rdk's events** (R17 to R20), as they are designed now. Search also waits for R21 and
   R23. The numbers are from [core's
   list](https://github.com/jarrod-lowe/jmail-core/blob/main/docs/design/RDK-REQUIREMENTS.md).
 - **Sending also needs permission to send through SES,** which is in no list for rdk yet.
-- **If rdk is slow, 5 goes before 4.**
 
 ### Web 8: read and unread
 
