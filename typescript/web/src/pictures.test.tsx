@@ -45,13 +45,15 @@ function shown() {
 
 async function show(html: string, id = "one") {
   const messages = [message({ id, content: { version: "1", body: { text: "Hi", html } } })];
+  const read = { thread: thread(), messages, more: false };
   render(
     <ThreadPage
       open={{
         account: "home",
         thread: "abc",
         state: "shown",
-        read: { thread: thread(), messages, more: false },
+        read,
+        seen: read,
         now: new Date(),
         asked: 0,
       }}
@@ -63,6 +65,7 @@ async function show(html: string, id = "one") {
       onAgain={nothing}
       onBody={onBody}
       onLinks={onLinks}
+      onSaw={nothing}
       onTrust={nothing}
       onUnread={nothing}
       onMove={nothing}

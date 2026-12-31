@@ -23,7 +23,9 @@ page that is already open, with nobody touching the page.
 - **Set the limit from what is measured,** so that a slow creep is noticed.
 - **Seen on 2026-12-31, from the logs of one email:** about 5 seconds from when `ses-mail` first handled it until core had
   it. The page then waited up to 30 seconds more, until its next check.
-- **Measure it again** once live updates, which replace that check, are in `test`.
+- **With live updates, on 2026-12-31:** 22 seconds from pressing send in Gmail, against 41 with the check. By the logs, about
+  6 of those were from when `ses-mail` first handled it until core had stored all of it, with most functions starting cold. Most
+  of the rest was before that, in Gmail and in AWS taking the email in.
 
 ## Always show pictures from this sender
 
