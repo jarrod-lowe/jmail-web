@@ -36,7 +36,14 @@ const page = (threads: Thread[]) => (
   <ListPage
     list={SWEEP}
     accounts={[
-      { id: "home", name: "Home", counts: [], page: { threads, more: false }, older: undefined },
+      {
+        id: "home",
+        name: "Home",
+        counts: [],
+        labels: [],
+        page: { threads, more: false },
+        older: undefined,
+      },
     ]}
     now={new Date()}
     refreshing={false}

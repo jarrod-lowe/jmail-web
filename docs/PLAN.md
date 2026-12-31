@@ -77,15 +77,15 @@ order](https://github.com/jarrod-lowe/jmail-core/blob/main/docs/design/IMPLEMENT
 | 2. Web 9 | [See each place, and move threads between them](#web-9-places) | Core 5.2, done | |
 | 3 | [See mail older than the newest 50, and a count on each place](#step-3-older-mail-and-counts) | Core 5.4, 5.7 and 10.4 | |
 | 4 | Write drafts, reply and send | Core 12.1, 12.4 and 12.8, and email 12.5 | R17 to R20, and permission to send through SES |
-| 5 | Use your own labels and flags, and change many threads at once | Core 5.5 | |
+| 5 | [Use your own labels and flags](#step-5-labels-and-flags), and then change many threads at once | Core 5.5 | |
 | 6 | Search | Core 6.1 to 6.6, and 6.8 | R17 to R21, and R23 |
 
-- **Steps 4 to 6 have no close plan yet.**
+- **Steps 4 and 6 have no close plan yet,** and nor has the second part of 5.
 - **Sending and search both wait for rdk's events** (R17 to R20), as they are designed now. Search also waits for R21 and
   R23. The numbers are from [core's
   list](https://github.com/jarrod-lowe/jmail-core/blob/main/docs/design/RDK-REQUIREMENTS.md).
 - **Sending also needs permission to send through SES,** which is in no list for rdk yet.
-- **If rdk is slow, 5 goes before 4.**
+- **If rdk is slow, 5 goes before 4.** It did: labels and flags are built, and 4 isn't begun.
 
 ### Web 8: read and unread
 
@@ -150,6 +150,32 @@ Agreed with the owner on 2026-12-31. Two PRs: first the counts, then older mail.
 - **What was loaded stays, and is kept up to date,** also when the user opens a thread and goes back, which returns to the
   same spot. Another tab, or a reload, starts from the newest 50 again.
 - **A long thread has "Show older messages" at its top.** What is on the screen stays where it is.
+
+### Step 5: labels and flags
+
+The owner agreed on 2026-12-31 what it does, from sketches. Two PRs: first labels and flags, then changing many threads at
+once.
+
+**Labels and flags are built, and still to be tried in `test`** (2026-12-31). They need core 5.5, and **core has to be
+deployed first**: the app can't open without `labels` in core's answer.
+
+- **A card shows the thread's first two labels,** in the order of their names, and "+1" for how many more there are. A thread
+  that is flagged has a small star before the time.
+- **An open thread has "Flag" and "Label" under its title,** and its labels beside them.
+- **"Label" opens a list to tick,** where typing finds a label or makes a new one. The ticks take effect together when it
+  closes, however it is closed. Then a line says what changed, with "Undo", as after a move.
+- **Undoing a label that was just made takes it off the thread,** and the label itself stays.
+- **The flag has no such line,** as pressing the button again is the undo. If it fails, a line says so.
+- **Everything has "Flagged", and "Labels",** which opens the list of labels, each with how many threads it is on. One label
+  shows at a time, at an address of its own.
+- **"Manage labels" adds, renames and deletes.** Deleting asks first, and says how many threads will lose the label. It can be
+  undone for about 10 seconds. If its name was taken meanwhile, the app says so.
+- **A label can't have the name of a place or a part of the app,** such as "Desk" or "Unread", nor that of another label,
+  whatever the capitals. The app checks that first, and core decides.
+- **A thread can have 9 labels, and an account 200.** Those are core's limits, and for now deleted labels count too.
+- **A thread in Trash or Spam keeps its labels and its flag,** but is in no label's list, and not in Flagged.
+- **With several accounts, each has labels of its own.**
+- **Not in it:** choosing many threads, colours, more than one label at a time, and rules.
 
 ## Worth knowing before building
 
