@@ -1,12 +1,22 @@
-import { useCallback, useId, useLayoutEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import { type ThreadAddress, threadPath } from "./address";
 import type { Thread } from "./core";
 import { shortTime } from "./dates";
 import { Icon } from "./icons";
-import { EVERYTHING, type List, placeName, SWEEP, TABS, WAITING } from "./lists";
+import { EVERYTHING, type List, placeName, sumOf, TABS, WAITING } from "./lists";
 import { Boxes } from "./move";
 import { shownName, visible } from "./names";
-import { Failed, Link, Listing, Mark, Subject, useDismiss } from "./parts";
+import {
+  Failed,
+  HowMany,
+  howMany,
+  Link,
+  Listing,
+  Mark,
+  OlderButton,
+  Subject,
+  useDismiss,
+} from "./parts";
 import type { Listed } from "./session";
 import { type Sliding, useSwipe } from "./swipe";
 
@@ -45,6 +55,7 @@ export function ListPage({
   left,
   onGo,
   onMove,
+  onOlder,
   onAgain,
 }: {
   list: List;
@@ -59,6 +70,8 @@ export function ListPage({
   left: Left;
   onGo: (path: string) => void;
   onMove: (at: ThreadAddress, thread: Thread, place: string) => void;
+  /** The user wants older threads of an account. */
+  onOlder: (account: string) => void;
   onAgain: () => void;
 }) {
   const main = useRef<HTMLElement>(null);
@@ -118,7 +131,10 @@ export function ListPage({
       onMove(at, thread, place);
     },
   };
+  // With several accounts, nobody would ever get past the first.
+  const more = { onOlder, olderByItself: accounts.length === 1 };
   const tab = TABS.find(({ lists }) => lists.includes(list));
+  const counts = accounts.flatMap((account) => account.counts);
   const isHere = accounts.some(({ page }) => page);
   return (
     <main className={isEverything ? "page everything" : "page"} ref={main}>
@@ -136,6 +152,7 @@ export function ListPage({
             >
               {/* The tab has its name already. */}
               {one.name === tab.name ? "All" : one.name}
+              <HowMany count={sumOf(counts, [one])} />
             </Link>
           ))}
         </nav>
@@ -153,16 +170,18 @@ export function ListPage({
         ))}
       {isHere &&
         (accounts.length === 1
-          ? accounts.map((account) => <Threads key={account.id} account={account} {...row} />)
+          ? accounts.map((account) => (
+              <Threads key={account.id} account={account} {...row} {...more} />
+            ))
           : accounts.map((account) => (
-              <Named key={account.id} account={account} isSweep={list === SWEEP} {...row} />
+              <Named key={account.id} account={account} list={list} {...row} {...more} />
             )))}
     </main>
   );
 }
 
-const threadLinks = (main: HTMLElement | null) => [
-  ...(main?.querySelectorAll<HTMLElement>("a.thread") ?? []),
+const threadLinks = (within: HTMLElement | null) => [
+  ...(within?.querySelectorAll<HTMLElement>("a.thread") ?? []),
 ];
 
 /** What each row needs, whichever thread it has. */
@@ -179,43 +198,94 @@ interface RowNeeds {
   onMove: (at: ThreadAddress, thread: Thread, place: string) => void;
 }
 
+/** What each account needs besides. */
+interface MoreNeeds {
+  onOlder: (account: string) => void;
+  /** Whether older threads come when the user is near the end. */
+  olderByItself: boolean;
+}
+
 /** One of several accounts, under its name. */
 function Named({
   account,
-  isSweep,
+  list,
   ...row
-}: RowNeeds & {
-  account: Listed;
-  isSweep: boolean;
-}) {
+}: RowNeeds &
+  MoreNeeds & {
+    account: Listed;
+    list: List;
+  }) {
   const id = useId();
+  const count = sumOf(account.counts, [list]);
   return (
     <section aria-labelledby={id}>
       <h2 id={id}>
         <bdi>{account.name}</bdi>
-        {isSweep && account.unread > 0 && <small> {account.unread} unread</small>}
+        {count && <small> {howMany(count)}</small>}
       </h2>
       <Threads account={account} {...row} />
     </section>
   );
 }
 
-function Threads({ account: { id, page }, ...row }: RowNeeds & { account: Listed }) {
+function Threads({
+  account: { id, page, older },
+  onOlder,
+  olderByItself,
+  ...row
+}: RowNeeds & MoreNeeds & { account: Listed }) {
   // An account that is new here comes with the next answer.
   const { threads, more } = page ?? { threads: [], more: false };
+  const list = useRef<HTMLUListElement>(null);
+  const button = useRef<HTMLButtonElement>(null);
+  /** How many there were when the user pressed the button. */
+  const asked = useRef<number>(undefined);
+  const get = useCallback(() => onOlder(id), [onOlder, id]);
+  const waits = olderByItself && more && older === undefined;
+  useEffect(() => {
+    if (!waits || !button.current) {
+      return undefined;
+    }
+    const watcher = new IntersectionObserver(
+      (seen) => {
+        if (seen.some(({ isIntersecting }) => isIntersecting)) {
+          get();
+        }
+      },
+      { rootMargin: "0px 0px 100% 0px" },
+    );
+    // This says at once whether it is near already, as after a page with few threads.
+    watcher.observe(button.current);
+    return () => watcher.disconnect();
+  }, [waits, get]);
+  // The focus goes on to the first that came, and doesn't stay on the button after them.
+  useLayoutEffect(() => {
+    if (older !== "loading" && asked.current !== undefined) {
+      const first = threadLinks(list.current)[asked.current];
+      asked.current = undefined;
+      first?.focus({ preventScroll: true });
+    }
+  }, [older]);
   return (
     <>
-      {threads.length === 0 ? (
-        <p className="aside">There’s nothing here.</p>
-      ) : (
-        <ul>
+      {threads.length === 0 && !more && <p className="aside">There’s nothing here.</p>}
+      {threads.length > 0 && (
+        <ul ref={list}>
           {threads.map((thread) => (
             <Row key={thread.id} at={{ account: id, thread: thread.id }} thread={thread} {...row} />
           ))}
         </ul>
       )}
       {more && (
-        <p className="aside">These are the newest {threads.length}. Older ones aren’t shown yet.</p>
+        <OlderButton
+          ref={button}
+          what="threads"
+          state={older}
+          onPress={() => {
+            asked.current = threads.length;
+            get();
+          }}
+        />
       )}
     </>
   );

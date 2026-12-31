@@ -59,9 +59,9 @@ In Chromium, with invented mail, nothing remote loaded before the button was pre
 **Web 7 works in `test`** (2026-12-31): when the owner moved a thread on one device, the other followed at once. A new
 email showed by itself [22 seconds](BACKLOG.md#check-how-long-an-email-takes-to-show) after the owner pressed send in Gmail.
 
-**A new message shows in a [thread that is open](ARCHITECTURE.md#a-thread-that-is-open)** (built 2026-12-31, and not yet
-proved in `test`). In Chromium it was added at the bottom of a thread longer than the screen, with nothing above it moved
-or loaded again.
+**A new message shows in a [thread that is open](ARCHITECTURE.md#a-thread-that-is-open),** and that works in `test`
+(2026-12-31): the owner tried it with a reply. They asked for "New message below" then, and that works in `test`
+too.
 
 **Web 6 is built, and not yet proved in `test`** (2026-12-31). The [browser test](ARCHITECTURE.md#the-browser-test-after-a-deploy)
 passed on a computer with stand-ins for core and Cognito, and failed with the app's script blocked. **Core's part goes first:**
@@ -80,12 +80,12 @@ order](https://github.com/jarrod-lowe/jmail-core/blob/main/docs/design/IMPLEMENT
 | --- | --- | --- | --- |
 | 1. Web 8 | [Mark threads read and unread](#web-8-read-and-unread) | Core 5.1, done | |
 | 2. Web 9 | [See each place, and move threads between them](#web-9-places) | Core 5.2, done | |
-| 3 | See mail older than the newest 50, and a count on each place | Core 5.4, 5.7 and 10.4 | |
+| 3 | [See mail older than the newest 50, and a count on each place](#step-3-older-mail-and-counts) | Core 5.4, 5.7 and 10.4 | |
 | 4 | Write drafts, reply and send | Core 12.1, 12.4 and 12.8, and email 12.5 | R17 to R20, and permission to send through SES |
 | 5 | Use your own labels and flags, and change many threads at once | Core 5.5 | |
 | 6 | Search | Core 6.1 to 6.6, and 6.8 | R17 to R21, and R23 |
 
-- **Steps 3 to 6 have no close plan yet.**
+- **Steps 4 to 6 have no close plan yet.**
 - **Sending and search both wait for rdk's events** (R17 to R20), as they are designed now. Search also waits for R21 and
   R23. The numbers are from [core's
   list](https://github.com/jarrod-lowe/jmail-core/blob/main/docs/design/RDK-REQUIREMENTS.md).
@@ -131,6 +131,30 @@ worked. The swipe came after that, and all of it works on their phone.
 - **The line stays** when the user goes to another list or opens a thread. An undo has no undo of its own.
 - **"Refresh" in an open thread** gets that thread again too.
 - **Not in it:** "A day" comes with core's timers. Keyboard shortcuts, batches and folding come later.
+
+### Step 3: older mail and counts
+
+Agreed with the owner on 2026-12-31. Two PRs: first the counts, then older mail.
+
+**The counts are merged, and still to be tried in `test`** (2026-12-31). The app needs core 10.4, as it can't open without
+`counts` in core's answer.
+
+- **A place's number is how many threads are there,** read or not, as in the
+  [mock-up](../mockups/three-stages/index.html). Before, Sweep's was only those that are unread. The number is in a coloured
+  pill if some are unread, and plain if none are.
+- **On Sweep, Now, Waiting, each part of Waiting, and Unread.** Not on Everything, All, Archive, Trash or Spam, where it would
+  only grow. An empty place has none.
+- **They add up all the accounts.** With several, each account's name has its own number beside it.
+- **A move or a read mark changes them at once,** and then they follow what core says.
+
+**Older mail is built, and still to be tried in `test`** (2026-12-31). It needs core 5.7, which is there.
+
+- **Older threads come by themselves,** 50 at a time, when the user is within a screen of the end. If they can't be got, the
+  page says so, with "Try again".
+- **With several accounts, each has a "Show older" button** in place of that, as nobody would ever get past the first.
+- **What was loaded stays, and is kept up to date,** also when the user opens a thread and goes back, which returns to the
+  same spot. Another tab, or a reload, starts from the newest 50 again.
+- **A long thread has "Show older messages" at its top.** What is on the screen stays where it is.
 
 ## Worth knowing before building
 

@@ -19,6 +19,8 @@ let world: ReturnType<typeof services>;
 let phone: ReturnType<typeof device>;
 /** What the page waits to see, and what to call then. */
 let awaited: Map<Element, (part: number) => void>;
+let arrivesInSight: boolean;
+type Entry = Pick<IntersectionObserverEntry, "target" | "intersectionRatio">;
 
 beforeEach(() => {
   vi.useFakeTimers({
@@ -29,24 +31,24 @@ beforeEach(() => {
   phone = device(world.fetch, world.live.Socket);
   phone.openTab().localStorage.setItem(SAVED, world.give());
   awaited = new Map();
+  arrivesInSight = false;
   vi.stubGlobal(
     "IntersectionObserver",
     class {
-      readonly #said: (entries: { isIntersecting: boolean; intersectionRatio: number }[]) => void;
-      #at: Element | undefined;
-      constructor(
-        said: (entries: { isIntersecting: boolean; intersectionRatio: number }[]) => void,
-      ) {
+      readonly #said: (entries: Entry[]) => void;
+      readonly #at = new Set<Element>();
+      constructor(said: (entries: Entry[]) => void) {
         this.#said = said;
       }
-      observe(at: Element) {
-        this.#at = at;
-        awaited.set(at, (part) => this.#said([{ isIntersecting: true, intersectionRatio: part }]));
-        this.#said([{ isIntersecting: false, intersectionRatio: 0 }]);
+      observe(target: Element) {
+        this.#at.add(target);
+        const say = (part: number) => this.#said([{ target, intersectionRatio: part }]);
+        awaited.set(target, say);
+        say(arrivesInSight ? 1 : 0);
       }
       disconnect() {
-        if (this.#at) {
-          awaited.delete(this.#at);
+        for (const target of this.#at) {
+          awaited.delete(target);
         }
       }
     },
@@ -176,15 +178,20 @@ test("one that is late is added at the bottom too, and one that core left off st
   await says("kiaora");
   expect(texts().at(-1)).toBe("Late");
   expect(cards()).toHaveLength(3);
-  expect(screen.queryByText(/^These are the newest/)).toBeNull();
+  expect(screen.queryByRole("button", { name: /older/ })).toBeNull();
 });
 
-test("if so many came that some may be missing, it says so", async () => {
-  await show();
-  has([saying("Far later")], { lastAt: LATER, arrived: 2 }, true);
+const at = (minute: number) => ({ sortAt: `2026-12-30T00:${minute}:00Z`, read: false });
+
+test("if more came than core gives at once, those between come too", async () => {
+  world.most = 2;
+  await show([saying("Two", at(12)), saying("One", at(11))]);
+  const [two, one] = world.reads.get("kiaora")?.messages ?? [];
+  const came = [15, 14, 13].map((minute) => saying(`At ${minute}`, at(minute)));
+  has([...came, ...(two && one ? [two, one] : [])], { lastAt: LATER, arrived: 5 });
   await says("kiaora");
-  expect(cards()).toHaveLength(3);
-  expect(screen.getByText(/^These are the newest 3/)).toBeTruthy();
+  expect(texts()).toEqual(["One", "Two", "At 13", "At 14", "At 15"]);
+  expect(screen.queryByRole("button", { name: /older/ })).toBeNull();
 });
 
 test.each([
@@ -377,4 +384,135 @@ test.each([
   await scrollToIt();
   await wait(5_000);
   expect(world.changes).toHaveLength(1);
+});
+
+/** The notice of what is further down, if there is one. */
+const notice = () => screen.queryByRole("button", { name: /below$/ })?.textContent;
+/** What a screen reader says of it. */
+const status = () => within(screen.getByRole("main")).getByRole("status");
+const spoken = () => status().textContent;
+/** So many new ones came, each after the others. */
+const come = (many: number) => {
+  const came = Array.from({ length: many }, (_, nth) =>
+    saying(`New ${nth + 1}`, { id: `new${nth + 1}`, read: false }),
+  );
+  has([...came.toReversed(), second, first], { unread: true, lastAt: LATER });
+  return says("kiaora");
+};
+/** The user scrolls until the first line of this card is in sight. */
+const scrollToCard = (nth: number) =>
+  after(() => awaited.get(cards()[nth]?.querySelector("h2") ?? document.body)?.(1));
+
+test("a new message further down is told of, until it is in sight", async () => {
+  await show();
+  const { activeElement } = document;
+  expect([notice(), spoken()]).toEqual([undefined, ""]);
+  await come(1);
+  expect([notice(), spoken()]).toEqual(["New message below", "New message below"]);
+  expect(document.activeElement).toBe(activeElement);
+  await scrollToIt(0.2);
+  expect(notice()).toBe("New message below");
+  await scrollToIt();
+  expect([notice(), spoken()]).toEqual([undefined, ""]);
+  await wait(3_000);
+  await come(2);
+  expect([notice(), spoken()]).toEqual(["New message below", "New message below"]);
+});
+
+test("it counts those that haven't been in sight, and a screen reader hears only of more", async () => {
+  await show();
+  await come(1);
+  await wait(3_000);
+  await come(3);
+  expect([notice(), spoken()]).toEqual(["3 new messages below", "3 new messages below"]);
+  await scrollToCard(2);
+  expect([notice(), spoken()]).toEqual(["2 new messages below", "3 new messages below"]);
+  expect(world.changes).toEqual([]);
+  await wait(3_000);
+  const before = status().firstChild;
+  await come(4);
+  expect([notice(), spoken()]).toEqual(["3 new messages below", "3 new messages below"]);
+  // The same words are heard again only if they are put in again.
+  expect(status().firstChild).not.toBe(before);
+  await scrollToCard(5);
+  expect([notice(), spoken()]).toEqual([undefined, ""]);
+  expect(world.changes).toHaveLength(1);
+});
+
+test("older messages that come above don't count as new, and leave the notice as it was", async () => {
+  const whole = [5, 4, 3, 2, 1].map((minute) =>
+    saying(`At ${minute}`, { sortAt: `2026-12-30T00:0${minute}:00Z` }),
+  );
+  world.most = 2;
+  await show(whole.slice(2));
+  world.most = 3;
+  has(whole, { unread: true, lastAt: LATER });
+  await says("kiaora");
+  await scrollToCard(2);
+  expect([texts().slice(-1), notice()]).toEqual([["At 5"], "New message below"]);
+  await press("Show older messages");
+  expect(texts()).toHaveLength(5);
+  expect([notice(), spoken()]).toEqual(["New message below", "2 new messages below"]);
+  const scroll = vi.spyOn(Element.prototype, "scrollIntoView");
+  await press("New message below");
+  expect(scroll.mock.instances).toEqual([cards()[4]]);
+  await scrollToCard(4);
+  expect(notice()).toBeUndefined();
+});
+
+test("a new message that is in sight as it arrives is never told of", async () => {
+  await show();
+  const told: (string | undefined)[] = [];
+  const watcher = new MutationObserver(() => told.push(notice()));
+  watcher.observe(document.body, { subtree: true, childList: true, characterData: true });
+  arrivesInSight = true;
+  await come(1);
+  watcher.disconnect();
+  expect(cards()).toHaveLength(3);
+  expect(told.length).toBeGreaterThan(0);
+  expect(told.every((one) => one === undefined)).toBe(true);
+});
+
+test("an answer from the user, sent from elsewhere, is told of too", async () => {
+  await show();
+  comes("My answer", { direction: "out", read: true });
+  await says("kiaora");
+  expect(notice()).toBe("New message below");
+});
+
+test.each([
+  ["smoothly", false, "smooth"],
+  ["at once, for somebody who wants less motion", true, "auto"],
+])("pressing it goes to the first one that wasn't in sight, %s", async (_name, less, behavior) => {
+  vi.stubGlobal("matchMedia", (query: string) => ({
+    matches: less && query === "(prefers-reduced-motion: reduce)",
+    addEventListener: () => undefined,
+    removeEventListener: () => undefined,
+  }));
+  await show();
+  await come(3);
+  await scrollToCard(2);
+  const scroll = vi.spyOn(Element.prototype, "scrollIntoView");
+  await press("2 new messages below");
+  expect(scroll.mock.instances).toEqual([cards()[3]]);
+  expect(scroll).toHaveBeenCalledWith({ behavior });
+  expect(cards()[3]?.contains(document.activeElement)).toBe(true);
+  await scrollToCard(3);
+  await press("New message below");
+  expect(scroll.mock.instances[1]).toBe(cards()[4]);
+});
+
+test("if it had the focus as it went, the new message has it", async () => {
+  await show();
+  await come(1);
+  screen.getByRole("button", { name: "New message below" }).focus();
+  await scrollToIt();
+  expect(cards()[2]?.contains(document.activeElement)).toBe(true);
+});
+
+test("it goes with the thread", async () => {
+  await show();
+  await come(1);
+  await after(() => fireEvent.click(within(screen.getByRole("main")).getByRole("link")));
+  expect(notice()).toBeUndefined();
 });

@@ -1,5 +1,5 @@
 // Made by openapi-typescript 7.13.0 from api/openapi.yaml in jmail-core, at commit
-// 7dfd766565813d69f227f1735ceb0200e8cb205f.
+// d54a6ce23961bdc7d7d475ef9173c8a0cda55c3d.
 // docs/ARCHITECTURE.md says how to make it again.
 
 /**
@@ -90,9 +90,10 @@ export interface paths {
       cookie?: never;
     };
     /**
-     * Lists the newest threads of a place, of everything or of what is unread
-     * @description Gives up to 50, the one with the latest message first. An account that isn't the caller's gets a 404, and a list that
-     *     there isn't a 400.
+     * Lists the threads of a place, of everything or of what is unread
+     * @description Gives up to 50, the one with the latest message first, and with `before` the next ones. Reading on until `more` is
+     *     false gives each thread of the list once. A thread that gets a message meanwhile goes to the front, so the first page
+     *     has it when it is asked for again. An account that isn't the caller's gets a 404, and a list that there isn't a 400.
      */
     get: operations["listThreads"];
     put?: never;
@@ -122,9 +123,10 @@ export interface paths {
       cookie?: never;
     };
     /**
-     * Gives a thread with its newest messages, and what some of them say
-     * @description Gives up to 50 messages, the newest first. If they take too much room for one reply, there are fewer, and `more` is
-     *     true. A thread that isn't there, and an account that isn't the caller's, get a 404.
+     * Gives a thread with its messages, and what some of them say
+     * @description Gives up to 50 messages, the newest first, and with `before` the next ones. If they take too much room for one reply,
+     *     there are fewer, and `more` is true. Reading on until `more` is false gives each message once, but for those that
+     *     come in meanwhile. A thread that isn't there, and an account that isn't the caller's, get a 404.
      *
      *     Reading a thread doesn't mark it as read.
      */
@@ -558,6 +560,13 @@ export interface components {
        *         "name": "Made up",
        *         "language": "en",
        *         "liveChannel": "/madeup-live/changes/madeup1",
+       *         "counts": [
+       *           {
+       *             "list": "inbox",
+       *             "total": 0,
+       *             "unread": 0
+       *           }
+       *         ],
        *         "totals": {
        *           "inbox": {
        *             "total": 0,
@@ -757,6 +766,23 @@ export interface components {
        * @example en
        */
       language: string;
+      /**
+       * @description How many threads its lists have, each list once: `unread`, and every place but `archive`, `trash` and `spam`. There
+       *     may be new ones
+       * @example [
+       *       {
+       *         "list": "inbox",
+       *         "total": 2,
+       *         "unread": 1
+       *       },
+       *       {
+       *         "list": "unread",
+       *         "total": 1,
+       *         "unread": 1
+       *       }
+       *     ]
+       */
+      counts: components["schemas"]["ListCount"][];
       totals: components["schemas"]["PlaceTotals"];
       inbox: components["schemas"]["ThreadPage"];
       /**
@@ -766,12 +792,13 @@ export interface components {
        */
       liveChannel: string;
     };
-    /** @description How many threads there are in places. More places may be added */
-    PlaceTotals: {
-      inbox: components["schemas"]["Totals"];
-    };
-    /** @description How many threads a list has */
-    Totals: {
+    /** @description A list, and how many threads it has */
+    ListCount: {
+      /**
+       * @description Which list, as listThreads takes it
+       * @example inbox
+       */
+      list: string;
       /**
        * Format: int64
        * @description All of them
@@ -785,7 +812,29 @@ export interface components {
        */
       unread: number;
     };
-    /** @description The newest threads of a list */
+    /**
+     * @deprecated
+     * @description The old way to say what `counts` does, of one place
+     */
+    PlaceTotals: {
+      inbox: components["schemas"]["Totals"];
+    };
+    /** @description How many threads a list has */
+    Totals: {
+      /**
+       * Format: int64
+       * @description As in ListCount
+       * @example 2
+       */
+      total: number;
+      /**
+       * Format: int64
+       * @description The unread ones of those
+       * @example 1
+       */
+      unread: number;
+    };
+    /** @description Some threads of a list, one after the other */
     ThreadPage: {
       /**
        * @description The one with the latest message is first
@@ -793,11 +842,19 @@ export interface components {
        */
       threads: components["schemas"]["ListedThread"][];
       /**
-       * @description Whether the list has older threads than these
-       * @example false
+       * @description Whether the list has older threads than these. Go by this and not by how many there are, as a page has fewer, or
+       *     even none, if some left the list just then
+       * @example true
        */
       more: boolean;
+      next?: components["schemas"]["Next"];
     };
+    /**
+     * @description Where the next page starts, to give back as `before`. It is there only if `more` is true. Don't make one, or take
+     *     one apart
+     * @example 001798589700123-mfrggzdfmztwq2lknnwg23tpob
+     */
+    Next: string;
     /** @description What a list shows of a thread */
     ListedThread: {
       /**
@@ -941,7 +998,7 @@ export interface components {
        */
       name?: string;
     };
-    /** @description A thread and its newest messages */
+    /** @description A thread and some of its messages, one after the other */
     ReadThread: {
       thread: components["schemas"]["ListedThread"];
       /**
@@ -950,10 +1007,12 @@ export interface components {
        */
       messages: components["schemas"]["Message"][];
       /**
-       * @description Whether the thread has older messages than these
-       * @example false
+       * @description Whether the thread has older messages than these. Go by this and not by how many there are, as a page can have
+       *     fewer, or even none
+       * @example true
        */
       more: boolean;
+      next?: components["schemas"]["Next"];
     };
     /** @description A message of any type */
     Message: {
@@ -2036,6 +2095,11 @@ export interface components {
      */
     Thread: string;
     /**
+     * @description The `next` of the page before, exactly as it came. Without it, the first page comes, which has the newest
+     * @example 001798589700123-mfrggzdfmztwq2lknnwg23tpob
+     */
+    Before: string;
+    /**
      * @description The ID of the message
      * @example mfrggzdfmztwq2lknnwg23tpob
      */
@@ -2164,6 +2228,11 @@ export interface operations {
          * @example inbox
          */
         list: string;
+        /**
+         * @description The `next` of the page before, exactly as it came. Without it, the first page comes, which has the newest
+         * @example 001798589700123-mfrggzdfmztwq2lknnwg23tpob
+         */
+        before?: components["parameters"]["Before"];
       };
       header?: never;
       path: {
@@ -2198,11 +2267,16 @@ export interface operations {
     parameters: {
       query?: {
         /**
-         * @description With `auto`, the latest message and the newest unread ones come with their bodies, up to 5 in all. Without it, no
-         *     message does
+         * @description With `auto`, the latest message of the thread and the newest unread ones come with their bodies, up to 5 in all.
+         *     With `before` too, the latest isn't there, so only unread ones do. Without `content`, no message does
          * @example auto
          */
         content?: "auto";
+        /**
+         * @description The `next` of the page before, exactly as it came. Without it, the first page comes, which has the newest
+         * @example 001798589700123-mfrggzdfmztwq2lknnwg23tpob
+         */
+        before?: components["parameters"]["Before"];
       };
       header?: never;
       path: {

@@ -14,7 +14,7 @@ import {
   type ThreadPage,
   Unsure,
 } from "./core";
-import { type List, listAt, placeName, SWEEP, WAITING } from "./lists";
+import { type Count, type List, listAt, placeName, SWEEP, WAITING } from "./lists";
 import { type Live, openLive } from "./live";
 import { type Browser, type Login, LoginEnded, openLogin } from "./login";
 import { createPace } from "./pace";
@@ -24,20 +24,34 @@ import { loadSettings } from "./settings";
 export interface Listed {
   id: string;
   name: string;
-  /** How many threads are unread in Sweep. */
-  unread: number;
+  /** How many threads its lists have. */
+  counts: Count[];
   /** Its threads in the list that shows, or nothing if core hasn't given them yet. */
-  page: ThreadPage | undefined;
+  page: Pick<ThreadPage, "threads" | "more"> | undefined;
+  older: Older;
+}
+
+/** What becomes of asking core for older ones, if they aren't there. */
+export type Older = "loading" | "failed" | undefined;
+
+/** A list, with the pages that core gave of it for each account, one after the other from the newest. */
+interface Held {
+  asked: number;
+  pages: Record<string, ThreadPage[]>;
 }
 
 export interface LoggedIn {
   name: "loggedIn";
-  /** The accounts as core last gave them, each with its Sweep. The changes since aren't in it. */
+  /** The accounts as core last gave them, each with the first page of its Sweep. The changes since aren't in it. */
   given: Account[];
   /** When they were asked for, by the count of the changes. */
   asked: number;
-  /** The other lists that were looked at, by their IDs, also as core gave them. Each has a page for each account. */
-  lists: Record<string, { asked: number; pages: Record<string, Page> }>;
+  /** The lists that were looked at, by their IDs, also as core gave them. */
+  lists: Record<string, Held>;
+  /** Of the list that shows, by the account. */
+  older: Record<string, Older>;
+  /** The last answer whose counts can be used, as no change was on its way meanwhile. It is often the same one. */
+  counted: Pick<LoggedIn, "given" | "asked">;
   places: Place[];
   /** The list that shows, or that the open thread goes back to. */
   list: List;
@@ -82,7 +96,14 @@ export type OpenThread = ThreadAddress &
      * `now` is when it came, as the times of its messages depend on it, and `asked` when it was asked for. `seen` is
      * `read` as it was when the user last saw its newest message. What came in since may be further down.
      */
-    | { state: "shown"; read: ReadThread; seen: ReadThread; now: Date; asked: number }
+    | {
+        state: "shown";
+        read: ReadThread;
+        seen: ReadThread;
+        now: Date;
+        asked: number;
+        older?: Older;
+      }
   );
 type ShownThread = Extract<OpenThread, { state: "shown" }>;
 
@@ -100,8 +121,12 @@ export interface Session {
   subscribe: (listener: () => void) => () => void;
   /** Finds out what to show. Also for trying again. */
   open: () => Promise<void>;
-  /** Gets the list that shows again, and what is unread in Sweep. What there is still shows. */
+  /** Gets the list that shows again, and all the counts. What there is still shows. */
   refresh: () => Promise<void>;
+  /** Gets older threads of an account, for the list that shows. */
+  older: (account: string) => Promise<void>;
+  /** Gets older messages of the open thread. */
+  olderMessages: () => Promise<void>;
   /** Goes to a page of the app. */
   go: (path: string) => void;
   /** Leaves the open thread: back to the list that it was opened from, or to Sweep. */
@@ -153,10 +178,10 @@ export function createSession(page: Document, browser: Browser): Session {
   const visible = () => page.visibilityState === "visible";
   const shows = () => visible() && screen.name === "loggedIn";
   /** What the page fetches by itself: the list, and the open thread. Neither waits for the other. */
-  const pace = createPace(() => refresh(true), shows);
+  const pace = createPace(() => refresh(true), shows, mostPages);
   const threadPace = createPace(getOpened, shows);
   /** Counts what began, for the whole screen and for each part of the mail. */
-  const turns = { screen: 0, again: 0, address: 0 };
+  const turns = { screen: 0, again: 0, address: 0, list: 0 };
   const changes = openChanges();
   /** The open thread, until it is marked read. It is held back while its newest message hides behind a warning. */
   let unmarked: { thread: ShownThread; held: boolean } | undefined;
@@ -183,17 +208,21 @@ export function createSession(page: Document, browser: Browser): Session {
 
   /** Works out what the user sees, from what core gave and the changes since. */
   function asSeen(next: LoggedIn): LoggedIn {
-    const { given, asked, lists, list, thread } = next;
+    const { given, asked, counted, lists, list, thread } = next;
     return {
       ...next,
-      accounts: given.map(({ id, name, totals, inbox }) => {
-        const sweep = { ...inbox, asked };
-        const held = list === SWEEP ? sweep : lists[list.id]?.pages[id];
+      accounts: given.map(({ id, name, counts, inbox }) => {
+        // An account that is new has no earlier counts.
+        const base = counted.given.find((one) => one.id === id);
+        const came = base ? { ...base.inbox, asked: counted.asked } : { ...inbox, asked };
+        const held = lists[list.id];
+        const pages = held?.pages[id];
         return {
           id,
           name,
-          unread: changes.unread(id, totals.inbox.unread, sweep),
-          page: held && changes.list(id, list.id, held),
+          counts: changes.counts(id, base ? base.counts : counts, came),
+          page: pages && changes.list(id, list.id, joined(pages, held.asked)),
+          older: next.older[id],
         };
       }),
       here: thread?.state === "shown" ? asOpened(thread).place : undefined,
@@ -212,31 +241,134 @@ export function createSession(page: Document, browser: Browser): Session {
     return thread?.state === "shown" ? thread : undefined;
   }
 
-  /** Gets the accounts with their Sweep, and the places. */
-  async function getStartup(core: Core): Promise<Pick<LoggedIn, "given" | "asked" | "places">> {
+  /** Gets the accounts, each with the first page of its Sweep, and the places. */
+  async function getStartup(
+    core: Core,
+  ): Promise<Pick<LoggedIn, "given" | "asked" | "counted" | "places">> {
     const asked = changes.tick();
     const { accounts, places } = await core.startup();
-    return { given: accounts, asked, places };
+    const came = { given: accounts, asked };
+    const had = screen.name === "loggedIn" ? screen.counted : came;
+    return { ...came, counted: changes.quietSince(asked) ? came : had, places };
   }
 
-  /** Gets one of the other lists for each account, and keeps it, unless a newer one is there. */
-  async function getList(core: Core, list: List): Promise<void> {
+  /**
+   * Gets the counts again, once no change is on its way, if the last ones can't be used, or if a thread changed that
+   * they came without.
+   */
+  function settleCounts(): void {
+    if (screen.name !== "loggedIn" || !changes.quietSince(changes.tick())) {
+      return;
+    }
+    const { counted, asked } = screen;
+    if (
+      counted.asked < asked ||
+      counted.given.some(({ id, inbox }) => changes.guessed(id, { ...inbox, asked: counted.asked }))
+    ) {
+      pace.changed();
+    }
+  }
+
+  /** The pages that there are of an account's list. */
+  const pagesOf = (list: List, account: string): ThreadPage[] =>
+    (screen.name === "loggedIn" && screen.lists[list.id]?.pages[account]) || [];
+
+  /** How many calls it takes to get the list that shows again. */
+  function mostPages(): number {
+    if (screen.name !== "loggedIn") {
+      return 1;
+    }
+    const { given, list } = screen;
+    return Math.max(1, ...given.map(({ id }) => pagesOf(list, id).length));
+  }
+
+  /**
+   * Gets a list for each account, and keeps it, unless a newer one is there. It has as many threads as there were, so
+   * nothing that somebody scrolled to goes. Each page starts where the one before it ended, so none is missed between
+   * two. `first` has the first pages, if they are there already.
+   */
+  async function getList(
+    core: Core,
+    list: List,
+    first?: { asked: number; given: Account[] },
+  ): Promise<void> {
     if (screen.name !== "loggedIn") {
       return;
     }
     const turn = turns.screen;
-    const asked = changes.tick();
-    const pages: Record<string, Page> = {};
-    await Promise.all(
-      screen.given.map(async ({ id }) => {
-        pages[id] = { ...(await core.list(id, list.id)), asked };
-      }),
-    );
-    if (turn !== turns.screen || screen.name !== "loggedIn") {
-      return;
+    const asked = first?.asked ?? changes.tick();
+    const pages: Record<string, ThreadPage[]> = {};
+    for (const { id, inbox } of first?.given ?? []) {
+      pages[id] = [inbox];
+    }
+    const ids = (first?.given ?? screen.given).map(({ id }) => id);
+    const isShort = (id: string) => {
+      const got = pages[id];
+      return !got || (got.at(-1)?.next !== undefined && size(got) < size(pagesOf(list, id)));
+    };
+    // Somebody can get more of what there is meanwhile.
+    for (let short = ids.filter(isShort); short.length > 0; short = ids.filter(isShort)) {
+      await Promise.all(
+        short.map(async (id) => {
+          const got = pages[id] ?? [];
+          pages[id] = [...got, await core.list(id, list.id, got.at(-1)?.next)];
+        }),
+      );
+      if (turn !== turns.screen) {
+        return;
+      }
     }
     if (asked > (screen.lists[list.id]?.asked ?? 0)) {
       put({ ...screen, lists: { ...screen.lists, [list.id]: { asked, pages } } });
+    }
+  }
+
+  async function older(account: string): Promise<void> {
+    if (screen.name !== "loggedIn" || !jmail || screen.older[account] === "loading") {
+      return;
+    }
+    const { core } = jmail;
+    const { list } = screen;
+    const mine = { ...turns };
+    /** The list, if it is still the one that shows. */
+    const now = () =>
+      mine.screen === turns.screen && mine.list === turns.list && screen.name === "loggedIn"
+        ? screen
+        : undefined;
+    const show = (become: Older, change: Partial<LoggedIn> = {}) => {
+      const mail = now();
+      if (mail) {
+        put({ ...mail, ...change, older: { ...mail.older, [account]: become } });
+      }
+    };
+    show("loading");
+    try {
+      let isMore = true;
+      while (isMore) {
+        const had = pagesOf(list, account);
+        const next = had.at(-1)?.next;
+        if (next === undefined) {
+          break;
+        }
+        const got = await core.list(account, list.id, next);
+        const mail = now();
+        const held = mail?.lists[list.id];
+        if (!held) {
+          return;
+        }
+        // If the list was got again meanwhile, it may end somewhere else.
+        if (pagesOf(list, account) === had) {
+          const pages = { ...held.pages, [account]: [...had, got] };
+          const lists = { ...mail.lists, [list.id]: { ...held, pages } };
+          // Those on a page may all have left the list, and there are still older ones.
+          isMore = got.threads.length === 0;
+          show("loading", { lists });
+        }
+      }
+      show(undefined);
+    } catch (error) {
+      endIfRefused(error, mine.screen);
+      show("failed");
     }
   }
 
@@ -314,11 +446,13 @@ export function createSession(page: Document, browser: Browser): Session {
         return;
       }
       if (jmail.login.loggedIn()) {
+        const startup = await getStartup(jmail.core);
         const mail: LoggedIn = {
           name: "loggedIn",
           ...fresh(),
-          ...(await getStartup(jmail.core)),
-          lists: {},
+          ...startup,
+          lists: { [SWEEP.id]: firstPages(startup) },
+          older: {},
           list: SWEEP,
           waiting: WAITING.lists[0],
           accounts: [],
@@ -365,8 +499,12 @@ export function createSession(page: Document, browser: Browser): Session {
     }
     try {
       await Promise.all([
-        getStartup(core).then(show),
-        // Sweep came with the accounts. Behind an open thread, a list is got when the user comes back to it.
+        getStartup(core).then((startup) => {
+          const isShown = show(startup);
+          settleCounts();
+          return isShown ? getList(core, SWEEP, startup) : undefined;
+        }),
+        // Sweep came with the accounts, or its first page did. Behind an open thread, a list is got when the user comes back to it.
         !thread && list !== SWEEP && getList(core, list),
       ]);
       show(fresh());
@@ -427,6 +565,9 @@ export function createSession(page: Document, browser: Browser): Session {
     threadPace.stop();
     const list = listAt(at ? browser.history.state : pathname) ?? SWEEP;
     const waiting = WAITING.lists.includes(list) ? list : screen.waiting;
+    if (list !== screen.list) {
+      leaveList(screen);
+    }
     if (!at) {
       show({ thread: undefined, list, waiting });
       // Sweep comes with the accounts, so it is here already.
@@ -444,6 +585,21 @@ export function createSession(page: Document, browser: Browser): Session {
     await threadPace.now(() => getThread(core, at));
   }
 
+  /** Leaves only the first page of the list that showed, so that it starts from its newest when it shows again. */
+  function leaveList(from: LoggedIn): void {
+    turns.list += 1;
+    const lists = { ...from.lists };
+    const held = lists[from.list.id];
+    if (held) {
+      const pages: Held["pages"] = {};
+      for (const [id, all] of Object.entries(held.pages)) {
+        pages[id] = all.slice(0, 1);
+      }
+      lists[from.list.id] = { ...held, pages };
+    }
+    screen = { ...from, lists, older: {} };
+  }
+
   /** Gets the open thread again. */
   async function getOpened(): Promise<void> {
     const shown = opened();
@@ -458,11 +614,23 @@ export function createSession(page: Document, browser: Browser): Session {
     const { show, fail } = beginPart("address");
     const asked = changes.tick();
     try {
-      const given = await core.thread(at.account, at.thread);
+      let given = await core.thread(at.account, at.thread);
+      // If all of them are new, there may be others between them and those that show.
+      while (given.next !== undefined && isApart(opened()?.read, given)) {
+        given = withOlder(given, await core.thread(at.account, at.thread, given.next));
+      }
       const before = opened();
       const read = before ? withNew(before.read, given) : given;
       const seen = before?.seen ?? read;
-      const thread: ShownThread = { ...at, state: "shown", read, seen, now: new Date(), asked };
+      const thread: ShownThread = {
+        ...at,
+        state: "shown",
+        read,
+        seen,
+        now: new Date(),
+        asked,
+        older: before?.older,
+      };
       if (show({ thread }) && !before) {
         sawNewest(thread);
       }
@@ -470,6 +638,52 @@ export function createSession(page: Document, browser: Browser): Session {
       const isGone = error instanceof NotThere;
       const stays = opened() && !isGone;
       fail(error, stays ? {} : { thread: { ...at, state: isGone ? "gone" : "failed" } });
+    }
+  }
+
+  async function olderMessages(): Promise<void> {
+    const shown = opened();
+    if (!shown || !jmail || shown.older === "loading") {
+      return;
+    }
+    const { core } = jmail;
+    const { account, thread } = shown;
+    const turn = turns.screen;
+    /** The thread, if it is still the one that is open. */
+    const now = () => {
+      const one = turn === turns.screen ? opened() : undefined;
+      return one?.account === account && one.thread === thread ? one : undefined;
+    };
+    const show = (change: Partial<ShownThread>) => {
+      const one = now();
+      if (one && screen.name === "loggedIn") {
+        put({ ...screen, thread: { ...one, ...change } });
+      }
+    };
+    show({ older: "loading" });
+    try {
+      let isMore = true;
+      while (isMore) {
+        const next = now()?.read.next;
+        if (next === undefined) {
+          break;
+        }
+        const got = await core.thread(account, thread, next);
+        const one = now();
+        if (!one) {
+          return;
+        }
+        if (one.read.next === next) {
+          const read = withOlder(one.read, got);
+          // Those on a page may all be there already.
+          isMore = read.messages.length === one.read.messages.length;
+          show({ read });
+        }
+      }
+      show({ older: undefined });
+    } catch (error) {
+      endIfRefused(error, turn);
+      show({ older: "failed" });
     }
   }
 
@@ -532,6 +746,7 @@ export function createSession(page: Document, browser: Browser): Session {
       changes.end(change);
     }
     redraw();
+    settleCounts();
     return why;
   }
 
@@ -750,6 +965,8 @@ export function createSession(page: Document, browser: Browser): Session {
     },
     open,
     refresh: refreshNow,
+    older,
+    olderMessages,
     go,
     goToList,
     again: arrive,
@@ -788,12 +1005,44 @@ function whereTo(before: Thread, asked: string, now: Thread, back: boolean): str
  * A thread that shows, with what came since at the end, whatever its time. So nothing that somebody reads moves. The
  * messages that show stay as they are, also if core left some off.
  */
-function withNew(shown: ReadThread, { thread, messages, more }: ReadThread): ReadThread {
-  const had = new Set(shown.messages.map(({ id }) => id));
-  const came = messages.filter(({ id }) => !had.has(id));
-  // If all are new, there may be others between them and those that show.
-  const isGap = more && came.length === messages.length;
-  return { thread, messages: [...came, ...shown.messages], more: shown.more || isGap };
+function withNew(shown: ReadThread, { thread, messages }: ReadThread): ReadThread {
+  return { ...shown, thread, messages: [...notIn(shown, messages), ...shown.messages] };
+}
+
+/** A thread with the older messages of its next page after those that it has, as the newest is first. */
+function withOlder({ thread, ...had }: ReadThread, page: ReadThread): ReadThread {
+  const { messages, more, next } = page;
+  return {
+    thread,
+    messages: [...had.messages, ...notIn(had, messages)],
+    more,
+    ...(next !== undefined && { next }),
+  };
+}
+
+function notIn(had: Pick<ReadThread, "messages">, messages: Message[]): Message[] {
+  const ids = new Set(had.messages.map(({ id }) => id));
+  return messages.filter(({ id }) => !ids.has(id));
+}
+
+/** Whether a thread shows, and none of these messages do. */
+const isApart = (shown: ReadThread | undefined, { messages }: ReadThread) =>
+  shown !== undefined &&
+  shown.messages.length > 0 &&
+  notIn(shown, messages).length === messages.length;
+
+/** The pages of a list as one. A thread that got a message in between can be on two, and the later one counts. */
+function joined(pages: ThreadPage[], asked: number): Page {
+  const threads = new Map(pages.flatMap((page) => page.threads).map((one) => [one.id, one]));
+  return { threads: [...threads.values()], more: pages.at(-1)?.next !== undefined, asked };
+}
+
+/** How many threads there are on some pages. */
+const size = (pages: ThreadPage[]) => joined(pages, 0).threads.length;
+
+/** Sweep, as it comes with the accounts. */
+function firstPages({ given, asked }: Pick<LoggedIn, "given" | "asked">): Held {
+  return { asked, pages: Object.fromEntries(given.map(({ id, inbox }) => [id, [inbox]])) };
 }
 
 /** The message that says whether a thread is read. */

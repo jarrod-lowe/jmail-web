@@ -11,6 +11,7 @@ const again = vi.fn<() => void>();
 const onBody = vi.fn<Session["body"]>();
 const onLinks = vi.fn<Session["links"]>();
 const onSaw = vi.fn<Session["saw"]>();
+const onOlder = vi.fn<() => void>();
 const onTrust = vi.fn<Session["trust"]>();
 const onMove = vi.fn<(place: string) => void>();
 const canMoveTo = new Set(["now", "listen", "desk", "think", "archive", "trash", "spam"]);
@@ -23,6 +24,7 @@ beforeEach(() => {
   onTrust.mockReset();
   onUnread.mockReset();
   onMove.mockReset();
+  onOlder.mockReset();
 });
 afterEach(cleanup);
 
@@ -34,11 +36,13 @@ function showState(open: OpenThread, subject?: string, { path = "/", here = "inb
       list={listAt(path) ?? SWEEP}
       here={here}
       canMoveTo={canMoveTo}
+      notices={null}
       onList={nothing}
       onAgain={again}
       onBody={onBody}
       onLinks={onLinks}
       onSaw={onSaw}
+      onOlder={onOlder}
       onTrust={onTrust}
       onUnread={onUnread}
       onMove={onMove}
@@ -60,7 +64,8 @@ function show(
     here?: string;
   } = {},
 ) {
-  const read = { thread: thread({ subject }), messages, more };
+  const next = more ? { next: "000000000000000-madeup" } : {};
+  const read = { thread: thread({ subject }), messages, more, ...next };
   const open = {
     account: "home",
     thread: "abc",
@@ -286,7 +291,11 @@ test("HTML is in a frame, and the text shows if the frame isn't right", () => {
 
 test("it says when there are older messages", () => {
   show([message(), message()], { more: true });
-  expect(screen.getByText("These are the newest 2. Older ones aren’t shown yet.")).toBeTruthy();
+  fireEvent.click(screen.getByRole("button", { name: "Show older messages" }));
+  expect(onOlder).toHaveBeenCalledTimes(1);
+  cleanup();
+  show([message()]);
+  expect(screen.queryByRole("button", { name: /older/ })).toBeNull();
 });
 
 const at = { account: "home", thread: "abc" };

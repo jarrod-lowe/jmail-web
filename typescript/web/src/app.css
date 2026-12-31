@@ -113,21 +113,27 @@ header {
   color: var(--ink);
 }
 
-.tabs b {
+/* How many threads a list has. */
+nav b {
+  font-size: var(--tiny);
+  font-weight: var(--weight-strong);
+  line-height: var(--count);
+}
+
+/* Some are unread. */
+nav .some {
   min-width: var(--count);
   padding: 0 var(--space-tiny);
   border-radius: var(--radius-full);
-  background: var(--band-count);
-  color: var(--band-count-ink);
-  font-size: var(--tiny);
+  background: var(--new);
+  color: var(--new-ink);
   font-weight: var(--weight-title);
-  line-height: var(--count);
   text-align: center;
 }
 
-.tabs [aria-current] b {
-  background: var(--new);
-  color: var(--new-ink);
+.tabs a:not([aria-current]) .some {
+  background: var(--band-count);
+  color: var(--band-count-ink);
 }
 
 /* In the band, whose colour is the same in light and dark. */
@@ -285,6 +291,19 @@ h2 small {
   letter-spacing: normal;
 }
 
+/* It stays at the end when more comes. The browser must not scroll to keep it, or what has the focus, where it was. */
+.older {
+  justify-self: center;
+  min-height: var(--touch);
+  overflow-anchor: none;
+}
+
+.older[aria-disabled="true"] {
+  color: var(--quiet-ink);
+  text-decoration: none;
+  cursor: default;
+}
+
 .aside {
   color: var(--quiet-ink);
   text-align: center;
@@ -320,8 +339,9 @@ ul {
 
 .parts a,
 .places a {
-  display: grid;
+  display: flex;
   align-items: center;
+  gap: var(--space-tiny);
   min-height: var(--touch);
   padding: 0 var(--tab-space);
   border-radius: var(--radius-inner);
@@ -519,6 +539,10 @@ ul {
   pointer-events: none;
 }
 
+.moved:empty {
+  display: none;
+}
+
 .foot ~ .moved {
   bottom: calc(var(--box) + var(--space));
   background: none;
@@ -555,6 +579,19 @@ ul {
   color: var(--undo);
   font-weight: var(--weight-title);
   text-decoration: none;
+}
+
+/* What came in further down. It is above the other notices, as it stays for longer, and in the colour of what
+   is new, so that it stands out from the mail. */
+.line.below {
+  order: -1;
+  padding-inline: var(--space-tiny);
+  background: var(--new);
+  color: var(--new-ink);
+}
+
+.line.below button {
+  color: inherit;
 }
 
 .line :focus-visible {
@@ -694,6 +731,10 @@ time {
   background: var(--new);
   color: var(--new-ink);
   font-size: var(--tiny);
+}
+
+.messages {
+  display: contents;
 }
 
 .reading .back {
@@ -890,10 +931,14 @@ time {
 
   .tabs {
     grid-area: 2 / 1 / 3 / -1;
+    min-width: 0;
   }
 
+  /* With very big numbers the tabs are wider than a phone. Then they slide, and not the page. */
   .tabs ul {
     gap: 0;
+    overflow-x: auto;
+    scrollbar-width: none;
   }
 
   .tabs li {
@@ -923,7 +968,7 @@ time {
     flex: 1 1 auto;
     padding: 0 var(--space-small);
     font-size: var(--small);
-    text-align: center;
+    justify-content: center;
   }
 
   .thread {

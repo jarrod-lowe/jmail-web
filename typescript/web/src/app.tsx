@@ -1,4 +1,12 @@
-import { type ReactNode, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
+import {
+  type ReactNode,
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+  useSyncExternalStore,
+} from "react";
 import { threadPath } from "./address";
 import { MailBand } from "./band";
 import { keepLeft, ListPage } from "./list";
@@ -70,8 +78,11 @@ function Mail({
   onLogOut: () => void;
 }) {
   const [leftOf] = useState(keepLeft);
+  const [notices, setNotices] = useState<HTMLElement | null>(null);
   const { accounts, thread, list, places, moved, problem, refreshing } = screen;
   const left = useMemo(() => leftOf(list.id), [leftOf, list]);
+  // A list that is left for another starts from its top again, as only its newest page is kept.
+  useLayoutEffect(() => () => left.set({ top: 0 }), [left]);
   const canMoveTo = useMemo(
     () => new Set(places.filter((place) => place.canMoveTo).map(({ id }) => id)),
     [places],
@@ -97,7 +108,7 @@ function Mail({
         list={list}
         waiting={screen.waiting}
         isList={!thread}
-        unread={accounts.reduce((sum, { unread }) => sum + unread, 0)}
+        counts={accounts.flatMap(({ counts }) => counts)}
         refreshing={refreshing}
         updating={screen.updating}
         onGo={session.go}
@@ -112,11 +123,13 @@ function Mail({
           list={list}
           here={screen.here}
           canMoveTo={canMoveTo}
+          notices={notices}
           onList={session.goToList}
           onAgain={() => void session.again()}
           onBody={session.body}
           onLinks={session.links}
           onSaw={session.saw}
+          onOlder={() => void session.olderMessages()}
           onTrust={session.trust}
           onUnread={() => void session.markUnread()}
           onMove={(place) => void session.moveOpen(place)}
@@ -133,6 +146,7 @@ function Mail({
           left={left}
           onGo={session.go}
           onMove={(at, one, place) => void session.move(at, one, place)}
+          onOlder={(account) => void session.older(account)}
           onAgain={refresh}
         />
       )}
@@ -145,14 +159,11 @@ function Mail({
           </>
         )}
       </output>
-      {(moved || problem) && (
-        <div className="moved">
-          {problem && <ProblemLine problem={problem} onClose={session.dismiss} />}
-          {moved && (
-            <MovedLine key={moved.nth} moved={moved} onUndo={undo} onEnd={session.forget} />
-          )}
-        </div>
-      )}
+      {/* An open thread puts a notice of its own here, so that none lies over another. */}
+      <div className="moved" ref={setNotices}>
+        {problem && <ProblemLine problem={problem} onClose={session.dismiss} />}
+        {moved && <MovedLine key={moved.nth} moved={moved} onUndo={undo} onEnd={session.forget} />}
+      </div>
     </>
   );
 }

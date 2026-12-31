@@ -87,26 +87,46 @@ on core's API, which needs no login. `web` is this client's name there. Any othe
 - **A list that was asked for before core answered a change may be older than it,** so there the answer counts, unless the
   list has a newer message. A list asked for after that is believed in full. So the app keeps each list as core gave it,
   and works out what shows from that and the changes since, in `src/changes.ts`. That also puts a moved thread in its new
-  list, and keeps Sweep's count right.
+  list.
+- **A count doesn't say whether it has a change that was on its way.** So counts that were asked for, or came, during a
+  change aren't used. The app works from the last ones before it, and asks once more when no change is on its way.
+  It also asks again after a change to a thread that didn't come with the counts, as it can't know how that was counted.
 - **Each list has an address of its own,** with only fixed words in it, such as `/waiting/desk`. The browser's history
   remembers which list a thread was opened from, by that address.
 - **A thread has one too,** `/threads/<account>/<thread>`, with only IDs in it (the owner, 2026-12-31). So
   Back, a reload and a new tab work as on any site. The page's title stays "jmail", as the browser saves titles in its
   history.
 
+### Older mail
+
+Core gives a list, and the messages of a thread, 50 at a time, and says where the next page starts. [What the user
+sees](PLAN.md#step-3-older-mail-and-counts) was agreed on 2026-12-31.
+
+- **The app keeps the pages of a list as core gave them,** one after the other from the newest.
+- **A fetch of the list gets them all again,** from the newest, each from where the one before it ended. So a page can't
+  miss a thread that moved from one to the next. They replace the old ones together, once there are at least as many threads
+  as there were, so what the user scrolled to doesn't go.
+- **A thread that is on two pages shows once,** as the later page has it.
+- **A page can be empty and still not be the last.** Then the app goes on to the next.
+- **Leaving a list for another leaves only its first page.** Opening a thread and going back leaves them all.
+- **The older messages of an open thread are put above it.** If so many came in while it was open that core's first page has
+  none of those that show, the app gets the pages between too.
+
 ### Live updates
 
 [Core tells the page which threads changed](https://github.com/jarrod-lowe/jmail-core/blob/main/docs/design/architecture/PROTOCOL.md#live-updates),
 over a WebSocket to AWS AppSync Events. The owner agreed on 2026-12-31 how the page uses that:
 
-- **A message is only a reason to fetch.** For now any message fetches the list that shows, and what is
-  unread in Sweep, whichever threads it names. An open thread is fetched only if the message names it, or can't say which.
+- **A message is only a reason to fetch.** For now any message fetches the list that shows, and the
+  [counts](PLAN.md#step-3-older-mail-and-counts), whichever threads it names. An open thread is fetched only if the message
+  names it, or can't say which.
 - **It fetches each time that it begins to listen,** as a message may have been lost before that. So what shows is
   fetched twice when the app opens: startup is what names the channels, and something may change before the page listens to them.
 - **The user's own change comes back as a message too.** It costs one more quiet fetch, and [what core answered
   counts](#inside-the-app) if that fetch is older.
 - **One fetch at a time, and they start at least 2 seconds apart.** A message during a fetch makes one more after it. The
   page doesn't say that it is refreshing. The list and the open thread each keep to this, and don't wait for each other.
+  A list with [older pages](#older-mail) takes a call for each, so its fetches start that many times 2 seconds apart.
 - **A tab that nobody can see stays connected, and fetches nothing** until the user comes back.
 - **A connection that breaks is made again,** after waits that grow to about a minute, and at once when the network or the
   user comes back. One that is silent for longer than AWS says it may be counts as broken.
@@ -129,15 +149,21 @@ exactly 1.3.0. Its code is in Cloudflare's PartyKit repository, npm lists one pu
 - **A new message is added at the bottom,** and what is being read doesn't move (the owner, 2026-12-31). What is unfolded,
   the pictures, the focus and the picked text stay as they are, and no email's frame loads again.
 - **So one that is late is at the bottom too,** until the thread is opened again. A message that shows stays, also if
-  core leaves it off as there are too many.
+  core leaves it off as there are too many. [Older ones](#older-mail) come above, and what is being read doesn't move then
+  either.
 - **The thread's place follows,** so one that was moved on another device stays open, with "Here" at its new place.
 - **If it can't be fetched, it stays as it is,** and nothing says so. If core says that it isn't there any more, the page
   says that in place of the mail.
 - **A new message counts as seen once its first line has been in sight,** above the row of places, in a tab that somebody can
   see. Until then a move or a read mark says to core that the user hasn't seen it. So core can keep the thread from
   going to Archive with it.
-- **Then the thread is marked read,** by the same rules as [when it opens](PLAN.md#web-8-read-and-unread). If it only became
-  unread, with nothing new that came in, it stays unread, as the user did that on another device.
+- **Until then a button says "New message below",** or how many there are (the owner, 2026-12-31). It lies over the mail, above
+  the row of places and any other notice, so nothing moves when it comes or goes. It counts the user's own messages from
+  elsewhere too, and doesn't say who a message is from, as that may be forged. Pressing it goes to the first one that
+  hasn't been in sight, and so does the focus.
+- **Once it has been in sight, the thread is marked read,** by the same rules as [when it
+  opens](PLAN.md#web-8-read-and-unread). If it only became unread, with nothing new that came in, it stays unread, as the
+  user did that on another device.
 
 ### The types from core
 
