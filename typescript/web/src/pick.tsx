@@ -89,10 +89,15 @@ export function PickLabels({
     setFull(!isRoom);
     return isRoom;
   };
-  const tick = (id: string) => {
-    const isNow = !isOn(id);
+  /** The Enter key only puts a label on. */
+  const tick = (id: string, isEnter = false) => {
+    let isNow = !isOn(id);
     if (isNow && !hasRoom()) {
-      return;
+      if (!isMixed(id) || isEnter) {
+        return;
+      }
+      // The others have no room for it, but it can still be taken off those that have it.
+      isNow = false;
     }
     const next = new Map(ticks);
     if (was.get(id) === "some" && ticks.get(id) === false) {
@@ -138,7 +143,7 @@ export function PickLabels({
       return;
     }
     if (same && !same.isNew && !isOn(same.id)) {
-      tick(same.id);
+      tick(same.id, true);
     } else if (sameFresh !== undefined && !fresh.get(sameFresh)) {
       tickFresh(sameFresh, true);
     }

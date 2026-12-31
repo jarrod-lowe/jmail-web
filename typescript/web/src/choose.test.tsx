@@ -380,6 +380,28 @@ test("a label that some have is mixed, and left alone it changes nothing", async
   expect(chosen()).toEqual(["Bill", "Tent"]);
 });
 
+test("a mixed label can be taken off threads that are all full", async () => {
+  const many = Array.from({ length: 10 }, (_one, nth) => ({ id: `lb_n${nth}`, name: `N${nth}` }));
+  world.labels.set("home", many);
+  const ids = many.map(({ id }) => id);
+  await open("/", [bill(on(...ids.slice(0, 9))), tent(on(...ids.slice(1)))]);
+  await choose("Bill", "Tent");
+  await press("Label");
+  // Enter only puts on, and there is no room for that.
+  const find = screen.getByRole("textbox");
+  await after(() => fireEvent.change(find, { target: { value: "N9" } }));
+  await after(() => fireEvent.submit(find.closest("form") ?? find));
+  expect(boxes()[9]).toBe("N9 –");
+  await tick("N0");
+  expect(boxes()[0]).toBe("N0");
+  // Those that had it have room for it.
+  await tick("N0");
+  expect(boxes()[0]).toBe("N0 –");
+  await tick("N0");
+  await press("Done");
+  expect(world.changes.map(({ id, takeOff }) => [id, takeOff])).toEqual([["bill", ["lb_n0"]]]);
+});
+
 test("each thread gets only its own change of labels, and Undo gives each its own back", async () => {
   await open("/", three());
   await choose("Bill", "Tent");
