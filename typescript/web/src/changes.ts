@@ -1,6 +1,6 @@
 import { type ThreadAddress, threadPath } from "./address";
 import type { ModifiedThread, Thread, ThreadChange } from "./core";
-import { belongs, type Count, SWEEP } from "./lists";
+import { belongs, type Count } from "./lists";
 
 /** What can be changed of a thread. */
 export type What = { read: boolean } | { place: string };
@@ -49,8 +49,13 @@ export interface Changes {
   thread: (at: ThreadAddress, thread: Thread, asked: number) => Thread;
   /** A list with the threads that are in it now. */
   list: (account: string, list: string, page: Page) => { threads: Thread[]; more: boolean };
-  /** How many threads the lists have now, from how many core said, which came with this page of Sweep. */
-  counts: (account: string, given: Count[], sweep: Page) => Count[];
+  /**
+   * How many threads the lists have now, from how many core said. That was asked for at `asked`, and has to have been
+   * `quietSince` then when it came, as a count doesn't say whether it has a change that was on its way.
+   */
+  counts: (account: string, given: Count[], asked: number) => Count[];
+  /** Whether no change is on its way, or was at any time since `asked`. */
+  quietSince: (asked: number) => boolean;
   clear: () => void;
 }
 
@@ -59,6 +64,10 @@ export function openChanges(): Changes {
   /** The oldest is first in both. */
   let waiting: Change[] = [];
   let answers: Answer[] = [];
+  /** All the changes, also those that core refused. */
+  let begun: { change: Change; when: number }[] = [];
+  /** When core last answered one, or couldn't be asked. */
+  let ended = 0;
 
   /** The answer counts, unless what core gave has a message that came in later. */
   function thread(at: ThreadAddress, given: Thread, asked: number): Thread {
@@ -67,31 +76,19 @@ export function openChanges(): Changes {
     return waiting.filter(isAt(at)).reduce((now, { what }) => changed(now, what), base);
   }
 
-  /**
-   * The threads that changed after the page was asked for, or are changing, and aren't on it. `stages` is what each was
-   * before, and after each change.
-   */
-  function others(account: string, { threads, asked }: Page): { stages: Thread[]; now: Thread }[] {
+  /** The threads that changed after the page was asked for, or are changing, and aren't on it, as they are now. */
+  function others(account: string, { threads, asked }: Page): Thread[] {
     const had = new Set(threads.map(({ id }) => id));
-    const found = new Map<string, { at: ThreadAddress; was: Thread; stages: Thread[] }>();
-    const stagesOf = (at: ThreadAddress, was: Thread): Thread[] => {
-      const { stages } = found.get(at.thread) ?? { stages: [was] };
-      if (at.account === account && !had.has(at.thread) && !found.has(at.thread)) {
-        found.set(at.thread, { at, was, stages });
+    const first = new Map<string, { at: ThreadAddress; was: Thread }>();
+    for (const { at, was } of [
+      ...answers.filter(({ when }) => when > asked),
+      ...waiting.map((one) => ({ at: one.at, was: one.shown })),
+    ]) {
+      if (at.account === account && !had.has(at.thread) && !first.has(at.thread)) {
+        first.set(at.thread, { at, was });
       }
-      return stages;
-    };
-    for (const { at, was, thread: answer } of answers.filter(({ when }) => when > asked)) {
-      stagesOf(at, was).push(answer);
     }
-    for (const { at, shown, what } of waiting) {
-      const stages = stagesOf(at, shown);
-      stages.push(changed(stages.at(-1) ?? shown, what));
-    }
-    return [...found.values()].map(({ at, was, stages }) => ({
-      stages,
-      now: thread(at, was, asked),
-    }));
+    return [...first.values()].map(({ at, was }) => thread(at, was, asked));
   }
 
   return {
@@ -101,12 +98,15 @@ export function openChanges(): Changes {
     },
     begin: (change) => {
       waiting = [...waiting, change];
+      count += 1;
+      begun = [...begun, { change, when: count }];
     },
     end: (change) => {
       waiting = waiting.filter((one) => one !== change);
+      count += 1;
+      ended = count;
       const now = change.result?.thread;
       if (now) {
-        count += 1;
         answers = [...answers, { at: change.at, was: change.shown, thread: now, when: count }];
       }
     },
@@ -115,9 +115,7 @@ export function openChanges(): Changes {
     thread,
     list: (account, list, page) => {
       const here = page.threads.map((one) => thread({ account, thread: one.id }, one, page.asked));
-      const came = others(account, page)
-        .map(({ now }) => now)
-        .filter((one) => !isTooOld(one, page));
+      const came = others(account, page).filter((one) => !isTooOld(one, page));
       return {
         threads: [...here, ...came]
           .filter((one) => belongs(one, list))
@@ -125,31 +123,28 @@ export function openChanges(): Changes {
         more: page.more,
       };
     },
-    counts: (account, given, sweep) => {
-      /** Each thread as core counted it, if that is known, and as it is now. */
-      const pairs = [
-        ...sweep.threads.map((was) => ({
-          was,
-          now: thread({ account, thread: was.id }, was, sweep.asked),
-        })),
-        ...others(account, sweep).map(({ stages, now }) => ({
-          // Core would have given it if it was in Sweep then, but for those that are too old for the page.
-          was: stages.find((one) => one.place !== SWEEP.id || isTooOld(one, sweep, true)),
-          now,
-        })),
-      ];
-      return given.map(({ list, total, unread }) => {
-        const sum = { list, total, unread };
-        for (const { was, now } of pairs) {
-          add(sum, was, -1);
-          add(sum, now, 1);
+    counts: (account, given, asked) => {
+      const first = new Map<string, Change>();
+      for (const { change, when } of begun) {
+        const { at } = change;
+        if (when > asked && at.account === account && !first.has(at.thread)) {
+          first.set(at.thread, change);
         }
-        return { list, total: Math.max(0, sum.total), unread: Math.max(0, sum.unread) };
+      }
+      return given.map((one) => {
+        const sum = { ...one };
+        for (const { at, shown } of first.values()) {
+          add(sum, shown, -1);
+          add(sum, thread(at, shown, asked), 1);
+        }
+        return { ...sum, total: Math.max(0, sum.total), unread: Math.max(0, sum.unread) };
       });
     },
+    quietSince: (asked) => waiting.length === 0 && ended < asked,
     clear: () => {
       waiting = [];
       answers = [];
+      begun = [];
     },
   };
 }
@@ -174,16 +169,15 @@ function newest(given: Thread, answer: Thread): Thread {
 }
 
 /** Counts a thread in, or with -1 out, if the count is of a list that has it. */
-function add(count: Count, thread: Thread | undefined, step: 1 | -1): void {
-  if (thread && belongs(thread, count.list)) {
+function add(count: Count, thread: Thread, step: 1 | -1): void {
+  if (belongs(thread, count.list)) {
     count.total += step;
     count.unread += thread.unread ? step : 0;
   }
 }
 
-/** Whether a thread is older than all of a page that isn't the whole list, or with `orAsOld`, as old as its oldest. */
-function isTooOld({ lastAt }: Thread, { threads, more }: Page, orAsOld = false): boolean {
+/** Whether a thread is older than all of a page that isn't the whole list. */
+function isTooOld({ lastAt }: Thread, { threads, more }: Page): boolean {
   const oldest = threads.at(-1);
-  const age = oldest ? Date.parse(oldest.lastAt) - Date.parse(lastAt) : 0;
-  return more && oldest !== undefined && (age > 0 || (orAsOld && age === 0));
+  return more && oldest !== undefined && Date.parse(lastAt) < Date.parse(oldest.lastAt);
 }

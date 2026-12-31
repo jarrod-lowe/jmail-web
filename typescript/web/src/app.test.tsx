@@ -992,9 +992,13 @@ test("a message that came in after core's answer shows, though the refresh began
   await comeBack(tab);
   await follow(/Kia ora/);
   await goBack(tab);
+  world.accounts = inboxWith(withReply);
   await inbox();
-  expect(listed()).toEqual(NEW);
+  expect(listed()[0]).toBe(NEW[0]);
   expect(screen.getByText("Or on Wednesday?")).toBeTruthy();
+  // The count comes with the next answer, as this one may or may not have the read mark.
+  await press("Refresh");
+  expect(listed()).toEqual(NEW);
 });
 
 test("a change that fails after a refresh leaves what the refresh brought", async () => {

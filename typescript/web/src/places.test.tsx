@@ -431,6 +431,111 @@ test("the line says where core put it, if that isn't where it was to go", async 
   expect(line()).toBe("Moved to another place, as your rules say: Bill");
 });
 
+/** What core has from now on, as after a change that it hasn't answered yet. */
+function coreHas(sweep: Thread[], elsewhere: Thread[]): void {
+  const unread = sweep.filter((one) => one.unread).length;
+  world.accounts = [account({ id: "home", name: "Home", threads: sweep, unread })];
+  world.elsewhere.set("home", elsewhere);
+}
+
+test.each<[string, Thread[], Thread[], () => Promise<void>, Thread, string[]]>([
+  [
+    "a move between two other places",
+    [],
+    [claim(), claim({ id: "roster", subject: "Roster" })],
+    () => move("Claim", "Now"),
+    claim({ place: "now" }),
+    ["Sweep", "Now 1 conversation", "Waiting 1 conversation"],
+  ],
+  [
+    "a move from Sweep",
+    [bike(), tent()],
+    [],
+    () => move("Bike", "Now"),
+    bike({ place: "now" }),
+    ["Sweep 1 conversation", "Now 1 conversation, 1 unread", "Waiting"],
+  ],
+  [
+    "a read mark",
+    [bike(), tent()],
+    [],
+    () => follow(/Bike/),
+    bike({ unread: false }),
+    ["Sweep 2 conversations", "Now", "Waiting"],
+  ],
+])(
+  "%s that a refresh has already isn't counted twice",
+  async (_name, sweep, elsewhere, change, done, expected) => {
+    await open(sweep, elsewhere, sweep.length > 0 ? "/" : "/waiting/desk");
+    const answer = later(MODIFY, now(done));
+    await change();
+    expect(numbers()).toEqual(expected);
+    const rest = [...sweep, ...elsewhere].filter(({ id }) => id !== done.id);
+    const all = [done, ...rest];
+    coreHas(
+      all.filter(({ place }) => place === "inbox"),
+      all.filter(({ place }) => place !== "inbox"),
+    );
+    await press("Refresh");
+    expect(numbers()).toEqual(expected);
+    await pass(2_000);
+    const before = startups();
+    await answer();
+    expect(numbers()).toEqual(expected);
+    // Core is asked once more, as its answer from before can't be used.
+    await pass(10_000);
+    await after(() => undefined);
+    expect(startups()).toBe(before + 1);
+    expect(numbers()).toEqual(expected);
+  },
+);
+
+test("the counts are right through quick moves, whichever of them a refresh has", async () => {
+  await open([bike(), tent()]);
+  await follow("Everything");
+  const first = later(MODIFY, now(bike({ place: "desk" })));
+  await move("Bike", "Desk");
+  await move("Bike", "Now");
+  const expected = ["Sweep 1 conversation", "Now 1 conversation, 1 unread", "Waiting"];
+  coreHas([tent()], [bike({ place: "desk" })]);
+  await press("Refresh");
+  expect(numbers()).toEqual(expected);
+  const second = later(MODIFY, now(bike({ place: "now" })));
+  await pass(2_000);
+  const before = startups();
+  await first();
+  expect(numbers()).toEqual(expected);
+  // The other is still on its way, so it is too early to ask.
+  expect(startups()).toBe(before);
+  coreHas([tent()], [bike({ place: "now" })]);
+  await second();
+  expect(startups()).toBe(before + 1);
+  expect(numbers()).toEqual(expected);
+});
+
+test("a move that core refuses leaves the counts as they were, after a refresh meanwhile too", async () => {
+  await open([bike(), tent()]);
+  const answer = later(MODIFY, now(bike(), "conflict"));
+  await move("Bike", "Now");
+  await press("Refresh");
+  expect(numbers()).toEqual(["Sweep 1 conversation", "Now 1 conversation, 1 unread", "Waiting"]);
+  await answer();
+  expect(numbers()).toEqual(["Sweep 2 conversations, 1 unread", "Now", "Waiting"]);
+});
+
+test("a refresh that a move began and ended in is asked for once more", async () => {
+  await open([bike(), tent()]);
+  const answer = later("/v1/startup", { accounts: world.accounts, places });
+  await press("Refresh");
+  await move("Bike", "Now");
+  const expected = ["Sweep 1 conversation", "Now 1 conversation, 1 unread", "Waiting"];
+  await pass(2_000);
+  const before = startups();
+  await answer();
+  expect(numbers()).toEqual(expected);
+  expect(startups()).toBe(before + 1);
+});
+
 test("quick moves of one thread go one after the other, and the last counts", async () => {
   await open([bike(), bill()], [], "/everything");
   const first = later(MODIFY, now(bill({ place: "desk" })));
