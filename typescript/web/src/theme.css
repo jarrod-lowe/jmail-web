@@ -32,7 +32,9 @@
   --lift: 0 0 0 1px light-dark(#7b6d82, #9a90a8), 0 2px 4px light-dark(#35203b26, #000);
   --lift-waiting: 0 0 0 1px light-dark(#8c686b, #9a90a8), 0 2px 4px light-dark(#35203b26, #000);
   --lift-menu: 0 10px 30px #0006;
-  --lift-line: 0 8px 30px #0005, 0 0 0 1px #ffffff26;
+  /* Around a notice. In dark, its band is almost as dark as the card it lies on. */
+  --line-edge: light-dark(#35203b, #aaa0b8);
+  --lift-line: 0 8px 30px #0005, 0 0 0 1px var(--line-edge);
   /* For an email that brings colours of its own. The same in light and dark, as it knows only light. */
   --paper: #fff;
   --paper-ink: #1f1225;

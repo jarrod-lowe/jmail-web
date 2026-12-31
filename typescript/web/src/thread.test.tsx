@@ -36,6 +36,7 @@ function showState(open: OpenThread, subject?: string, { path = "/", here = "inb
       list={listAt(path) ?? SWEEP}
       here={here}
       canMoveTo={canMoveTo}
+      notices={null}
       onList={nothing}
       onAgain={again}
       onBody={onBody}
