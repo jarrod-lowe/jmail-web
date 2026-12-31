@@ -1,8 +1,8 @@
 # Architecture
 
 How the web app is built, delivered and connected to `jmail-core`. **Agreed with the owner on 2026-12-30.** Only
-the login, the lists, live updates, reading a thread with its pictures and files, marking it read or unread, moving it, and
-its labels and flag are built. **[The first version](PLAN.md) has only part of it:** no local
+the login, the lists, live updates, reading a thread with its pictures and files, marking it or one message read or unread,
+moving it, and its labels and flag are built. **[The first version](PLAN.md) has only part of it:** no local
 store, sync, service worker or offline use. Which domain names to use is still open, and until then the app is at the
 address that AWS gives it.
 [RDK-REQUIREMENTS.md](RDK-REQUIREMENTS.md) has what this needs from rdk.
@@ -83,7 +83,10 @@ on core's API, which needs no login. `web` is this client's name there. Any othe
   new is added](#a-thread-that-is-open). This supersedes "it is fetched once, when it opens" (the owner, 2026-12-31).
 - **A change to a thread shows at once, and then as core answers it.** If core refuses or can't be reached, the thread goes
   back to how it was. Until there is a [queue that is kept](#offline), a change is tried twice and not saved.
-- **Changes to one thread go to core in order,** each after the answer to the one before.
+- **Changes to one thread go to core in order,** each after the answer to the one before. That includes read marks on its
+  messages.
+- **Whether a message is read is worked out in the same way,** from what core gave last and the changes since. The app doesn't
+  know the unread messages on older pages that it hasn't fetched, so there core's answer says whether the thread is unread.
 - **One request can change many threads** of an account, and core answers for each of them. `changeThreads` in
   `src/session.ts` is the only way to change any.
 - **Core saves many threads in several steps,** so a call that failed may have changed some. The app sends it up to three times
@@ -180,9 +183,11 @@ exactly 1.3.0. Its code is in Cloudflare's PartyKit repository, npm lists one pu
   the row of places and any other notice, so nothing moves when it comes or goes. It counts the user's own messages from
   elsewhere too, and doesn't say who a message is from, as that may be forged. Pressing it goes to the first one that
   hasn't been in sight, and so does the focus.
-- **Once it has been in sight, the thread is marked read,** by the same rules as [when it
-  opens](PLAN.md#web-8-read-and-unread). If it only became unread, with nothing new that came in, it stays unread, as the
-  user did that on another device.
+- **Once it has been in sight, that message is marked read, and no other** (the owner, 2026-12-31). So a mark that the user
+  made on another message stays, here or on another device. A [suspect one](PLAN.md#one-message-read-or-unread) waits for the
+  user. This supersedes "the thread is marked read".
+- **A dot shows which messages are unread,** also if that changed on another device. Core gives the newest 50 again, so the dots
+  of older ones stay as they were. What is unfolded doesn't change with it.
 
 ### The types from core
 

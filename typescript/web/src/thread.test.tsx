@@ -15,6 +15,7 @@ const onOlder = vi.fn<() => void>();
 const onTrust = vi.fn<Session["trust"]>();
 const onMove = vi.fn<(place: string) => void>();
 const canMoveTo = new Set(["now", "listen", "desk", "think", "archive", "trash", "spam"]);
+const onMark = vi.fn<(message: Message, read: boolean) => void>();
 const onUnread = vi.fn<() => void>();
 const onFlag = vi.fn<() => void>();
 const onLabel = vi.fn<() => void>();
@@ -28,6 +29,7 @@ beforeEach(() => {
   onBody.mockReset();
   onLinks.mockReset();
   onTrust.mockReset();
+  onMark.mockReset();
   onUnread.mockReset();
   onFlag.mockReset();
   onLabel.mockReset();
@@ -39,7 +41,7 @@ afterEach(cleanup);
 function showState(
   open: OpenThread,
   subject?: string,
-  { path = "/", here = "inbox", has = [] as string[] } = {},
+  { path = "/", here = "inbox", has = [] as string[], unread = [] as string[] } = {},
 ) {
   const list = listAt(path) ?? SWEEP;
   const now =
@@ -51,6 +53,7 @@ function showState(
       list={list}
       name={list.name}
       now={now}
+      unread={new Set(unread)}
       labels={labels}
       canMoveTo={canMoveTo}
       notices={null}
@@ -64,6 +67,7 @@ function showState(
       onOlder={onOlder}
       onTrust={onTrust}
       onUnread={onUnread}
+      onMark={onMark}
       onMove={onMove}
     />,
   );
@@ -82,6 +86,7 @@ function show(
     path?: string;
     here?: string;
     has?: string[];
+    unread?: string[];
   } = {},
 ) {
   const next = more ? { next: "000000000000000-madeup" } : {};
@@ -94,6 +99,7 @@ function show(
     seen: read,
     now: new Date(),
     asked: 1,
+    marks: new Map(),
   };
   return showState({ ...open, state: "shown" }, undefined, at);
 }
@@ -343,6 +349,7 @@ test("Mark unread is there once a message that came in shows", async () => {
   expect(screen.queryByRole("button", { name: "Mark unread" })).toBeNull();
   cleanup();
   show([message({ direction: "out" }), message()]);
+  // The message that came in is folded, so it has no button of its own.
   await press("Mark unread");
   expect(onUnread).toHaveBeenCalledTimes(1);
   cleanup();
@@ -356,6 +363,24 @@ test("it says which suspect message the user chose to see", async () => {
   expect(onTrust).not.toHaveBeenCalled();
   await press("Show it anyway");
   expect(onTrust.mock.calls).toEqual([[suspect]]);
+});
+
+test("an unread message says so in its heading, and its button is the way back", async () => {
+  const [one, other] = [message(), message({ participants: from("Other") })];
+  show([one, other], { unread: [one.id] });
+  const [second, first] = screen.getAllByRole("article");
+  expect(toggles().map((toggle) => within(toggle).queryByText("Unread") !== null)).toEqual([
+    false,
+    true,
+  ]);
+  expect(first?.className).toBe("message unread");
+  expect(second?.className).toBe("message");
+  await press("Mark read");
+  expect(onMark.mock.calls).toEqual([[one, true]]);
+  await act(async () => fireEvent.click(toggles()[0] ?? document.body));
+  const mine = within(second ?? document.body).getByRole("button", { name: "Mark unread" });
+  await act(async () => fireEvent.click(mine));
+  expect(onMark.mock.calls[1]).toEqual([other, false]);
 });
 
 const names = (role: "group" | "main") =>

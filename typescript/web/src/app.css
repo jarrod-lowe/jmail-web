@@ -1346,22 +1346,49 @@ dialog input::placeholder {
   grid-row: 1 / span 2;
 }
 
+/* Its name is stronger than that of one that was read. */
+.message.unread .names {
+  font-weight: var(--weight-title);
+}
+
+.dot {
+  flex: none;
+  width: var(--dot);
+  height: var(--dot);
+  border-radius: 50%;
+  background: var(--new);
+}
+
 .addresses {
-  display: flex;
-  flex-wrap: wrap;
+  display: grid;
   grid-column: 2;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: start;
   column-gap: var(--space);
   color: var(--quiet-ink);
   font-size: var(--small);
   overflow-wrap: anywhere;
 }
 
+.addresses div {
+  display: flex;
+  flex-wrap: wrap;
+  column-gap: var(--space);
+}
+
 .addresses p {
   min-width: 0;
 }
 
+/* It lies over the end of the row that opens and closes the message. Its two names take as much room, so nothing moves. */
+.addresses button {
+  position: relative;
+  min-width: var(--mark-button);
+  text-align: end;
+}
+
 .addresses .unsure {
-  flex-basis: 100%;
+  grid-column: 1 / -1;
 }
 
 .message > .notice,

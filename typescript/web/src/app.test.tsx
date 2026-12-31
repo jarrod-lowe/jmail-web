@@ -640,6 +640,12 @@ const answers = (changes: Partial<Thread>) => ({
 const refusal = () => new Response(null, { status: 409 });
 const UNMARKED = "Couldn’t mark that conversation as unread.";
 
+/** Presses the one at the top. The messages have some of their own. */
+const pressUnread = () =>
+  after(() =>
+    fireEvent.click(screen.getAllByRole("button", { name: "Mark unread" })[0] ?? document.body),
+  );
+
 /** The inbox with Kia ora unread. */
 async function showUnread(messages = reading().messages, address = `${ORIGIN}/`): Promise<Tab> {
   logInOnDevice();
@@ -711,7 +717,7 @@ test("a thread that was left before anybody looked isn't marked", async () => {
   expect(listed()).toEqual(NEW);
 });
 
-test("a suspect message that is the newest to come in waits for the user", async () => {
+test("a suspect message that is unread waits for the user", async () => {
   const tab = await showUnread([
     message({ direction: "out" }),
     message({ suspect: true, read: false }),
@@ -719,16 +725,17 @@ test("a suspect message that is the newest to come in waits for the user", async
   ]);
   await follow(/Kia ora/);
   await comeBack(tab);
-  // An older one says nothing of the newest.
+  // The other is read already.
   await press(/^Unknown sender/);
   const [older, newest] = screen.getAllByRole("button", { name: "Show it anyway" });
   await after(() => fireEvent.click(older ?? document.body));
   expect(world.changes).toEqual([]);
   await after(() => fireEvent.click(newest ?? document.body));
-  expect(world.changes).toEqual([read]);
+  expect(world.changes).toEqual([]);
+  expect(world.marks).toHaveLength(1);
 });
 
-test("an older suspect message, or one from the account, holds nothing back", async () => {
+test("a suspect message that is read, or one from the account, holds nothing back", async () => {
   await showUnread([
     message({ direction: "out", suspect: true }),
     message(),
@@ -790,7 +797,7 @@ test("the inbox shows what core answers, and not what was asked for", async () =
 test("Mark unread returns to the inbox, where the thread is new, and leaves it alone", async () => {
   const tab = await showUnread();
   await follow(/Kia ora/);
-  await press("Mark unread");
+  await pressUnread();
   expect(where(tab)).toBe("/");
   expect(listed()).toEqual(NEW);
   await comeBack(tab);
@@ -804,7 +811,7 @@ test("Mark unread returns to the inbox, where the thread is new, and leaves it a
 
 test("Mark unread in a tab that opened at the thread, and then Back, marks it read again", async () => {
   const tab = await showUnread(undefined, ORIGIN + PATH);
-  await press("Mark unread");
+  await pressUnread();
   expect(listed()).toEqual(NEW);
   await after(tab.history.back);
   expect(where(tab)).toBe(PATH);
@@ -815,7 +822,7 @@ test("Mark unread at once goes to core after the mark that opening made", async 
   await showUnread();
   const marked = later(MODIFY, answers({ unread: false }));
   await follow(/Kia ora/);
-  await press("Mark unread");
+  await pressUnread();
   expect(world.changes).toEqual([read]);
   expect(listed()).toEqual(NEW);
   const last = later(MODIFY, answers({ unread: true }));
@@ -830,7 +837,7 @@ test("Mark unread is sent even if the mark before it failed", async () => {
   await showUnread();
   const refused = later(MODIFY, {}, 409);
   await follow(/Kia ora/);
-  await press("Mark unread");
+  await pressUnread();
   await refused();
   expect(world.changes).toEqual([read, unread]);
   expect(listed()).toEqual(NEW);
@@ -841,7 +848,7 @@ test("a thread opened again before core has answered is marked read, whatever co
   const tab = await showUnread();
   await follow(/Kia ora/);
   const slow = later(MODIFY, answers({ unread: true }));
-  await press("Mark unread");
+  await pressUnread();
   // Core gives the thread as it was before the change.
   await follow(/Kia ora/);
   await slow();
@@ -857,7 +864,7 @@ test.each<[string, () => Response]>([
   const tab = await showUnread();
   await follow(/Kia ora/);
   world.next.set(MODIFY, given);
-  await press("Mark unread");
+  await pressUnread();
   expect(listed()).toEqual(OLD);
   expect(screen.getByRole("alert").textContent).toBe(UNMARKED);
   // A check by itself doesn't take it away before anybody has read it.
@@ -871,7 +878,7 @@ test("opening a thread takes the notice away", async () => {
   const tab = await showUnread();
   await follow(/Kia ora/);
   world.next.set(MODIFY, refusal);
-  await press("Mark unread");
+  await pressUnread();
   await follow(/Kia ora/);
   await goBack(tab);
   expect(screen.queryByRole("alert")).toBeNull();
@@ -901,7 +908,7 @@ test("a change that is answered after logging out shows nothing", async () => {
   await showUnread();
   await follow(/Kia ora/);
   const slow = later(MODIFY, answers({ unread: true }));
-  await press("Mark unread");
+  await pressUnread();
   await logOut();
   await slow();
   expect(title()).toBe("jmail");

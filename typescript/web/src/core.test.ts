@@ -370,6 +370,39 @@ test("many threads are sent up to three times, with the same key and body, as ea
   await expect(never.opened.modify("home", wanted)).rejects.toThrow("503");
 });
 
+const now = { thread: thread({ id: "abc" }) };
+
+test("messages are marked with a key of their own, and core gives the thread", async () => {
+  const { get, opened } = core(() => said("conflict"), modified(now));
+  expect(await opened.mark("home", "abc", ["one", "two"], false)).toEqual(now.thread);
+  const [address, init] = get.mock.calls[0] ?? [];
+  expect(address).toBe(`${API}/v1/accounts/home/messages:modify`);
+  expect(init?.body).toBe(JSON.stringify({ thread: "abc", messages: ["one", "two"], read: false }));
+  expect(get).toHaveBeenCalledTimes(2);
+  expect(new Set(keys(get)).size).toBe(1);
+});
+
+test("more than 100 messages take more than one call, one after the other", async () => {
+  const ids = Array.from({ length: 101 }, (_, nth) => `m${nth}`);
+  const last = { thread: thread({ id: "abc", unread: true }) };
+  const { get, opened } = core(modified(now), modified(last));
+  expect(await opened.mark("home", "abc", ids, true)).toEqual(last.thread);
+  expect(get.mock.calls.map(([, init]) => init?.body)).toEqual(
+    [ids.slice(0, 100), ids.slice(100)].map((messages) =>
+      JSON.stringify({ thread: "abc", messages, read: true }),
+    ),
+  );
+});
+
+test.each<[string, unknown]>([
+  ["nothing", null],
+  ["another thread", { thread: thread({ id: "xyz" }) }],
+])("an answer to a mark with %s is an error", async (_name, given) => {
+  await expect(core(modified(given)).opened.mark("home", "abc", ["one"], true)).rejects.toThrow(
+    "core",
+  );
+});
+
 const HOUSE = { id: "lb_a", name: "House", total: 9, unread: 1 };
 type Call = (opened: ReturnType<typeof openCore>) => Promise<unknown>;
 

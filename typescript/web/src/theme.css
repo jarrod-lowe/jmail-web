@@ -108,6 +108,10 @@
   --chip-line-large: 2;
   --chip-dot: 0.375rem;
   --radius-chip: 0.25rem;
+  /* Of a message that is unread. */
+  --dot: 0.625rem;
+  /* As wide as "Mark unread". */
+  --mark-button: 5.5rem;
   --icon-small: 1.0625rem;
   --dialog-width: 27.5rem;
   --dialog-title: 1.375rem;

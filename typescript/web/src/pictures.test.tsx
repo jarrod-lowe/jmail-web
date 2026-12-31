@@ -56,11 +56,13 @@ async function show(html: string, id = "one") {
         seen: read,
         now: new Date(),
         asked: 0,
+        marks: new Map(),
       }}
       subject={undefined}
       list={SWEEP}
       name={SWEEP.name}
       now={read.thread}
+      unread={new Set()}
       labels={[]}
       onFlag={nothing}
       onLabel={nothing}
@@ -74,6 +76,7 @@ async function show(html: string, id = "one") {
       onOlder={nothing}
       onTrust={nothing}
       onUnread={nothing}
+      onMark={nothing}
       onMove={nothing}
     />,
   );
