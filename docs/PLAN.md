@@ -64,9 +64,8 @@ email showed by itself [22 seconds](BACKLOG.md#check-how-long-an-email-takes-to-
 too.
 
 **Web 6 is built, and not yet proved in `test`** (2026-12-31). The [browser test](ARCHITECTURE.md#the-browser-test-after-a-deploy)
-passed on a computer with stand-ins for core and Cognito, and failed with the app's script blocked. **Core's part goes first:**
-the test login `web`, and its account with a made-up email. It also needs an rdk release whose stand-in login gives an ID token
-that says `RS256`, as the app's login library refuses the one in v0.5.15.
+passed on a computer with stand-ins for core and Cognito, and failed with the app's script blocked. Core's part, the
+test login `web` and its account with a made-up email, is in `test`.
 
 **Live updates moved up to straight after Web 4** (the owner, 2026-12-31). Web 7 has its number because it was added last.
 
