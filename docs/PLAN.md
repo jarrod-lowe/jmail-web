@@ -47,8 +47,10 @@ and AWS login (the owner, 2026-12-31).
 **The first version is finished** when a browser test logs in and opens a made-up email after every deployment, and the owner has
 read a real email with a passkey on a phone and a Mac.
 
-**Web 3 is done** (2026-12-31): the owner's real inbox showed on a phone and a Mac, and so did a new email. Web 2 is done
-once the owner is still logged in the next day.
+**Web 2 is done** (2027-01-01): the owner logged in with a passkey on a phone and a Mac, and was still logged in the next
+day.
+
+**Web 3 is done** (2026-12-31): the owner's real inbox showed on a phone and a Mac, and so did a new email.
 
 **Web 4 is done** (2026-12-31): the owner read real email in `test`, on a phone and a Mac. A [set of attack
 emails](../tools/attack-emails/README.md) did nothing in Chromium.
