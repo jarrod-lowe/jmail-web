@@ -78,8 +78,11 @@ export interface Moved extends Told {
 export type OpenThread = ThreadAddress &
   (
     | { state: "loading" | "failed" | "gone" }
-    /** `now` is when it came, as the times of its messages depend on it, and `asked` when it was asked for. */
-    | { state: "shown"; read: ReadThread; now: Date; asked: number }
+    /**
+     * `now` is when it came, as the times of its messages depend on it, and `asked` when it was asked for. `seen` is
+     * `read` as it was when the user last saw its newest message. What came in since may be further down.
+     */
+    | { state: "shown"; read: ReadThread; seen: ReadThread; now: Date; asked: number }
   );
 type ShownThread = Extract<OpenThread, { state: "shown" }>;
 
@@ -109,6 +112,8 @@ export interface Session {
   body: (account: string, message: Message) => Promise<Body>;
   /** Gets links to files of a message of an account, or nothing for a file that is gone. */
   links: Core["links"];
+  /** A message that came while its thread was open is in sight, and so is all that is above it. */
+  saw: (message: Message) => void;
   /** The user chose to see a suspect message of the open thread. */
   trust: (message: Message) => void;
   /** Marks the open thread unread, and leaves it. */
@@ -146,11 +151,10 @@ export function createSession(page: Document, browser: Browser): Session {
   let listening = false;
   let patience: ReturnType<typeof setTimeout> | undefined;
   const visible = () => page.visibilityState === "visible";
-  /** What the page fetches by itself. */
-  const pace = createPace(
-    () => refresh(true),
-    () => visible() && screen.name === "loggedIn",
-  );
+  const shows = () => visible() && screen.name === "loggedIn";
+  /** What the page fetches by itself: the list, and the open thread. Neither waits for the other. */
+  const pace = createPace(() => refresh(true), shows);
+  const threadPace = createPace(getOpened, shows);
   /** Counts what began, for the whole screen and for each part of the mail. */
   const turns = { screen: 0, again: 0, address: 0 };
   const changes = openChanges();
@@ -170,6 +174,7 @@ export function createSession(page: Document, browser: Browser): Session {
     } else {
       jmail?.live.listen([]);
       pace.stop();
+      threadPace.stop();
     }
     for (const listener of listeners) {
       listener();
@@ -195,10 +200,15 @@ export function createSession(page: Document, browser: Browser): Session {
     };
   }
 
-  /** The open thread as it is now, but with only the messages that the user can see. */
+  /** The open thread as it is now, but with only the messages that the user has seen. */
   function asOpened(shown: ShownThread): Thread {
-    const { thread } = shown.read;
-    return { ...changes.thread(shown, thread, shown.asked), lastAt: thread.lastAt };
+    const now = changes.thread(shown, shown.read.thread, shown.asked);
+    return { ...now, lastAt: shown.seen.thread.lastAt };
+  }
+
+  function opened(): ShownThread | undefined {
+    const thread = screen.name === "loggedIn" ? screen.thread : undefined;
+    return thread?.state === "shown" ? thread : undefined;
   }
 
   /** Gets the accounts with their Sweep, and the places. */
@@ -283,7 +293,7 @@ export function createSession(page: Document, browser: Browser): Session {
     const login = openLogin(settings.login, browser, () => void open());
     const core = openCore(settings.api, login.token, browser.fetch);
     const live = openLive(settings.live, login.token, browser.WebSocket, {
-      changed: pace.changed,
+      changed,
       listening: (all) => {
         listening = all;
         waitForUpdates();
@@ -339,8 +349,8 @@ export function createSession(page: Document, browser: Browser): Session {
   }
 
   /**
-   * Gets what shows again. This is the only way to do so, whatever the reason, and `pace` says when. The page says
-   * that it is refreshing, unless nobody asked for it.
+   * Gets the list that shows again. This is the only way to do so, whatever the reason, and `pace` says when. The page
+   * says that it is refreshing, unless nobody asked for it.
    */
   async function refresh(quietly = false): Promise<void> {
     if (screen.name !== "loggedIn" || !jmail) {
@@ -385,10 +395,22 @@ export function createSession(page: Document, browser: Browser): Session {
     }
   }
 
+  /** Core says that these threads changed, or with none, that any may have. */
+  function changed(threads: string[]): void {
+    pace.changed();
+    const thread = screen.name === "loggedIn" && screen.thread;
+    if (thread && (threads.length === 0 || threads.includes(thread.thread))) {
+      threadPace.changed();
+    }
+  }
+
   /** Somebody looks at the page again. */
   function look(): void {
     jmail?.live.hurry();
     pace.look();
+    if (opened()) {
+      threadPace.look();
+    }
   }
 
   /** Shows the page that the address is for, once somebody is logged in. */
@@ -401,6 +423,7 @@ export function createSession(page: Document, browser: Browser): Session {
     const at = threadAt(pathname);
     const { show, fail } = beginPart("address");
     unmarked = undefined;
+    threadPace.stop();
     const list = listAt(at ? browser.history.state : pathname) ?? SWEEP;
     const waiting = WAITING.lists.includes(list) ? list : screen.waiting;
     if (!at) {
@@ -417,20 +440,59 @@ export function createSession(page: Document, browser: Browser): Session {
       return;
     }
     show({ thread: { ...at, state: "loading" }, list, waiting, problem: undefined });
+    await threadPace.now(() => getThread(core, at));
+  }
+
+  /** Gets the open thread again. */
+  async function getOpened(): Promise<void> {
+    const shown = opened();
+    if (shown && jmail) {
+      const { account, thread } = shown;
+      await getThread(jmail.core, { account, thread });
+    }
+  }
+
+  /** Gets the thread that is open. If it shows already, only what is new changes, and a failure changes nothing. */
+  async function getThread(core: Core, at: ThreadAddress): Promise<void> {
+    const { show, fail } = beginPart("address");
     const asked = changes.tick();
     try {
-      const read = await core.thread(at.account, at.thread);
-      const thread: ShownThread = { ...at, state: "shown", read, now: new Date(), asked };
-      if (show({ thread })) {
-        const message = newestIn(read);
-        // Without it, it is older than what core gave, so the user hasn't seen it, nor been warned if it is suspect.
-        if (message && asOpened(thread).unread) {
-          unmarked = { thread, held: message.suspect };
-          markRead();
-        }
+      const given = await core.thread(at.account, at.thread);
+      const before = opened();
+      const read = before ? withNew(before.read, given) : given;
+      const seen = before?.seen ?? read;
+      const thread: ShownThread = { ...at, state: "shown", read, seen, now: new Date(), asked };
+      if (show({ thread }) && !before) {
+        sawNewest(thread);
       }
     } catch (error) {
-      fail(error, { thread: { ...at, state: error instanceof NotThere ? "gone" : "failed" } });
+      const isGone = error instanceof NotThere;
+      const stays = opened() && !isGone;
+      fail(error, stays ? {} : { thread: { ...at, state: isGone ? "gone" : "failed" } });
+    }
+  }
+
+  /** The user can see all of the thread, so it is to be marked read if it is unread. */
+  function sawNewest(thread: ShownThread, unread = asOpened(thread).unread): void {
+    const message = newestIn(thread.read);
+    // Without it, it is older than what core gave, so the user hasn't seen it, nor been warned if it is suspect.
+    if (message && unread) {
+      unmarked = { thread, held: message.suspect };
+      markRead();
+    }
+  }
+
+  function saw(message: Message): void {
+    const shown = opened();
+    if (screen.name !== "loggedIn" || !shown || shown.read.messages[0] !== message) {
+      return;
+    }
+    const thread = { ...shown, seen: shown.read };
+    put({ ...screen, thread });
+    // If nothing else came in, it is unread because the user said so on another device.
+    if (newestIn(shown.seen) !== newestIn(shown.read)) {
+      // A mark that core hasn't answered yet covers only what the user had seen by then, so what core gave counts too.
+      sawNewest(thread, asOpened(thread).unread || thread.read.thread.unread);
     }
   }
 
@@ -519,9 +581,10 @@ export function createSession(page: Document, browser: Browser): Session {
   }
 
   async function moveOpen(place: string): Promise<void> {
-    if (screen.name === "loggedIn" && screen.thread?.state === "shown") {
-      const { account, thread } = screen.thread;
-      const done = move({ account, thread }, asOpened(screen.thread), place);
+    const shown = opened();
+    if (shown) {
+      const { account, thread } = shown;
+      const done = move({ account, thread }, asOpened(shown), place);
       goToList();
       await done;
     }
@@ -575,11 +638,12 @@ export function createSession(page: Document, browser: Browser): Session {
   }
 
   async function markUnread(): Promise<void> {
-    if (screen.name !== "loggedIn" || screen.thread?.state !== "shown") {
+    const shown = opened();
+    if (!shown) {
       return;
     }
     const turn = turns.screen;
-    const done = changeOpen(screen.thread, { read: false });
+    const done = changeOpen(shown, { read: false });
     goToList();
     if ((await done) !== undefined && turn === turns.screen && screen.name === "loggedIn") {
       put({ ...screen, problem: { says: "Couldn’t mark that conversation as unread." } });
@@ -690,6 +754,7 @@ export function createSession(page: Document, browser: Browser): Session {
     again: arrive,
     body,
     links,
+    saw,
     trust,
     markUnread,
     move: (at, thread, place) => move(at, thread, place),
@@ -716,6 +781,18 @@ function whereTo(before: Thread, asked: string, now: Thread, back: boolean): str
   const isNewer = Date.parse(now.lastAt) > Date.parse(before.lastAt);
   const why = isNewer ? "as something new came in" : "as your rules say";
   return `${now.place === before.place ? "Still in" : "Moved to"} ${name}, ${why}`;
+}
+
+/**
+ * A thread that shows, with what came since at the end, whatever its time. So nothing that somebody reads moves. The
+ * messages that show stay as they are, also if core left some off.
+ */
+function withNew(shown: ReadThread, { thread, messages, more }: ReadThread): ReadThread {
+  const had = new Set(shown.messages.map(({ id }) => id));
+  const came = messages.filter(({ id }) => !had.has(id));
+  // If all are new, there may be others between them and those that show.
+  const isGap = more && came.length === messages.length;
+  return { thread, messages: [...came, ...shown.messages], more: shown.more || isGap };
 }
 
 /** The message that says whether a thread is read. */

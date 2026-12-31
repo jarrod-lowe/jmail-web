@@ -116,6 +116,7 @@ function Mail({
           onAgain={() => void session.again()}
           onBody={session.body}
           onLinks={session.links}
+          onSaw={session.saw}
           onTrust={session.trust}
           onUnread={() => void session.markUnread()}
           onMove={(place) => void session.moveOpen(place)}

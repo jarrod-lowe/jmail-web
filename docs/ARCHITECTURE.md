@@ -76,10 +76,11 @@ on core's API, which needs no login. `web` is this client's name there. Any othe
 - **So far the lists are kept only in memory,** and nothing of them is saved on the device. Sweep comes with
   `GET /v1/startup`, when the app opens, when the user comes back to it, and when they press "Refresh" (the owner,
   2026-12-31). Each other list is fetched when it shows, and at those same times while it does. `refresh` in
-  `src/session.ts` is the one way to fetch what shows again.
+  `src/session.ts` is the one way to fetch the list that shows again.
 - **It is fetched again when core says that something changed** ([below](#live-updates)). This supersedes "every 30 seconds
   too, while its tab can be seen" (the owner, 2026-12-31).
-- **None of these touches a thread that is open:** it is fetched once, when it opens.
+- **A thread that is open is fetched again too,** when core says that it changed and when the user comes back, and [what is
+  new is added](#a-thread-that-is-open). This supersedes "it is fetched once, when it opens" (the owner, 2026-12-31).
 - **A change to a thread shows at once, and then as core answers it.** If core refuses or can't be reached, the thread goes
   back to how it was. Until there is a [queue that is kept](#offline), a change is tried twice and not saved.
 - **Changes to one thread go to core in order,** each after the answer to the one before.
@@ -99,13 +100,13 @@ on core's API, which needs no login. `web` is this client's name there. Any othe
 over a WebSocket to AWS AppSync Events. The owner agreed on 2026-12-31 how the page uses that:
 
 - **A message is only a reason to fetch.** For now any message fetches the list that shows, and what is
-  unread in Sweep, whichever threads it names.
+  unread in Sweep, whichever threads it names. An open thread is fetched only if the message names it, or can't say which.
 - **It fetches each time that it begins to listen,** as a message may have been lost before that. So what shows is
   fetched twice when the app opens: startup is what names the channels, and something may change before the page listens to them.
 - **The user's own change comes back as a message too.** It costs one more quiet fetch, and [what core answered
   counts](#inside-the-app) if that fetch is older.
 - **One fetch at a time, and they start at least 2 seconds apart.** A message during a fetch makes one more after it. The
-  page doesn't say that it is refreshing.
+  page doesn't say that it is refreshing. The list and the open thread each keep to this, and don't wait for each other.
 - **A tab that nobody can see stays connected, and fetches nothing** until the user comes back.
 - **A connection that breaks is made again,** after waits that grow to about a minute, and at once when the network or the
   user comes back. One that is silent for longer than AWS says it may be counts as broken.
@@ -122,6 +123,21 @@ exactly 1.3.0. Its code is in Cloudflare's PartyKit repository, npm lists one pu
 
 - **AWS Amplify,** which has the protocol too: 56 KB, and about 100 packages.
 - **reconnecting-websocket,** which partysocket comes from: nobody has looked after it since 2022.
+
+### A thread that is open
+
+- **A new message is added at the bottom,** and what is being read doesn't move (the owner, 2026-12-31). What is unfolded,
+  the pictures, the focus and the picked text stay as they are, and no email's frame loads again.
+- **So one that is late is at the bottom too,** until the thread is opened again. A message that shows stays, also if
+  core leaves it off as there are too many.
+- **The thread's place follows,** so one that was moved on another device stays open, with "Here" at its new place.
+- **If it can't be fetched, it stays as it is,** and nothing says so. If core says that it isn't there any more, the page
+  says that in place of the mail.
+- **A new message counts as seen once its first line has been in sight,** above the row of places, in a tab that somebody can
+  see. Until then a move or a read mark says to core that the user hasn't seen it. So core can keep the thread from
+  going to Archive with it.
+- **Then the thread is marked read,** by the same rules as [when it opens](PLAN.md#web-8-read-and-unread). If it only became
+  unread, with nothing new that came in, it stays unread, as the user did that on another device.
 
 ### The types from core
 

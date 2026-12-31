@@ -589,9 +589,10 @@ test.each([
   world.accounts = newer();
   await refresh(tab);
   world.next.set("/v1/startup", noAnswer);
+  world.next.set(CALL, noAnswer);
   await refresh(tab);
   expect(asked()).toBe(3);
-  expect(world.paths().filter((path) => path === CALL)).toHaveLength(1);
+  expect(world.paths().filter((path) => path === CALL)).toHaveLength(3);
   changes.push(...watcher.takeRecords());
   watcher.disconnect();
   expect(changes).toEqual([]);
