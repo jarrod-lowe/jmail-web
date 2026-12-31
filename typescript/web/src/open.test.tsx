@@ -383,7 +383,8 @@ test.each([
 /** The notice of what is further down, if there is one. */
 const notice = () => screen.queryByRole("button", { name: /below$/ })?.textContent;
 /** What a screen reader says of it. */
-const spoken = () => within(screen.getByRole("main")).getByRole("status").textContent;
+const status = () => within(screen.getByRole("main")).getByRole("status");
+const spoken = () => status().textContent;
 /** So many new ones came, each after the others. */
 const come = (many: number) => {
   const came = Array.from({ length: many }, (_, nth) =>
@@ -421,7 +422,13 @@ test("it counts those that haven't been in sight, and a screen reader hears only
   await scrollToCard(2);
   expect([notice(), spoken()]).toEqual(["2 new messages below", "3 new messages below"]);
   expect(world.changes).toEqual([]);
-  await scrollToCard(4);
+  await wait(3_000);
+  const before = status().firstChild;
+  await come(4);
+  expect([notice(), spoken()]).toEqual(["3 new messages below", "3 new messages below"]);
+  // The same words are heard again only if they are put in again.
+  expect(status().firstChild).not.toBe(before);
+  await scrollToCard(5);
   expect([notice(), spoken()]).toEqual([undefined, ""]);
   expect(world.changes).toHaveLength(1);
 });

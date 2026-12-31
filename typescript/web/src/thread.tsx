@@ -253,8 +253,10 @@ function Messages({
           onShown={isNew ? stay : settle}
         />
       ))}
-      {/* It is always there, as a screen reader says only what changes in it. */}
-      <output className="unseen">{below > 0 && saysBelow(sight.said)}</output>
+      {/* It is always there, as a screen reader says only what changes in it. The key puts the same words in again. */}
+      <output className="unseen">
+        {below > 0 && <span key={sight.of}>{saysBelow(sight.said)}</span>}
+      </output>
       {below > 0 &&
         notices &&
         createPortal(
