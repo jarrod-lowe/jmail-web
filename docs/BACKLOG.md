@@ -48,3 +48,13 @@ trust.
 
 **Wanted, and not in a step yet** (the owner, 2026-12-31). Things change abruptly on the screen now. Moves, fades or both would
 help the user follow what changed.
+
+## Record what goes wrong in real browsers
+
+**Wanted before other people use the app, and not in a step yet** (the owner, 2026-12-31). Amazon CloudWatch RUM (real user
+monitoring) records errors, failed requests and load times in the browsers of the people who use a site.
+
+- **For:** it shows faults and slowness that happen only on someone's own device, which the browser test can't see.
+- **It must never record** subjects, addresses or anything else from mail. That includes the addresses of pages and requests.
+- **It probably needs a change in rdk,** which has nothing for it now.
+- **Check first:** its price, and what it stores, where and for how long.
