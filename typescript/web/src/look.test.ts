@@ -82,3 +82,39 @@ test("nothing has a style of its own in the code, which the page's limits would 
   );
   expect(found).toEqual([]);
 });
+
+/** A colour of the theme, as it is in light or in dark. */
+function themed(name: string, dark: boolean): string {
+  const value = new RegExp(`--${name}: ([^;]+);`).exec(all["./theme.css"] ?? "")?.[1] ?? "";
+  const [light = "", other = light] = value.match(/#[\da-f]+/gi) ?? [];
+  return dark ? other : light;
+}
+
+/** How bright a colour is, from 0 to 1, as WCAG counts it. */
+function brightness(colour: string): number {
+  const digits =
+    colour.slice(1).length === 3 ? colour.slice(1).replace(/./g, "$&$&") : colour.slice(1);
+  expect(digits).toMatch(/^[\da-f]{6}$/i);
+  const [red = 0, green = 0, blue = 0] = (digits.match(/../g) ?? [])
+    .map((part) => Number.parseInt(part, 16) / 255)
+    .map((part) => (part <= 0.04045 ? part / 12.92 : ((part + 0.055) / 1.055) ** 2.4));
+  return 0.2126 * red + 0.7152 * green + 0.0722 * blue;
+}
+
+function contrast(one: string, other: string): number {
+  const [low = 0, high = 0] = [brightness(one), brightness(other)].toSorted((a, b) => a - b);
+  return (high + 0.05) / (low + 0.05);
+}
+
+/** The least that WCAG asks for: 3 for the shape of something to press, and 4.5 for words. */
+test.each([
+  ["new", "card", 3],
+  ["new-ink", "new", 4.5],
+  ["line-edge", "card", 3],
+  ["band-ink", "band", 4.5],
+  ["undo", "band", 4.5],
+])("a notice over the mail can be seen in light and dark: %s on %s", (one, other, least) => {
+  for (const dark of [false, true]) {
+    expect(contrast(themed(one, dark), themed(other, dark))).toBeGreaterThanOrEqual(least);
+  }
+});
