@@ -84,16 +84,17 @@ order](https://github.com/jarrod-lowe/jmail-core/blob/main/docs/design/IMPLEMENT
 | 3 | [See mail older than the newest 50, and a count on each place](#step-3-older-mail-and-counts) | Core 5.4, 5.7 and 10.4, done | |
 | 4 | [Use your own labels and flags](#step-4-labels-and-flags), and [change many threads at once](#many-threads-at-once) | Core 5.5, done | |
 | 5 | Have your own rules label and move new mail, through core's API and not in the app | Core 6.14, 6.15, 6.23 and 6.18 | |
-| 6 | Search | Core 6.1 to 6.6, and 6.8 | R17 to R21, and R23 |
-| 7 | Write drafts, reply and send | Core 12.1, 12.4 and 12.8, and email 12.5 | R17 to R20, and permission to send through SES |
+| 6 | [Work with your rules, put a thread off until a date, sweep in batches, use the keyboard, and write notes and next steps](#step-6-rules-a-day-batches-shortcuts-and-notes) | Core 6.12, 6.24, 6.25, 11.1 to 11.3 and 11.7, and note 11.4 | |
+| 7 | Search | Core 6.1 to 6.6, and 6.8 | R17 to R21, and R23 |
+| 8 | Write drafts, reply and send | Core 12.1, 12.4 and 12.8, and email 12.5 | R17 to R20, and permission to send through SES |
 
-- **5 to 7 were settled later that day** (the owner, 2026-12-31). Until then, sending came before labels and search, and rules
-  had no place here.
+- **5, 7 and 8 were settled later that day** (the owner, 2026-12-31), and 6 on 2027-01-01.
+  Before that, sending came before labels and search, and rules had no place here.
 - **5 needs nothing from the app.** Having rules that run and can be edited through the API is far more urgent than a UI editor
-  for them (the owner, 2026-12-31). The editor comes later, with core's preview of a rule (6.24).
+  for them (the owner, 2026-12-31). The editor is in step 6.
 - **A status such as "Failed" is a label that a rule puts on,** and not a mark of its own in the app
   ([why](BACKLOG.md#a-status-beside-the-labels)).
-- **Steps 6 and 7 have no close plan yet.**
+- **Steps 7 and 8 have no close plan yet.**
 - **Sending and search both wait for rdk's events** (R17 to R20), as they are designed now. Search also waits for R21 and
   R23. The numbers are from [core's
   list](https://github.com/jarrod-lowe/jmail-core/blob/main/docs/design/RDK-REQUIREMENTS.md).
@@ -166,7 +167,8 @@ owner's phone.
 - **An undo waits for core's answer to the move,** though it shows at once. If core refused the move, no undo is sent.
 - **The line stays** when the user goes to another list or opens a thread. An undo has no undo of its own.
 - **"Refresh" in an open thread** gets that thread again too.
-- **Not in it:** "A day" comes with core's timers. Keyboard shortcuts, batches and folding come later.
+- **Not in it:** "A day", keyboard shortcuts, batches and folding. They are in
+  [step 6](#step-6-rules-a-day-batches-shortcuts-and-notes).
 
 ### Step 3: older mail and counts
 
@@ -246,8 +248,8 @@ Agreed with the owner on 2026-12-31, from sketches. **It works in `test`,** wher
 
 ### Smooth changes
 
-**Built** (2027-01-01), as agreed with the owner on that day, from a copy of the app with invented mail that they tried.
-Before, everything changed abruptly.
+**Done** (2027-01-01): the owner tried it in `test`, and it worked. It is as agreed with them on that day, from a copy of the
+app with invented mail. Before, everything changed abruptly.
 
 - **Cards glide to their new spots.** One that leaves slides out to the right and fades, and one that comes slides in from the
   left. They can be pressed while they move.
@@ -260,6 +262,33 @@ Before, everything changed abruptly.
 - **Nothing moves if the device is set to reduce motion.**
 
 [How it works](ARCHITECTURE.md#what-moves), and why there is no library for it.
+
+### Step 6: rules, a day, batches, shortcuts and notes
+
+Agreed with the owner on 2027-01-01, from what the [mock-up](../mockups/three-stages/index.html) has and the app doesn't.
+**This says which steps there are. The details of each are settled when it starts.**
+
+| | What | Waits for |
+| --- | --- | --- |
+| Web 10 | See your rules, turn them on or off, reorder and delete them. An open thread says which rule moved or labelled it | |
+| Web 11 | Offer the starting rules that are new or have changed | Web 10 |
+| Web 12 | Make and change a rule, or start one from an email | Web 10 |
+| Web 13 | Show what a rule would match | Web 12, and core 6.24 |
+| Web 14 | Sweep a few threads at a time, with "Archive these" for those that you didn't move | |
+| Web 15 | Fold together the threads from one sender | Web 14 |
+| Web 16 | Keyboard shortcuts, and a list of them | Web 14 |
+| Web 17 | Put a thread off until a date, with a calendar, and see what is coming back | Web 11, and core 6.12 and 6.25 |
+| Web 18 | Write a note, change it and delete it | Web 11, core 11.1, 11.2 and 11.7, and note 11.4 |
+| Web 19 | Next steps, in a thread and on its card | Web 18, and core 11.3 |
+
+- **Two lines of work can go side by side,** as they change different files: Web 10 to 13, and Web 14 to 19. Each is in the
+  order of its numbers, and the first of each can start now.
+- **Web 11 comes before Web 17 and 18,** as core brings a thread back, and puts a note in its thread, by new starting rules.
+  An account that has its rules doesn't get those by itself.
+- **Left for later:** redo, remembering on every device what you left in Sweep (core 10.5), and rules that set a timer or add
+  a next step.
+- **Core's steps are in [its own
+  plan](https://github.com/jarrod-lowe/jmail-core/blob/main/docs/design/IMPLEMENTATION-PLAN.md#rules-in-the-app-days-and-notes).**
 
 ## Worth knowing before building
 
