@@ -68,7 +68,7 @@ export function useSwipe(
       setSliding(undefined);
       const { target, clientX: x, clientY: y } = event;
       const row = target instanceof Element ? target.closest<HTMLElement>(".row") : null;
-      const path = row?.querySelector("a.thread")?.getAttribute("href");
+      const path = row?.dataset["path"];
       if (isNotUsed() || event.pointerType === "mouse" || event.button !== 0 || !row || !path) {
         return;
       }

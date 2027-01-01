@@ -229,6 +229,8 @@ export function useDismiss(
   box: RefObject<HTMLElement | null>,
   isOpen: boolean,
   close: () => void,
+  /** What opened it, which gets the focus back after Escape. */
+  opener = "[aria-expanded]",
 ): void {
   useEffect(() => {
     if (!isOpen) {
@@ -242,7 +244,7 @@ export function useDismiss(
     const key = (event: KeyboardEvent) => {
       if (event.key === "Escape") {
         close();
-        box.current?.querySelector<HTMLElement>("[aria-expanded]")?.focus();
+        box.current?.querySelector<HTMLElement>(opener)?.focus();
       }
     };
     document.addEventListener("pointerdown", press);
@@ -254,5 +256,5 @@ export function useDismiss(
       document.removeEventListener("keydown", key);
       window.removeEventListener("blur", close);
     };
-  }, [box, isOpen, close]);
+  }, [box, isOpen, close, opener]);
 }

@@ -277,7 +277,7 @@ Agreed with the owner on 2027-01-01, from what the [mock-up](../mockups/three-st
 | Web 12 | Make and change a rule, or start one from an email | Web 10 |
 | Web 13 | Show what a rule would match | Web 12, and core 6.24 |
 | [Web 14](#web-14-sweep-in-batches) | Sweep a few threads at a time, with "Archive these" for those that you didn't move | |
-| Web 15 | Fold together the threads from one sender | Web 14 |
+| [Web 15](#web-15-one-senders-threads-in-one-card) | Fold together the threads from one sender | Web 14 |
 | Web 16 | Keyboard shortcuts, and a list of them | Web 14 |
 | Web 17 | Put a thread off until a date, with a calendar, and see what is coming back | Web 11, and core 6.12 and 6.25 |
 | Web 18 | Write a note, change it and delete it | Web 11, core 11.1, 11.2 and 11.7, and note 11.4 |
@@ -328,6 +328,23 @@ Agreed with the owner on 2027-01-01, from sketches. **Done** (2027-01-01).
 - **At the end it says "That's all the new mail",** with buttons to Now and Waiting. New mail shows there at once.
 - **There is no list with all of Sweep,** and "Choose all" takes the batch. The number in the tab is still all of Sweep.
 - **With several accounts, each has batches of its own.**
+
+#### Web 15: one sender's threads in one card
+
+Agreed with the owner on 2027-01-01, from sketches. **Built** (2027-01-01), and still to be tried in `test`.
+
+- **In Sweep, two or more threads from one sender are one card.** It has the sender, "4 threads", and what the newest three are
+  about, and says "New" if any is unread. It is where the newest of them would be.
+- **Only bulk mail and organisations fold,** by the kind of sender that core gives. People, unknown senders and notifications,
+  such as GitHub's, never do. A rule can set the kind, so who folds is up to the rules.
+- **One sender is one address,** whatever names came with it, and the card shows them all. A thread that two people wrote in
+  stays on its own.
+- **Pressing the card unfolds it,** and then each thread has its own card inside. It stays so after opening one of them, until the
+  next batch or a reload.
+- **"Move", a swipe and the round letter are for all its threads,** with one Undo. If new mail came in to one, that one stays.
+- **A batch has up to 13 cards** in place of 13 threads, and up to 100 threads. This changes Web 14. The numbers on the buttons
+  are still of threads.
+- **New mail from the sender waits behind "Show 2 new",** and then joins the card.
 
 ## Worth knowing before building
 

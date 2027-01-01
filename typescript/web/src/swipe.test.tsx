@@ -1,5 +1,6 @@
 import { act, cleanup, createEvent, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
+import type { BatchNow } from "./batches";
 import type { Thread } from "./core";
 import { thread } from "./fakes";
 import { keepLeft, ListPage } from "./list";
@@ -39,7 +40,7 @@ afterEach(() => {
 const A = thread({ id: "a", subject: "A" });
 const B = thread({ id: "b", subject: "B" });
 const left = keepLeft()("inbox");
-const page = (threads: Thread[]) => (
+const page = (threads: Thread[], batch?: BatchNow) => (
   <ListPage
     list={SWEEP}
     accounts={[
@@ -50,6 +51,7 @@ const page = (threads: Thread[]) => (
         labels: [],
         page: { threads, more: false },
         older: undefined,
+        batch,
         rules: { state: "loading" },
       },
     ]}
@@ -285,4 +287,43 @@ test("while threads are chosen, a swipe does nothing", () => {
   swipe(rowOf("B"), -200);
   expect(boxes().filter((one) => one.closest(".row"))).toEqual([]);
   expect(isOpen("B")).toBe(false);
+});
+
+const shop = (id: string) =>
+  thread({
+    id,
+    subject: id.toUpperCase(),
+    senderKind: "bulk",
+    people: [{ kind: "email", value: "orders@books.example", name: "Books" }],
+  });
+
+test("a swipe over the card of one sender opens the row for all, and over one in it only that one's", async () => {
+  const batch: BatchNow = {
+    nth: 1,
+    kind: "first",
+    size: 2,
+    added: 0,
+    next: 0,
+    isShort: false,
+    waits: false,
+  };
+  render(page([shop("c"), shop("d")], batch));
+  const all = screen.getByRole("button", { name: "Move all 2 from Books" });
+  const face = screen.getByRole("button", { name: /2 threads/ });
+  tap(face);
+  swipe(face, -200);
+  await glide();
+  expect([all.getAttribute("aria-expanded"), isOpen("C"), isOpen("D")]).toEqual([
+    "true",
+    false,
+    false,
+  ]);
+  expect(boxes()).toHaveLength(1);
+  swipe(link("D"), -200);
+  await glide();
+  expect([all.getAttribute("aria-expanded"), isOpen("C"), isOpen("D")]).toEqual([
+    "false",
+    false,
+    true,
+  ]);
 });

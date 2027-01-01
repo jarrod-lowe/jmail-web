@@ -32,14 +32,22 @@ export class Smooth extends Component<{ children: ReactNode }, object, Spots> {
       return;
     }
     const now = findCards();
+    /** How far a card has to glide, or 0 if nobody would see it. */
+    const shiftOf = (path: string) => {
+      const was = before.get(path)?.box;
+      const box = now.get(path)?.box;
+      const by = was && box ? was.top - box.top : 0;
+      return was && box && Math.abs(by) >= 1 && (isNear(was) || isNear(box)) ? by : 0;
+    };
     /** The list that has a card further down which was there before. What comes after its last one is only older. */
     let list: HTMLElement | null = null;
     for (const [path, { row, box }] of [...now].toReversed()) {
-      const was = before.get(path)?.box;
-      if (was) {
+      if (before.has(path)) {
         list = row.parentElement;
-        const by = was.top - box.top;
-        if (Math.abs(by) >= 1 && (isNear(was) || isNear(box))) {
+        // A card in another one goes along with it.
+        const around = row.parentElement?.closest<HTMLElement>(".row")?.dataset["path"];
+        const by = shiftOf(path) - (around === undefined ? 0 : shiftOf(around));
+        if (Math.abs(by) >= 1) {
           // If it moves already, both boxes have that in them. So this is added to it, and the card doesn't jump.
           row.animate([{ transform: `translateY(${by}px)` }, { transform: "none" }], {
             duration,
@@ -56,7 +64,8 @@ export class Smooth extends Component<{ children: ReactNode }, object, Spots> {
       }
     }
     for (const [path, { row, box }] of before) {
-      if (!now.has(path) && isNear(box)) {
+      // One that is still in the list inside a card went with that whole list, as the card folded up, or left too.
+      if (!now.has(path) && isNear(box) && !row.parentElement?.closest(".nest")) {
         leave(row, box, leaving, { duration, easing });
       }
     }
