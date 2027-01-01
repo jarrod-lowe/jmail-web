@@ -65,3 +65,12 @@ monitoring) records errors, failed requests and load times in the browsers of th
 - **It must never record** subjects, addresses or anything else from mail. That includes the addresses of pages and requests.
 - **It probably needs a change in rdk,** which has nothing for it now.
 - **Check first:** its price, and what it stores, where and for how long.
+
+## A signature
+
+**Wanted, and not in a step yet** (the owner, 2027-01-02). The app adds it while you write, so that you see it and can change
+it. A rule doesn't add it when the message goes.
+
+- **It waits for [writing](PLAN.md#step-8-write-and-send),** and for a place in core to keep [each app's
+  settings](https://github.com/jarrod-lowe/jmail-core/blob/main/docs/design/architecture/PROTOCOL.md#settings-for-each-app)
+  (core 10.9).
