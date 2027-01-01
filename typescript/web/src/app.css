@@ -1190,13 +1190,31 @@ time {
   max-width: min(100%, var(--chip));
 }
 
-/* The flag and the labels of an open thread. */
+/* What is on an open thread: its labels, and what rules did to it. */
+.had {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-small);
+  margin-top: calc(-1 * var(--space-small));
+}
+
+.had:empty {
+  display: none;
+}
+
 .on {
   display: flex;
   flex-wrap: wrap;
   gap: var(--space-tiny);
   min-width: 0;
-  margin-top: calc(-1 * var(--space-small));
+}
+
+.by {
+  display: grid;
+  gap: var(--space-hair);
+  color: var(--quiet-ink);
+  font-size: var(--small);
+  overflow-wrap: anywhere;
 }
 
 .on li {
@@ -2001,7 +2019,7 @@ dialog input::placeholder {
   }
 
   .reading h1,
-  .on {
+  .had {
     margin-inline: var(--space-tiny);
   }
 

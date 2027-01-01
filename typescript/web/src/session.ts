@@ -1,4 +1,4 @@
-import { type RulesAddress, rulesAt, type ThreadAddress, threadAt } from "./address";
+import { type RulesAddress, rulesAt, type ThreadAddress, threadAt, threadPath } from "./address";
 import { type BatchNow, type Before, openBatches } from "./batches";
 import {
   type Change,
@@ -59,6 +59,7 @@ import { type Browser, type Login, LoginEnded, openLogin } from "./login";
 import { createPace } from "./pace";
 import { openRules, type RulesSeen, type Spot, type Way } from "./rules";
 import { loadSettings } from "./settings";
+import { rulesOn } from "./which";
 
 /** An account as the user sees it, with the changes that core hasn't answered yet. */
 export interface Listed {
@@ -203,8 +204,11 @@ export interface Session {
   olderMessages: () => Promise<void>;
   /** Goes to a page of the app. */
   go: (path: string) => void;
-  /** Leaves the open thread: back to the list that it was opened from, or to Sweep. */
-  goToList: () => void;
+  /**
+   * Leaves the open thread, back to the list that it was opened from, or to Sweep. From a rule that was opened from a
+   * thread it goes back to that.
+   */
+  goBack: () => void;
   /** Gets the thread that is open again, from its newest messages. What is unread stays so. */
   again: () => Promise<void>;
   /** Gets what a message of an account says. */
@@ -322,6 +326,8 @@ export function createSession(page: Document, browser: Browser): Session {
    * those that they had seen before they got the thread again.
    */
   const left = new Set<string>();
+  /** The rules that the open thread's page has asked the names of, by their IDs. */
+  const namedRules = new Set<string>();
 
   function put(next: Screen): void {
     screen = next.name === "loggedIn" ? asSeen(next) : next;
@@ -845,9 +851,11 @@ export function createSession(page: Document, browser: Browser): Session {
       left.clear();
     }
     threadPace.stop();
+    namedRules.clear();
     const rulesPage = rulesAt(pathname);
     if (rulesPage) {
-      show({ thread: undefined, rules: rulesPage });
+      const from = threadAt(String(browser.history.state));
+      show({ thread: undefined, rules: { ...rulesPage, ...(from && { from }) } });
       await getRules();
       return;
     }
@@ -929,13 +937,32 @@ export function createSession(page: Document, browser: Browser): Session {
         marks: withMarks(before?.marks, given, asked),
         older: before?.older,
       };
-      if (show({ thread }) && !before) {
-        markRead();
+      if (show({ thread })) {
+        if (!before) {
+          markRead();
+        }
+        nameRules();
       }
     } catch (error) {
       const isGone = error instanceof NotThere;
       const stays = opened() && !isGone;
       fail(error, stays ? {} : { thread: { ...at, state: isGone ? "gone" : "failed" } });
+    }
+  }
+
+  /** Gets the rules if the open thread's page needs the name of one that it hasn't asked for yet. */
+  function nameRules(): void {
+    const thread = screen.name === "loggedIn" ? screen.opened : undefined;
+    const account = opened()?.account;
+    if (!thread || account === undefined) {
+      return;
+    }
+    const wanted = rulesOn(thread, labelsOf(account)).filter((id) => !namedRules.has(id));
+    for (const id of wanted) {
+      namedRules.add(id);
+    }
+    if (wanted.length > 0) {
+      void rules.load(account);
     }
   }
 
@@ -1171,7 +1198,7 @@ export function createSession(page: Document, browser: Browser): Session {
     if (shown) {
       const { account, thread } = shown;
       const done = move({ account, thread }, asOpened(shown), place);
-      goToList();
+      goBack();
       await done;
     }
   }
@@ -1795,7 +1822,7 @@ export function createSession(page: Document, browser: Browser): Session {
     }
     const turn = turns.screen;
     const done = changeOpen(shown, { read: false });
-    goToList();
+    goBack();
     if ((await done) !== undefined && turn === turns.screen && screen.name === "loggedIn") {
       put({ ...screen, problem: { says: "Couldn’t mark that conversation as unread." } });
     }
@@ -1806,16 +1833,20 @@ export function createSession(page: Document, browser: Browser): Session {
     if (screen.name === "loggedIn") {
       const { list, thread } = screen;
       if (isNew) {
-        // A thread's page remembers the list before it in the browser's history, as its address.
-        browser.history.pushState(!thread && threadAt(path) ? list.path : null, "", path);
+        // In the browser's history a thread's page remembers the list before it, and that of a rule the thread before it.
+        const fromList = !thread && threadAt(path) ? list.path : null;
+        const from = thread && rulesAt(path)?.at ? threadPath(thread) : fromList;
+        browser.history.pushState(from, "", path);
       }
       put({ ...screen, problem: undefined });
     }
     void arrive();
   }
 
-  function goToList(): void {
-    if (listAt(browser.history.state)) {
+  function goBack(): void {
+    const state: unknown = browser.history.state;
+    // To go on to the thread would leave its page with another way back than its list.
+    if (listAt(state) || threadAt(String(state))) {
       browser.history.back();
     } else {
       browser.history.pushState(null, "", SWEEP.path);
@@ -1903,7 +1934,7 @@ export function createSession(page: Document, browser: Browser): Session {
     older,
     olderMessages,
     go,
-    goToList,
+    goBack,
     again,
     body,
     links,

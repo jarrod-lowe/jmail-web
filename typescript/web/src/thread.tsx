@@ -1,6 +1,7 @@
 import {
   type ReactNode,
   type Ref,
+  type RefObject,
   useCallback,
   useEffect,
   useId,
@@ -20,8 +21,10 @@ import { Boxes, LineButton } from "./move";
 import { shownName, visible } from "./names";
 import { Button, Deed, Failed, Link, Listing, Mark, OlderButton, Subject } from "./parts";
 import { Email } from "./pictures";
+import type { RulesSeen } from "./rules";
 import type { Older, OpenThread, Session } from "./session";
 import type { Side } from "./smooth";
+import { Above, DoneByRules } from "./which";
 
 const MOST_PEOPLE = 3;
 
@@ -37,8 +40,10 @@ export function ThreadPage({
   now,
   unread,
   labels,
+  rules,
   canMoveTo,
   notices,
+  onGo,
   onFlag,
   onLabel,
   onList,
@@ -67,10 +72,13 @@ export function ThreadPage({
   unread: ReadonlySet<string>;
   /** The labels of its account. */
   labels: OwnLabel[];
+  /** The rules of its account, once core has given them. */
+  rules: RulesSeen;
   /** The places that core can move a thread to. */
   canMoveTo: ReadonlySet<string>;
   /** Where the notices are, over the bottom of the page. */
   notices: HTMLElement | null;
+  onGo: (path: string) => void;
   onFlag: () => void;
   /** The user wants to choose its labels. */
   onLabel: () => void;
@@ -87,6 +95,8 @@ export function ThreadPage({
   onMove: (place: string) => void;
 }) {
   const heading = useRef<HTMLHeadingElement>(null);
+  /** Where the app scrolled the page to. Anywhere else, the user did. */
+  const topRef = useRef(0);
   // As it was at first. A newer list must not put a heading, and the focus, where there was none.
   const [listed] = useState(subject);
   const title = open.state === "shown" ? open.read.thread.subject : listed;
@@ -146,16 +156,28 @@ export function ThreadPage({
           )}
           {open.state === "shown" && (
             <>
-              {own.length > 0 && (
-                <ul className="on" aria-label="Labels">
-                  {own.map((label) => (
-                    <li key={label.id}>
-                      <Chip name={label.name} />
-                    </li>
-                  ))}
-                </ul>
-              )}
+              <Above oldest={open.read.messages.at(-1)?.id} topRef={topRef}>
+                {own.length > 0 && (
+                  <ul className="on" aria-label="Labels">
+                    {own.map((label) => (
+                      <li key={label.id}>
+                        <Chip name={label.name} />
+                      </li>
+                    ))}
+                  </ul>
+                )}
+                {now && (
+                  <DoneByRules
+                    account={open.account}
+                    thread={now}
+                    labels={labels}
+                    rules={rules}
+                    onGo={onGo}
+                  />
+                )}
+              </Above>
               <Messages
+                topRef={topRef}
                 account={open.account}
                 read={open.read}
                 now={open.now}
@@ -197,6 +219,7 @@ const saysBelow = (many: number) =>
  * stays where it was on the screen.
  */
 function Messages({
+  topRef,
   account,
   read: { messages, next },
   now,
@@ -210,6 +233,7 @@ function Messages({
   onTrust,
   onMark,
 }: {
+  topRef: RefObject<number>;
   account: string;
   read: Extract<OpenThread, { state: "shown" }>["read"];
   now: Date;
@@ -241,18 +265,17 @@ function Messages({
   const below = sight.of - sight.seen;
 
   const cards = useRef<(HTMLElement | null)[]>([]);
-  const top = useRef(0);
   // Again when an email has got its height, as the page may have been too short to go far enough. It stops once
   // the user has scrolled.
   const settle = useCallback(() => {
-    if (Math.abs(window.scrollY - top.current) <= 1) {
+    if (Math.abs(window.scrollY - topRef.current) <= 1) {
       // With nothing above it, the page stays at its top.
       if (start > 0) {
         cards.current[start]?.scrollIntoView();
       }
-      top.current = window.scrollY;
+      topRef.current = window.scrollY;
     }
-  }, [start]);
+  }, [start, topRef]);
   useLayoutEffect(settle, [settle]);
 
   useEffect(() => {

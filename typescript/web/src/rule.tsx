@@ -2,7 +2,6 @@ import { useEffect, useEffectEvent, useId, useLayoutEffect, useRef, useState } f
 import { type RuleAddress, rulesPath } from "./address";
 import type { LabelName, Rule } from "./core";
 import { Icon } from "./icons";
-import type { List } from "./lists";
 import { Failed, Link } from "./parts";
 import { lineOf, saysProblem, titleOf, type Way } from "./rules";
 import type { Listed, Session } from "./session";
@@ -20,8 +19,7 @@ interface Next {
 export function RulesPage({
   at,
   side,
-  list,
-  name,
+  back,
   accounts,
   session,
   onAgain,
@@ -29,11 +27,10 @@ export function RulesPage({
   /** The rule that the address is for. */
   at: RuleAddress | undefined;
   side?: Side | undefined;
-  /** The list to go back to, and what it is called. */
-  list: List;
-  name: string;
+  /** Where to go back to, and what that is called. */
+  back: { path: string; name: string; onPress: () => void };
   accounts: Listed[];
-  session: Pick<Session, "go" | "turnRule" | "moveRule" | "deleteRule">;
+  session: Pick<Session, "turnRule" | "moveRule" | "deleteRule">;
   onAgain: () => void;
 }) {
   const main = useRef<HTMLElement>(null);
@@ -170,9 +167,9 @@ export function RulesPage({
     <Smooth>
       <main className={looks.filter(Boolean).join(" ")} ref={main}>
         <p>
-          <Link to={list.path} className="back" onPress={() => session.go(list.path)}>
+          <Link to={back.path} className="back" onPress={back.onPress}>
             <Icon name="back" />
-            <bdi>{name}</bdi>
+            <bdi>{back.name}</bdi>
           </Link>
         </p>
         <h1 ref={heading} tabIndex={-1}>

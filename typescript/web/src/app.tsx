@@ -171,11 +171,13 @@ function Mail({
           now={opened}
           unread={unread}
           labels={ofThread?.labels ?? []}
+          rules={ofThread?.rules ?? { state: "loading" }}
           canMoveTo={canMoveTo}
           notices={notices}
+          onGo={session.go}
           onFlag={() => void session.flag()}
           onLabel={() => setDialog({ what: "pick", account: thread.account, on: page })}
-          onList={session.goToList}
+          onList={session.goBack}
           onAgain={() => void session.again()}
           onBody={session.body}
           onLinks={session.links}
@@ -191,8 +193,15 @@ function Mail({
           key={page}
           at={rules.at}
           side={came.side}
-          list={list}
-          name={listName(list, all)}
+          back={
+            rules.from
+              ? { path: threadPath(rules.from), name: "Conversation", onPress: session.goBack }
+              : {
+                  path: list.path,
+                  name: listName(list, all),
+                  onPress: () => session.go(list.path),
+                }
+          }
           accounts={accounts}
           session={session}
           onAgain={refresh}

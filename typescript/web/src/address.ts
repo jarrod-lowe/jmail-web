@@ -23,6 +23,8 @@ export interface RuleAddress {
 /** The page of the rules, which can open at one of them. */
 export interface RulesAddress {
   at?: RuleAddress;
+  /** The thread that it was opened from, to go back to. */
+  from?: ThreadAddress;
 }
 
 export function rulesPath({ at }: RulesAddress = {}): string {
