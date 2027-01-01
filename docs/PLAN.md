@@ -306,7 +306,7 @@ thread. **Both are built,** and the owner hasn't tried them yet. They change onl
 - **"Delete" doesn't ask first.** "Undo" shows for about 10 seconds, and puts the rule back where it was.
 - **A rule that core doesn't run says so in red,** such as one that uses a deleted label. There are no other warnings.
 - **Core's own rules are below, set apart,** and can't be changed.
-- **The names are core's own, with spaces put in,** until core 6.27 gives names for a language.
+- **The names in the steps are those that core gives for a language** (core 6.27). The app has none of its own.
 - **Each account has rules of its own.**
 - **An open thread says what rules did to it,** under its labels, such as "Label School: by School" and "Moved from Listen to Now:
   by Answers". The name opens the rule, and from there "Conversation" goes back.

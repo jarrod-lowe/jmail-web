@@ -3,9 +3,10 @@ import { type RuleAddress, rulesPath } from "./address";
 import type { LabelName, Rule } from "./core";
 import { Icon } from "./icons";
 import { Failed, Link } from "./parts";
-import { lineOf, saysProblem, titleOf, type Way } from "./rules";
+import type { RuleNames, Way } from "./rules";
 import type { Listed, Session } from "./session";
 import { type Side, Smooth } from "./smooth";
+import { eventName, lineOf, saysProblem } from "./words";
 
 /** Something on the page that gets the focus once it is there, by the path of its rule. */
 interface Next {
@@ -21,6 +22,7 @@ export function RulesPage({
   side,
   back,
   accounts,
+  names,
   session,
   onAgain,
 }: {
@@ -30,6 +32,8 @@ export function RulesPage({
   /** Where to go back to, and what that is called. */
   back: { path: string; name: string; onPress: () => void };
   accounts: Listed[];
+  /** What core calls what is in the steps. */
+  names: RuleNames;
   session: Pick<Session, "turnRule" | "moveRule" | "deleteRule">;
   onAgain: () => void;
 }) {
@@ -100,6 +104,8 @@ export function RulesPage({
     const given = (rule: Rule) => ({
       rule,
       labels,
+      names,
+      onAgain,
       path: pathTo(rule),
       isOpen: open.has(pathTo(rule)),
       onToggle: () => toggle(pathTo(rule)),
@@ -113,7 +119,7 @@ export function RulesPage({
         )}
         {lists.map(({ when, rules: all }) => (
           <section key={when}>
-            <h3>{titleOf(when)}</h3>
+            <h3>{typeof names === "object" ? eventName(when, names) : "Your rules"}</h3>
             <p className="quiet">
               {all.length > 0 ? "In order, from the top." : "You have no rules here."}
             </p>
@@ -249,8 +255,10 @@ interface Can {
 
 /** One rule, which opens to what it does. */
 function Row({
-  rule: { name, description, enabled, problem, steps },
+  rule,
   labels,
+  names,
+  onAgain,
   path,
   isOpen,
   onToggle,
@@ -258,11 +266,14 @@ function Row({
 }: {
   rule: Rule;
   labels: LabelName[];
+  names: RuleNames;
+  onAgain: () => void;
   path: string;
   isOpen: boolean;
   onToggle: () => void;
   can?: Can;
 }) {
+  const { name, description, enabled, problem } = rule;
   const body = useId();
   return (
     <li className="row" data-path={path}>
@@ -295,30 +306,53 @@ function Row({
                 <bdi>{description}</bdi>
               </p>
             )}
-            <ol>
-              {steps.map((step, nth) => {
-                const { kind, parts } = lineOf(step, labels);
-                return (
-                  // Steps have nothing else to tell them apart, and change only together.
-                  <li key={nth}>
-                    <span className="nth">{nth + 1}</span>
-                    <span className="kind">{kind}</span>
-                    <span>
-                      {parts.map(({ as, text }, place) => (
-                        <span key={place} className={as}>
-                          {as === "word" ? text : <bdi>{text}</bdi>}
-                        </span>
-                      ))}
-                    </span>
-                  </li>
-                );
-              })}
-            </ol>
+            <Steps rule={rule} labels={labels} names={names} onAgain={onAgain} />
             {can && <Foot name={name} isOn={enabled} {...can} />}
           </>
         )}
       </div>
     </li>
+  );
+}
+
+/** What a rule does, one step in each line. */
+function Steps({
+  rule: { when, steps },
+  labels,
+  names,
+  onAgain,
+}: {
+  rule: Rule;
+  labels: LabelName[];
+  names: RuleNames;
+  onAgain: () => void;
+}) {
+  if (names === "loading") {
+    return <output>Loading…</output>;
+  }
+  if (names === "failed") {
+    return <Failed what="Couldn’t get what its steps say." onAgain={onAgain} />;
+  }
+  return (
+    <ol>
+      {steps.map((step, nth) => {
+        const { kind, parts } = lineOf(step, { names, when, labels });
+        return (
+          // Steps have nothing else to tell them apart, and change only together.
+          <li key={nth}>
+            <span className="nth">{nth + 1}</span>
+            <span className="kind">{kind}</span>
+            <span>
+              {parts.map(({ as, text }, place) => (
+                <span key={place} className={as}>
+                  {as === "word" ? text : <bdi>{text}</bdi>}
+                </span>
+              ))}
+            </span>
+          </li>
+        );
+      })}
+    </ol>
   );
 }
 

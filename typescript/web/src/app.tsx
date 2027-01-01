@@ -203,6 +203,7 @@ function Mail({
                 }
           }
           accounts={accounts}
+          names={screen.ruleNames}
           session={session}
           onAgain={refresh}
         />

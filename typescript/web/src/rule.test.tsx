@@ -2,7 +2,17 @@ import { act, cleanup, fireEvent, render, screen, within } from "@testing-librar
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { App } from "./app";
 import type { Rule } from "./core";
-import { account, device, ORIGIN, rule, SAVED, services, type Tab, thread } from "./fakes";
+import {
+  account,
+  device,
+  ORIGIN,
+  rule,
+  ruleParts,
+  SAVED,
+  services,
+  type Tab,
+  thread,
+} from "./fakes";
 import { createSession } from "./session";
 
 /** The page of the rules. */
@@ -12,6 +22,7 @@ const page = new DOMParser().parseFromString(
   "text/html",
 );
 const RULES = "/v1/accounts/home/rules";
+const PARTS = "/v1/rule-parts";
 
 let world: ReturnType<typeof services>;
 let tab: Tab;
@@ -56,6 +67,7 @@ async function open(path = "/rules"): Promise<void> {
 
 const button = (name: string | RegExp) => screen.getByRole("button", { name });
 const press = (name: string | RegExp) => after(() => fireEvent.click(button(name)));
+const heading3 = () => screen.getAllByRole("heading", { level: 3 }).map((one) => one.textContent);
 const control = (name: string) => screen.getByRole("switch", { name });
 const where = () => new URL(tab.location.href).pathname;
 const names = (within_: ParentNode | null = document) =>
@@ -153,8 +165,8 @@ test("a rule opens to its description and its steps", async () => {
     .getAllByRole("listitem")
     .map((one) => [...one.children].map((part) => part.textContent).join("|"));
   expect(steps).toEqual([
-    "1|If|message › domains contains school.example",
-    "2|Do|Label thread thread: message › thread, label: School mail",
+    "1|If|Message › domains contains school.example",
+    "2|Do|Label thread thread: Message › thread, label: School mail",
   ]);
   expect(card("School")?.textContent).toContain("Anything from school.");
   await press(/^School/);
@@ -464,6 +476,57 @@ test("if they don't come, the user can try again", async () => {
   reach();
   await press("Try again");
   expect(own()).toHaveLength(4);
+});
+
+test("the rules can be used before core has given the names in their steps", async () => {
+  await open("/");
+  const answer = later(PARTS, () => Response.json(ruleParts()));
+  await press("Menu");
+  await after(() => fireEvent.click(screen.getByRole("link", { name: "Rules" })));
+  await press(/^School/);
+  expect(heading3()).toEqual(["Your rules", "After everything"]);
+  expect(document.querySelector("ol")).toBeNull();
+  expect(within(card("School") ?? document.body).getByText("Loading…")).toBeTruthy();
+  await press("Move up: School");
+  await answer();
+  expect(kept()).toEqual(["school", "join", "bills", "answers"]);
+  expect(heading3()).toEqual(["Message arrives", "After everything"]);
+  expect(card("School")?.querySelector("ol")?.textContent).toBe(
+    "1RunMessage message: trigger › message",
+  );
+});
+
+test("without the names a rule can still be used, and the user can try again", async () => {
+  const reach = cutOff(PARTS);
+  await open("/rules/home/school");
+  expect(alerts()).toEqual(["Couldn’t get what its steps say.Try again"]);
+  await after(() => fireEvent.click(control("On: School")));
+  expect(control("On: School").getAttribute("aria-checked")).toBe("false");
+  reach();
+  await press("Try again");
+  expect(alerts()).toEqual([]);
+  expect(card("School")?.querySelector("ol")).toBeTruthy();
+});
+
+test("the names are asked for with the rules, and the browser may keep them", async () => {
+  await open("/");
+  expect(world.partsAsked).toEqual([]);
+  await press("Menu");
+  await after(() => fireEvent.click(screen.getByRole("link", { name: "Rules" })));
+  await after(tab.comeBack);
+  expect(world.partsAsked.map(([search]) => search)).toEqual(["?lang=en", "?lang=en"]);
+  for (const [, init] of world.partsAsked) {
+    expect(init?.cache).toBeUndefined();
+    expect(new Headers(init?.headers).has("If-None-Match")).toBe(false);
+  }
+});
+
+test("names that couldn't be got again stay", async () => {
+  await open("/rules/home/school");
+  cutOff(PARTS);
+  await after(tab.comeBack);
+  expect(card("School")?.querySelector("ol")).toBeTruthy();
+  expect(alerts()).toEqual([]);
 });
 
 test("a rule has an address, which opens it", async () => {
