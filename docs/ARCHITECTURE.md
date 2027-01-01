@@ -147,6 +147,20 @@ on core's API, which needs no login. `web` is this client's name there. Any othe
 - **Sweep's older pages come by themselves,** once what is left is too little for the next batch. Other lists get theirs as
   the user scrolls. Sweep also keeps its pages while another list shows, as its batch goes on.
 
+### One sender's threads in one card
+
+- **[Folding](PLAN.md#web-15-one-senders-threads-in-one-card) is only how Sweep shows threads.** Core knows nothing of it, and
+  they stay separate there.
+- **`src/folds.ts` says who folds, and is the only place that does:** a thread whose `senderKind` is `bulk` or `organisation`,
+  and that only one address wrote in. A rule can change `senderKind`, so the rules decide, and the app has no list of
+  senders.
+- **A batch has up to 13 cards, and never more than 100 threads,** as core moves no more in one call. A card that doesn't fit
+  waits for the next batch with all its threads. Only a sender with more than 100 is split.
+- **Only threads that the app has can fold.** Nobody knows who wrote those on older pages, so each counts as a card until it is
+  there. If that leaves too few cards, the app gets more pages. So the number in "Leave them and show the next 12" is a
+  guess until then. Older threads of a sender in this batch come in a later one, as a card of their own.
+- **Which cards are unfolded is kept in memory,** with where the user left the list, and is for one batch.
+
 ### Older mail
 
 Core gives a list, and the messages of a thread, 50 at a time, and says where the next page starts. [What the user
@@ -265,7 +279,7 @@ npm_config_before=2026-09-01 npm_config_ignore_scripts=true npx --yes -p openapi
 
 - **`src/smooth.tsx` moves the cards.** It looks where each card is before and after a change, and lets it glide from the one to
   the other. The cards themselves move, so they can be pressed all the while. If something else changes meanwhile, they go
-  on from where they are.
+  on from where they are. A card in an unfolded one moves with that.
 - **A card that has left is only a picture,** outside the list, that no key, press or screen reader can reach.
 - **CSS does the rest,** at the end of `src/app.css`: each thing has a style for the first moment that it is there. Messages in a
   thread only fade, as the page scrolls to one of them while it opens.

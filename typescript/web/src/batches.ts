@@ -1,6 +1,7 @@
 import type { Thread } from "./core";
+import { foldTogether } from "./folds";
 
-/** About how many threads show at a time. */
+/** How many cards show at a time. The threads of a sender that folds are one. */
 const MOST_AT_ONCE = 13;
 /** How many core can move in one call, so that the whole batch can go at once. */
 const MOST_IN_BATCH = 100;
@@ -25,7 +26,7 @@ export interface BatchNow {
   size: number;
   /** How many came in since, and aren't in it. */
   added: number;
-  /** How many the next one has. */
+  /** How many threads the next one has. While older ones are still to come, it is a guess. */
   next: number;
   /** Older threads are needed, now or soon. */
   isShort: boolean;
@@ -241,26 +242,52 @@ function cut({ batch, left }: State, sweep: Sweep) {
     number = Math.max(number, total - has.size, has.size > 0 ? 0 : 1);
   }
   if (number > 0) {
-    const size = sizeOf(number);
-    const isShort = given.more && fresh.length < size;
+    // Nobody knows yet who wrote those that are still to come, so each counts as a card.
+    const older = number - fresh.length;
+    const cards = foldTogether(fresh, (one) => one);
+    const wanted = sizeOf(cards.length + older);
+    const { taken, isFull } = take(cards, wanted);
+    const isShort = given.more && !isFull && cards.length < wanted;
     return {
       kind: "next" as const,
-      size,
-      threads: fresh.slice(0, size),
+      size: taken.length + (isShort ? wanted - cards.length : 0),
+      threads: taken,
       isShort,
       isReady: !isShort,
     };
   }
-  const size = sizeOf(left.length);
   const now = new Map(threads.map((one) => [one.id, one]));
-  const those = left.slice(0, size).flatMap(({ id }) => now.get(id) ?? []);
-  const isShort = those.length < size;
-  return { kind: "again" as const, size, threads: those, isShort, isReady: !isShort };
+  const cards = foldTogether(left, ({ id }) => now.get(id));
+  const { taken } = take(cards, sizeOf(cards.length));
+  const those = taken.flatMap(({ id }) => now.get(id) ?? []);
+  const isShort = those.length < taken.length;
+  return {
+    kind: "again" as const,
+    size: taken.length,
+    threads: those,
+    isShort,
+    isReady: !isShort,
+  };
 }
 
-/** How many of them are in the next batch. They are evened out, so that there is no last one with a single thread. */
+/** How many of them are in the next batch. They are evened out, so that there is no last one with a single card. */
 const sizeOf = (number: number) =>
   number === 0 ? 0 : Math.ceil(number / Math.ceil(number / MOST_AT_ONCE));
+
+/**
+ * What is in the first `wanted` cards. One that would make the batch too big for core waits whole, and so do those after
+ * it. But if that is the very first, what fits of it comes, as it would never fit.
+ */
+function take<T>(cards: T[][], wanted: number): { taken: T[]; isFull: boolean } {
+  const taken: T[] = [];
+  for (const card of cards.slice(0, wanted)) {
+    if (taken.length + card.length > MOST_IN_BATCH) {
+      return { taken: taken.length > 0 ? taken : card.slice(0, MOST_IN_BATCH), isFull: true };
+    }
+    taken.push(...card);
+  }
+  return { taken, isFull: false };
+}
 
 /** Those that came in since the batch began. */
 function added({ batch, left }: State, { threads }: Sweep): Thread[] {

@@ -241,3 +241,55 @@ test("a thread comes from the right and its list from the left, and nothing else
   expect(sides()).toEqual([]);
   expect(played).toEqual([]);
 });
+
+/** A card with others in it, one under it, and as many over it as there are letters. */
+const nested = (over: string, inside: string | undefined) => (
+  <Smooth>
+    <main>
+      <ul>
+        {over.split("").map((name) => (
+          <li key={name} className="row" data-path={name}>
+            <a href={`/${name}`}>{name}</a>
+          </li>
+        ))}
+        <li key="fold" className="row" data-path="fold">
+          <a href="/fold">fold</a>
+          {inside !== undefined && (
+            <ul className="nest">
+              {inside.split("").map((name) => (
+                <li key={name} className="row" data-path={name}>
+                  <a href={`/${name}`}>{name}</a>
+                </li>
+              ))}
+            </ul>
+          )}
+        </li>
+        <li key="z" className="row" data-path="z">
+          <a href="/z">z</a>
+        </li>
+      </ul>
+    </main>
+  </Smooth>
+);
+
+test.each<[string, [string, string?], [string, string?], object]>([
+  ["unfolds, only those below it move", ["a"], ["a", "bc"], { z: "translateY(-200px)" }],
+  ["folds up, those in it just go", ["a", "bc"], ["a"], { z: "translateY(200px)" }],
+  [
+    "moves, those in it go along and don't move twice",
+    ["a", "bc"],
+    ["", "bc"],
+    { a: "out", fold: "translateY(100px)", z: "translateY(100px)" },
+  ],
+  [
+    "loses one of those in it, that one leaves",
+    ["a", "bcd"],
+    ["a", "bd"],
+    { c: "out", d: "translateY(100px)", z: "translateY(100px)" },
+  ],
+])("when a card of several %s", (_name, was, is, expected) => {
+  look();
+  const { rerender } = render(nested(...was));
+  rerender(nested(...is));
+  expect(moves()).toEqual(expected);
+});

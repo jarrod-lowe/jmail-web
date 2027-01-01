@@ -248,3 +248,69 @@ test("each account has its own", () => {
   clear();
   expect(show(range(10, 1)).batch.kind).toBe("first");
 });
+
+/** The same from one shop, which folds. */
+const shop = (minute: number, changes: Partial<Thread> = {}) =>
+  T(minute, {
+    senderKind: "bulk",
+    people: [{ kind: "email", value: "orders@books.example" }],
+    ...changes,
+  });
+
+test("a batch has up to 13 cards, and all the threads of a sender that folds are in one", () => {
+  const { show } = open();
+  // 20 from a shop among 12 others make 13 cards.
+  const threads = range(32, 1).map((one, nth) => (nth < 12 ? one : shop(32 - nth)));
+  expect(show(threads)).toMatchObject({ threads, batch: { size: 32, next: 0 } });
+});
+
+test("cards are evened out as threads are, and the numbers are of threads", () => {
+  const { show, ids } = open();
+  // The newest and the oldest are from the shop, so there are 14 cards.
+  const threads = [shop(15), ...range(14, 2), shop(1)];
+  const first = show(threads);
+  expect(idsOf(first.threads)).toEqual(["t15", ...idsOf(range(14, 9)), "t1"]);
+  expect(first.batch).toMatchObject({ size: 8, next: 7 });
+  expect(ids(range(8, 2))).toEqual(idsOf(range(8, 2)));
+});
+
+test("a card that core can't move with the rest waits whole for the next batch", () => {
+  const { show } = open();
+  const many = Array.from({ length: 99 }, (_, nth) => shop(99 - nth));
+  const threads = [T(101), T(100), ...many];
+  const first = show(threads);
+  expect(idsOf(first.threads)).toEqual(["t101", "t100"]);
+  expect(first.batch).toMatchObject({ size: 2, next: 99, isShort: false });
+  expect(show(many).threads).toHaveLength(99);
+});
+
+test("of a card that is too big by itself, as many come as core can move", () => {
+  const { show } = open();
+  const threads = Array.from({ length: 130 }, (_, nth) => shop(130 - nth));
+  const first = show(threads, 400);
+  expect(first.threads).toEqual(threads.slice(0, 100));
+  // More of them can't make the next one bigger than it can be, but may bring other cards.
+  expect(first.batch).toMatchObject({ size: 100, next: 30 + 12, isShort: true });
+  expect(show(threads.slice(100)).threads).toHaveLength(30);
+});
+
+test("older threads are asked for until there are enough cards", () => {
+  const { show } = open();
+  const threads = [...Array.from({ length: 20 }, (_, nth) => shop(60 - nth)), ...range(40, 1)];
+  // 20 are there, which are one card. The other 40 may be one each, so 11 cards are wanted.
+  const early = show(threads.slice(0, 20), 60);
+  expect(early).toMatchObject({ threads: [], batch: { isShort: true, waits: true, next: 30 } });
+  const now = show(threads.slice(0, 50), 60);
+  expect(now.threads).toEqual(threads.slice(0, 30));
+  expect(now.batch).toMatchObject({ size: 30, next: 10, waits: false });
+});
+
+test("those that were left come back folded too, and count as cards", () => {
+  const { show, leave } = open();
+  const threads = [shop(20), ...range(19, 14), shop(13), shop(12)];
+  show(threads);
+  leave("home");
+  const again = show(threads);
+  expect(again.threads).toEqual(threads);
+  expect(again.batch).toMatchObject({ kind: "again", size: 9 });
+});

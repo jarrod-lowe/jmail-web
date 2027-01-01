@@ -35,6 +35,11 @@
   /* Over the page, behind a dialog. */
   --shade: #0007;
   --lift: 0 0 0 1px light-dark(#7b6d82, #9a90a8), 0 2px 4px light-dark(#35203b26, #000);
+  /* The edge of a second card, which shows under one that has several threads in it. */
+  --under: 0.3125rem;
+  --lift-fold:
+    0 0 0 1px light-dark(#7b6d82, #9a90a8), 0 var(--under) 0 -1px var(--card),
+    0 var(--under) 0 0 light-dark(#7b6d82, #9a90a8);
   --lift-waiting: 0 0 0 1px light-dark(#8c686b, #9a90a8), 0 2px 4px light-dark(#35203b26, #000);
   --lift-menu: 0 10px 30px #0006;
   /* Around a notice. In dark, its band is almost as dark as the card it lies on. */
@@ -171,6 +176,7 @@
     --space-end: 6.875rem;
     --move-column: 3.25rem;
     --box: min(3.875rem, (100vw - 5rem) / 5);
+    --box-nested: min(3.875rem, (100vw - 6rem) / 5);
     --radius-tab: 0.75rem 0.75rem 0 0;
   }
 }

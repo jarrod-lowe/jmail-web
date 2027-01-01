@@ -11,6 +11,9 @@ import { type ThreadAddress, threadPath } from "./address";
 import { ChooseBar, useChoosing, whyNotAll } from "./choose";
 import type { Thread } from "./core";
 import { shortTime } from "./dates";
+import { Fold } from "./fold";
+import { foldsWith, foldTogether } from "./folds";
+import { Front, type FrontNeeds, looksOf, type Ticked } from "./front";
 import { Icon } from "./icons";
 import { CardLabels } from "./label";
 import { isFlagged, labelsOn, listName, type OwnLabel } from "./labels";
@@ -24,24 +27,13 @@ import {
   tabOf,
   WAITING,
 } from "./lists";
-import { Boxes } from "./move";
 import { shownName, visible } from "./names";
-import {
-  Failed,
-  HowMany,
-  howMany,
-  Link,
-  Listing,
-  Mark,
-  OlderButton,
-  Subject,
-  useDismiss,
-} from "./parts";
+import { Failed, HowMany, howMany, Link, Listing, OlderButton, Subject, useDismiss } from "./parts";
 import { PickLabels } from "./pick";
 import type { Chosen, Listed, Session } from "./session";
 import { type Side, Smooth } from "./smooth";
 import { BatchEnd, BatchStart, SweepDone } from "./sweep";
-import { type Sliding, useSwipe } from "./swipe";
+import { useSwipe } from "./swipe";
 
 /** Where the user left a list. */
 interface Spot {
@@ -54,6 +46,8 @@ interface Spot {
   wanted?: boolean;
   /** Which batch of Sweep showed, for each account. */
   batches?: ReadonlyMap<string, number>;
+  /** The cards of several threads that the user has unfolded, by their paths. */
+  unfolded?: ReadonlySet<string>;
 }
 
 export interface Left {
@@ -126,11 +120,10 @@ export function ListPage({
   const having = isLabelList(list)
     ? accounts.filter(({ labels }) => labels.some(({ id }) => id === list.id))
     : accounts;
-  const all = having.flatMap(({ id, page }) =>
-    (page?.threads ?? []).map((thread): Chosen => ({
-      at: { account: id, thread: thread.id },
-      thread,
-    })),
+  const cards = having.flatMap(cardsOf);
+  const all = having.flatMap(chosenOf);
+  const [unfolded, setUnfolded] = useState<ReadonlySet<string>>(
+    () => left.get().unfolded ?? new Set(),
   );
   const choosing = useChoosing(all);
   const { chosen, end } = choosing;
@@ -200,10 +193,18 @@ export function ListPage({
     }
     isNew.current = false;
   });
-  /** `going` are the threads that may leave the list with it. */
-  const leaveAt = (path: string, wanted: boolean, going?: ReadonlySet<string>) => {
-    const paths = all.map(({ at }) => threadPath(at));
-    const staying = paths.slice(0, paths.indexOf(path)).filter((one) => !going?.has(one));
+  /** `going` are the threads that may leave the list. */
+  const leaveAt = (path: string, wanted: boolean, going: ReadonlySet<string>) => {
+    const paths = cards.flatMap((card) => {
+      const own = card.threads.map(({ at }) => threadPath(at));
+      // With only one thread left, it is that thread's own card.
+      const isStaying = card.isFold && own.filter((one) => !going.has(one)).length > 1;
+      return [
+        ...(isStaying || card.path === path ? [card.path] : []),
+        ...(!card.isFold || unfolded.has(card.path) ? own : []),
+      ];
+    });
+    const staying = paths.slice(0, paths.indexOf(path)).filter((one) => !going.has(one));
     left.set({ path, nth: staying.length, wanted });
   };
   // What had the focus may have gone with the bar, or with the threads.
@@ -225,21 +226,37 @@ export function ListPage({
     saysWhere: isEverything,
     chosen: isChoosing ? chosenPaths : undefined,
     isFull: choosing.isFull,
-    onChoose: (path: string) => {
+    onChoose: (path: string, threads: string[]) => {
       close();
       left.set({ path });
-      choosing.toggle(path);
+      choosing.toggle(threads);
     },
     onToggle: (path: string) => setMoving(moving === path ? undefined : path),
     onClose: close,
     onOpen: (path: string) => {
-      leaveAt(path, false);
+      leaveAt(path, false, new Set([path]));
       onGo(path);
     },
     onMove: (at: ThreadAddress, thread: Thread, place: string) => {
-      leaveAt(threadPath(at), true);
+      const path = threadPath(at);
+      leaveAt(path, true, new Set([path]));
       close();
       onMove(at, thread, place);
+    },
+    unfolded,
+    onUnfold: (path: string) => {
+      const next = new Set(unfolded);
+      if (!next.delete(path)) {
+        next.add(path);
+      }
+      close();
+      left.set({ unfolded: next });
+      setUnfolded(next);
+    },
+    onMoveCard: ({ path, threads }: Card, place: string) => {
+      leaveAt(path, true, new Set(threads.map(({ at }) => threadPath(at))));
+      close();
+      void many.moveAll(threads, place);
     },
   };
   // With several accounts, nobody would ever get past the first.
@@ -375,27 +392,55 @@ export function ListPage({
   );
 }
 
+/** What a card shows: a thread, or in Sweep those of one sender. */
+interface Card {
+  /** That of its thread, or for several one of its own, which is no address. */
+  path: string;
+  isFold: boolean;
+  threads: Chosen[];
+}
+
+/** The threads of an account, the newest first, as the user can choose them. */
+const chosenOf = ({ id, page }: Pick<Listed, "id" | "page">) =>
+  (page?.threads ?? []).map((thread): Chosen => ({
+    at: { account: id, thread: thread.id },
+    thread,
+  }));
+
+/** Only Sweep has batches, and only there do threads fold. Each batch begins with all its cards folded. */
+function cardsOf({ id, page, batch }: Listed): Card[] {
+  return foldTogether(chosenOf({ id, page }), ({ thread }) => (batch ? thread : undefined)).flatMap(
+    (those) => {
+      const [first] = those;
+      if (!first) {
+        return [];
+      }
+      const isFold = those.length > 1;
+      const path = isFold
+        ? `fold/${id}/${batch?.nth}/${foldsWith(first.thread)}`
+        : threadPath(first.at);
+      return [{ path, isFold, threads: those }];
+    },
+  );
+}
+
 const rowsIn = (within: HTMLElement | null) => [
   ...(within?.querySelectorAll<HTMLElement>(".row") ?? []),
 ];
-/** What opens a thread, or while the user chooses, what chooses it. */
+/** What opens or unfolds a card, or while the user chooses, what chooses it. */
 const toFocus = (row: HTMLElement | undefined) =>
-  row?.querySelector<HTMLElement>("a.thread") ?? row?.querySelector<HTMLElement>(".pick");
+  row?.querySelector<HTMLElement>(":is(a, button).thread") ??
+  row?.querySelector<HTMLElement>(".pick");
 
 /** What each row needs, whichever thread it has. */
-interface RowNeeds {
+interface RowNeeds extends FrontNeeds {
   now: Date;
-  moving: string | undefined;
-  sliding: Sliding | undefined;
-  canMoveTo: ReadonlySet<string>;
   /** Whether each thread says which place it is in. */
   saysWhere: boolean;
   /** The paths of the chosen threads, while the user chooses. */
   chosen: ReadonlySet<string> | undefined;
-  /** No more can be chosen. */
-  isFull: boolean;
-  onChoose: (path: string) => void;
-  onToggle: (path: string) => void;
+  /** `threads` are those of the card at `path`. */
+  onChoose: (path: string, threads: string[]) => void;
   onClose: () => void;
   onOpen: (path: string) => void;
   onMove: (at: ThreadAddress, thread: Thread, place: string) => void;
@@ -410,6 +455,9 @@ interface MoreNeeds {
   onArchive: ((those: Chosen[]) => void) | undefined;
   onLeave: (account: string) => void;
   onShowNew: (account: string) => void;
+  unfolded: ReadonlySet<string>;
+  onUnfold: (path: string) => void;
+  onMoveCard: (card: Card, place: string) => void;
 }
 
 /** One of several accounts, under its name. */
@@ -436,14 +484,18 @@ function Named({
 }
 
 function Threads({
-  account: { id, page, older, labels, batch },
+  account,
   onOlder,
   isAlone,
   onArchive,
   onLeave,
   onShowNew,
+  unfolded,
+  onUnfold,
+  onMoveCard,
   ...row
 }: RowNeeds & MoreNeeds & { account: Listed }) {
+  const { id, page, older, labels, batch } = account;
   // An account that is new here comes with the next answer.
   const { threads, more } = page ?? { threads: [], more: false };
   const list = useRef<HTMLUListElement>(null);
@@ -485,15 +537,30 @@ function Threads({
       {batch && <BatchStart account={id} batch={batch} onShowNew={() => onShowNew(id)} />}
       {threads.length > 0 && (
         <ul ref={list}>
-          {threads.map((thread) => (
-            <Row
-              key={thread.id}
-              at={{ account: id, thread: thread.id }}
-              thread={thread}
-              labels={labels}
-              {...row}
-            />
-          ))}
+          {cardsOf(account).map((card) => {
+            const rows = card.threads.map(({ at, thread }) => (
+              <Row key={thread.id} at={at} thread={thread} labels={labels} {...row} />
+            ));
+            const paths = card.threads.map(({ at }) => threadPath(at));
+            return card.isFold ? (
+              <Fold
+                key={card.path}
+                {...row}
+                path={card.path}
+                threads={card.threads.map(({ thread }) => thread)}
+                labels={labels}
+                isOpen={unfolded.has(card.path)}
+                ticked={tickedOf(paths, row.chosen)}
+                onOpen={() => onUnfold(card.path)}
+                onChoose={() => row.onChoose(card.path, paths)}
+                onMove={(place) => onMoveCard(card, place)}
+              >
+                {rows}
+              </Fold>
+            ) : (
+              rows[0]
+            );
+          })}
         </ul>
       )}
       {batch && !row.chosen && (
@@ -502,13 +569,7 @@ function Threads({
           here={threads.length}
           older={older}
           isAlone={isAlone}
-          onArchive={
-            onArchive &&
-            (() =>
-              onArchive(
-                threads.map((thread) => ({ at: { account: id, thread: thread.id }, thread })),
-              ))
-          }
+          onArchive={onArchive && (() => onArchive(chosenOf(account)))}
           onLeave={() => onLeave(id)}
           onOlder={get}
         />
@@ -528,23 +589,25 @@ function Threads({
   );
 }
 
+/** How much of a card is chosen, or nothing if the user isn't choosing. */
+function tickedOf(paths: string[], chosen: ReadonlySet<string> | undefined): Ticked | undefined {
+  const number = paths.filter((path) => chosen?.has(path)).length;
+  return chosen && (number === 0 ? "none" : number < paths.length ? "some" : "all");
+}
+
 /** One thread. All its text comes from outside, so each part is kept to its own direction. */
 function Row({
   at,
   thread,
   labels,
   now,
-  moving,
-  sliding,
-  canMoveTo,
   saysWhere,
   chosen,
-  isFull,
   onChoose,
-  onToggle,
   onClose,
   onOpen,
   onMove,
+  ...front
 }: RowNeeds & {
   at: ThreadAddress;
   thread: Thread;
@@ -557,21 +620,16 @@ function Row({
   const [first = "Unknown sender"] = names;
   const path = threadPath(at);
   const place = saysWhere ? placeName(thread.place) : undefined;
-  const isMoving = moving === path;
-  const slide = sliding?.path === path ? sliding : undefined;
-  const isHeld = slide?.isLifted === false;
-  const isChosen = chosen?.has(path) ?? false;
+  const ticked = tickedOf([path], chosen);
   const looks = [
     "row",
-    isHeld ? "sliding" : isMoving && "moving",
-    slide?.isLifted && "gliding",
-    chosen && "choosing",
-    isChosen && "chosen",
+    ...looksOf(path, front, chosen !== undefined),
+    ticked === "all" && "chosen",
   ];
   const called = visible(subject) ? subject : "(no subject)";
   const look = unread ? "thread unread" : "thread";
   const box = useRef<HTMLLIElement>(null);
-  useDismiss(box, isMoving, onClose);
+  useDismiss(box, front.moving === path, onClose);
   const text = (
     <>
       <div className="who">
@@ -619,24 +677,17 @@ function Row({
   );
   return (
     <li ref={box} className={looks.filter(Boolean).join(" ")} data-path={path}>
-      <div className="face">
-        {/* While the user chooses, it lies over the whole card. */}
-        <button
-          type="button"
-          className="pick"
-          aria-label={`Choose: ${called}`}
-          aria-pressed={isChosen}
-          aria-disabled={isFull && !isChosen}
-          onClick={() => onChoose(path)}
-        >
-          {chosen ? (
-            <span className={isChosen ? "mark ticked" : "mark empty"}>
-              {isChosen && <Icon name="tick" />}
-            </span>
-          ) : (
-            <Mark name={first} />
-          )}
-        </button>
+      <Front
+        {...front}
+        path={path}
+        name={first}
+        chooses={`Choose: ${called}`}
+        moves={`Move: ${called}`}
+        ticked={ticked}
+        here={thread.place}
+        onChoose={() => onChoose(path, [path])}
+        onMove={(to) => onMove(at, thread, to)}
+      >
         {chosen ? (
           <div className={look}>{text}</div>
         ) : (
@@ -644,25 +695,7 @@ function Row({
             {text}
           </Link>
         )}
-        <button
-          type="button"
-          className="move"
-          aria-expanded={isMoving}
-          aria-label={`Move: ${called}`}
-          onClick={() => onToggle(path)}
-        >
-          <Icon name="move" />
-          Move
-        </button>
-      </div>
-      {(isMoving || slide) && (
-        <Boxes
-          here={thread.place}
-          canMoveTo={canMoveTo}
-          isOff={!isMoving}
-          onMove={(to) => onMove(at, thread, to)}
-        />
-      )}
+      </Front>
     </li>
   );
 }

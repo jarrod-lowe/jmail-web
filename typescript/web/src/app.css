@@ -633,6 +633,40 @@ ul {
   grid-template-columns: minmax(0, 1fr) var(--move-column);
 }
 
+/* The threads of one sender as one card. The head has what a card has, and under it are their own cards once it is open. */
+.fold {
+  margin-bottom: var(--under);
+  box-shadow: var(--lift-fold);
+}
+
+.fold.open {
+  margin-bottom: 0;
+  box-shadow: var(--lift);
+}
+
+.head {
+  position: relative;
+}
+
+.nest {
+  gap: var(--space-small);
+  padding: 0 var(--space-small) var(--space-small);
+}
+
+.nest .row {
+  background: var(--quiet-fill);
+}
+
+/* On that colour, its usual one wouldn't show. */
+.nest .moving .move {
+  background: var(--card);
+}
+
+/* A finger shows what is under it, so it needs the colour too. */
+.nest :is(.sliding, .gliding) .face {
+  background: var(--quiet-fill);
+}
+
 /* The round letter of a card. It is larger to press than it looks. */
 .pick {
   position: absolute;
@@ -671,7 +705,7 @@ ul {
   visibility: hidden;
 }
 
-.chosen {
+.row.chosen {
   box-shadow: 0 0 0 var(--chosen-line) var(--button);
 }
 
@@ -954,6 +988,13 @@ dialog .moved {
   overflow: hidden;
 }
 
+button.thread {
+  border-radius: 0;
+  background: none;
+  font-weight: inherit;
+  text-align: start;
+}
+
 /* The card cuts off what is outside it. */
 .thread:focus-visible {
   outline-offset: calc(-1 * var(--ring));
@@ -1037,6 +1078,11 @@ dialog .moved {
   gap: var(--space-tiny);
 }
 
+.when > svg {
+  width: var(--icon-small);
+  height: var(--icon-small);
+}
+
 .flagged {
   display: flex;
 }
@@ -1074,6 +1120,26 @@ time {
   color: var(--quiet-ink);
   font-size: var(--small);
   -webkit-line-clamp: 2;
+}
+
+/* A line for each of the newest threads in a card. */
+.subjects {
+  display: grid;
+  grid-column: 2 / -1;
+  color: var(--quiet-ink);
+  font-size: var(--small);
+  font-weight: var(--weight-quiet);
+}
+
+.subjects > * {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.subjects .unread {
+  color: var(--ink);
+  font-weight: var(--weight-strong);
 }
 
 .where {
@@ -1965,6 +2031,11 @@ dialog input::placeholder {
     min-width: var(--keep-button);
   }
 
+  /* A card in another one is that much narrower, and "Move" and the row still have to fit. */
+  .nest {
+    --box: var(--box-nested);
+  }
+
   /* There is only room for "Move" and the row, so the rest of the card slides away. */
   .moving :is(.thread, .pick) {
     visibility: hidden;
@@ -2004,6 +2075,7 @@ dialog input::placeholder {
   main > ul,
   main > section,
   .messages > *,
+  .nest,
   .message > :not(.mark, h2, .again),
   .line,
   .foot,
@@ -2024,6 +2096,7 @@ dialog input::placeholder {
     main > ul,
     main > section,
     .messages > *,
+    .nest,
     .message > :not(.mark, h2, .again),
     .line,
     .menu,
@@ -2053,7 +2126,7 @@ dialog input::placeholder {
     }
 
     /* After a swipe it is there already. */
-    main .row:not(.sliding, .gliding) .boxes {
+    main :is(.row, .head):not(.sliding, .gliding, .fold) > .boxes {
       clip-path: inset(0 0 0 100%);
     }
   }

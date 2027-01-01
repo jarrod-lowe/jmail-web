@@ -25,11 +25,16 @@ export function useChoosing(all: Chosen[]) {
     chosen,
     /** Whether there can't be more. */
     isFull,
-    /** Chooses a thread, or doesn't any more. */
-    toggle: (path: string) => {
+    /** Chooses the threads of a card, as many as there can be, or if all are chosen, none of them any more. */
+    toggle: (card: string[]) => {
       const next = new Set(paths);
-      if (!next.delete(path) && !isFull) {
-        next.add(path);
+      const wasChosen = card.every((path) => next.has(path));
+      for (const path of card) {
+        if (wasChosen) {
+          next.delete(path);
+        } else if (next.size < MOST_CHOSEN) {
+          next.add(path);
+        }
       }
       setPaths(next);
     },
