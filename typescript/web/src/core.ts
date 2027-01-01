@@ -19,6 +19,8 @@ export type Label = components["schemas"]["Label"];
 export type Rule = components["schemas"]["Rule"];
 /** All rules of an account, and those that core adds. */
 export type AccountRules = components["schemas"]["AccountRules"];
+/** What a rule can be made of, with names in one language. */
+export type RuleParts = components["schemas"]["RuleParts"];
 export type NewRule = components["schemas"]["NewRule"];
 export type RuleChange = components["schemas"]["RuleChange"];
 export type RulePosition = components["schemas"]["RulePosition"];
@@ -88,6 +90,8 @@ export interface Core {
   /** Brings a deleted label back on every thread that it was on. */
   restoreLabel: (account: string, label: string) => Promise<LabelName>;
   rules: (account: string) => Promise<AccountRules>;
+  /** What a rule can be made of. `lang` is the language of the names, and English is for what core has none for. */
+  ruleParts: (lang: string) => Promise<RuleParts>;
   /** Adds a rule, and gives it as it is then. */
   createRule: (account: string, rule: NewRule) => Promise<Rule>;
   changeRule: (account: string, rule: string, change: RuleChange) => Promise<Rule>;
@@ -273,6 +277,13 @@ export function openCore(api: string, token: Login["token"], get: typeof fetch):
       }
       return all;
     },
+    ruleParts: async (lang) => {
+      const parts = await ask(`rule-parts?lang=${encodeURIComponent(lang)}`);
+      if (!isRuleParts(parts)) {
+        throw wrong();
+      }
+      return parts;
+    },
     createRule: (account, rule) => ruleIn(askOnce(`accounts/${account}/rules`, rule)),
     changeRule: (account, rule, change) =>
       ruleIn(twice(() => ask(`accounts/${account}/rules/${rule}`, change, {}, "PATCH"))),
@@ -393,6 +404,55 @@ function isRule(value: unknown): value is Rule {
 function isSource(value: unknown): value is NonNullable<Rule["from"]> {
   const { id, rev } = fields(value);
   return isText(id) && typeof rev === "number";
+}
+
+/** Only what the app uses of it is looked at. */
+function isRuleParts(value: unknown): value is RuleParts {
+  const { trigger, steps, events, modules, actions, comparisons, kinds } = fields(value);
+  return (
+    isNamed(trigger) &&
+    [steps, events, modules, actions, comparisons].every((all) => isListOf(all, isNamed)) &&
+    isListOf(events, (one): one is object => isListOf(fields(one)["gives"], isSort)) &&
+    [modules, actions].every((all) => isListOf(all, isPart)) &&
+    isListOf(kinds, isKind)
+  );
+}
+
+function isNamed(value: unknown): value is { id: string; name: string } {
+  const { id, name } = fields(value);
+  return isText(id) && isText(name);
+}
+
+/** A module or an action. */
+function isPart(value: unknown): value is RuleParts["modules"][number] {
+  const { takes, gives } = fields(value);
+  return isListOf(takes, isSort) && isListOf(gives, isSort);
+}
+
+/** An argument, or a value that a step gives. */
+function isSort(value: unknown): value is RuleParts["modules"][number]["takes"][number] {
+  const { key, name, kind, values } = fields(value);
+  return (
+    isText(key) &&
+    isText(name) &&
+    isText(kind) &&
+    (values === undefined || isListOf(values, isChoice))
+  );
+}
+
+function isChoice(value: unknown): value is { value: string; name: string } {
+  const { value: text, name } = fields(value);
+  return isText(text) && isText(name);
+}
+
+function isKind(value: unknown): value is RuleParts["kinds"][number] {
+  const { kind, listOf, written } = fields(value);
+  const { ids, of, yes, no } = fields(written);
+  return (
+    isText(kind) &&
+    [listOf, of, yes, no].every(isMaybeText) &&
+    (ids === undefined || isListOf(ids, isNamed))
+  );
 }
 
 function isCount(value: unknown): value is Account["counts"][number] {

@@ -18,6 +18,8 @@ const SETTINGS = {
   login: { issuer: "https://issuer.example.com/pool", pages: PAGES, clientId: "madeup", scopes: ["openid"] },
   live: { url: `${LIVE}/event/realtime`, host: "events.example.com" },
 };
+// What core really gives, which has nothing of anybody in it.
+const RULE_PARTS = require("../../typescript/web/src/rule-parts.sample.json");
 const TYPES = { ".html": "text/html", ".js": "text/javascript", ".css": "text/css", ".svg": "image/svg+xml", ".woff2": "font/woff2" };
 // As the CDN sends them.
 const HEADERS = {
@@ -113,6 +115,7 @@ async function start({ mail, files = {}, web = {}, slow = 0, channel, change = (
     if (at.origin === API) {
       if (request.method === "OPTIONS") return json({});
       const [, , , account, kind, id] = at.pathname.split("/");
+      if (at.pathname === "/v1/rule-parts") return json(RULE_PARTS);
       if (!account) return json({ accounts: mail.accounts, places });
       if (kind === "files:link" && request.method === "POST" && request.headers["content-type"] === "application/json") {
         let text = "";

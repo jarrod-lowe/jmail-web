@@ -2,15 +2,15 @@ import {
   type AccountRules,
   Busy,
   type Core,
-  type LabelName,
   NotThere,
   type Rule,
+  type RuleParts,
   type RulePosition,
   TooMany,
   Unsure,
   Wrong,
 } from "./core";
-import { FLAGGED, isOwnLabel, placeName } from "./lists";
+import { saysProblem } from "./words";
 
 /** How many rules core lets an account have. */
 const MOST = 200;
@@ -21,6 +21,9 @@ export type RulesSeen =
   | { state: "failed" }
   /** `isOld` says that they couldn't be got again, and `isLoading` that they are being got. */
   | { state: "shown"; rules: AccountRules; isOld: boolean; isLoading: boolean };
+
+/** What core calls all that a rule is made of. */
+export type RuleNames = RuleParts | "loading" | "failed";
 
 type Lists = AccountRules["lists"];
 export type Way = "up" | "down";
@@ -54,6 +57,9 @@ export interface Rules {
   /** Gets the rules of an account. */
   load: (account: string) => Promise<void>;
   of: (account: string) => RulesSeen;
+  /** Gets the names again. The browser keeps them, and core only says whether they are still current. */
+  loadNames: () => Promise<void>;
+  names: () => RuleNames;
   turn: (account: string, rule: Rule, isOn: boolean) => Promise<string | undefined>;
   /** Moves a rule past the one that is over or under it. */
   move: (account: string, rule: Rule, way: Way) => Promise<string | undefined>;
@@ -66,10 +72,11 @@ export interface Rules {
 
 /**
  * All that goes to core about the rules of an account goes one after the other, so what core answers is never older than
- * what is known already. `redraw` is called at each change, and `failed` with each error, as the login may have ended.
+ * what is known already. `lang` is the language of the page. `redraw` is called at each change, and `failed` with each error, as the login may have ended.
  */
 export function openRules(
   coreNow: () => Core | undefined,
+  lang: string,
   redraw: () => void,
   failed: (error: unknown) => void,
 ): Rules {
@@ -83,6 +90,8 @@ export function openRules(
   let waiting: Edit[] = [];
   /** The rules that were deleted, by their account and ID, as core had them then. They can have changed on another device. */
   const deleted = new Map<string, Rule>();
+  let names: RuleNames = "loading";
+  let naming: Promise<void> | undefined;
   /** Another login has nothing to do with what was asked before it. */
   let login = {};
 
@@ -143,6 +152,36 @@ export function openRules(
     // It says again that it is loading, if it had failed.
     redraw();
     return getting;
+  }
+
+  function loadNames(): Promise<void> {
+    if (naming) {
+      return naming;
+    }
+    naming = getNames(login);
+    if (names === "failed") {
+      names = "loading";
+      redraw();
+    }
+    return naming;
+  }
+
+  async function getNames(mine: object): Promise<void> {
+    let now: RuleNames;
+    try {
+      // Not at once, as `naming` has to be there before this can end.
+      await Promise.resolve();
+      now = await core().ruleParts(lang);
+    } catch (error) {
+      report(mine, error);
+      // Those that there are stay, if they can't be got again.
+      now = typeof names === "object" ? names : "failed";
+    }
+    if (mine === login) {
+      naming = undefined;
+      names = now;
+      redraw();
+    }
   }
 
   function report(mine: object, error: unknown): void {
@@ -217,6 +256,8 @@ export function openRules(
 
   return {
     load,
+    loadNames,
+    names: () => names,
     of: (account) => {
       const all = known.get(account);
       if (all) {
@@ -297,6 +338,8 @@ export function openRules(
     clear: () => {
       login = {};
       waiting = [];
+      names = "loading";
+      naming = undefined;
       for (const all of [known, queues, loading, old, unsure, deleted]) {
         all.clear();
       }
@@ -429,123 +472,4 @@ function trouble(
       ? "Couldn’t reach jmail. Try again."
       : "Something went wrong. Try again.";
   }
-}
-
-// From here on it is only words. They say what the steps of a rule say, one by one, and nothing that the app worked out.
-
-/**
- * What the app calls something of core's: a module, an action, a value, a comparison or an event. So far it is core's own
- * name with spaces in it, and this is the only place that makes one. Core 6.27 is to give the names, and they go here.
- */
-export function nameOf(name: string): string {
-  return name
-    .replaceAll(/([A-Z])/g, " $1")
-    .replaceAll(/[.-]/g, " ")
-    .toLowerCase();
-}
-
-/** The values and arguments whose texts are names of core's too. Any other text is shown as somebody wrote it. */
-const NAMED = new Set(["github.kind", "github.result", "message.senderKind", "senderKind"]);
-
-/** The same at the start of a line. */
-export const titleOf = (name: string) =>
-  nameOf(name).replace(/^./u, (first) => first.toUpperCase());
-
-/** `findThread.youWrote` is "find thread › you wrote". */
-const pathOf = (ref: string) => ref.split(".").map(nameOf).join(" › ");
-
-/** A part of what a step says. */
-export interface Part {
-  /** A `name` stands out, and a `word` only joins the others. */
-  as: "name" | "word" | "value";
-  text: string;
-}
-
-/** One step of a rule, as a line. */
-export interface Line {
-  kind: "Run" | "If" | "Do" | "Stop" | undefined;
-  parts: Part[];
-}
-
-const UNKNOWN = "something that this app doesn’t know";
-
-/** What a step says. Core can have steps that the app doesn't know, and then the line says that. */
-export function lineOf(step: unknown, labels: LabelName[]): Line {
-  const { run, do: act, if: test, stop, args } = fields(step);
-  const takes = Object.entries(fields(args)).flatMap(([name, value], nth): Part[] => [
-    { as: "word", text: `${nth > 0 ? ", " : " "}${nameOf(name)}: ` },
-    { as: "value", text: valueOf(value, name, labels) },
-  ]);
-  if (typeof run === "string") {
-    return { kind: "Run", parts: [{ as: "name", text: titleOf(run) }, ...takes] };
-  }
-  if (typeof act === "string") {
-    return { kind: "Do", parts: [{ as: "name", text: titleOf(act) }, ...takes] };
-  }
-  if (stop === true) {
-    return { kind: "Stop", parts: [{ as: "value", text: "No rule below it in this list runs" }] };
-  }
-  const asks: unknown[] = Array.isArray(test) ? test : [];
-  const [ref, how, values = []] = asks;
-  if (typeof ref === "string" && typeof how === "string" && Array.isArray(values)) {
-    return {
-      kind: "If",
-      parts: [
-        { as: "name", text: pathOf(ref) },
-        { as: "word", text: ` ${nameOf(how)}${values.length > 0 ? " " : ""}` },
-        ...values.flatMap((value: unknown, nth): Part[] => [
-          ...(nth > 0 ? [{ as: "word" as const, text: " or " }] : []),
-          { as: "name", text: valueOf(value, ref, labels) },
-        ]),
-      ],
-    };
-  }
-  return { kind: undefined, parts: [{ as: "value", text: `A step with ${UNKNOWN}` }] };
-}
-
-/** What is given to an argument, or compared with a value. `of` is which one. */
-function valueOf(value: unknown, of: string, labels: LabelName[]): string {
-  if (typeof value === "string") {
-    return NAMED.has(of) ? nameOf(value) : value === "" ? "(empty)" : value;
-  }
-  if (typeof value === "boolean") {
-    return value ? "yes" : "no";
-  }
-  if (typeof value === "number") {
-    return String(value);
-  }
-  const { ref, id } = fields(value);
-  if (typeof ref === "string") {
-    return pathOf(ref);
-  }
-  return typeof id === "string" ? pickedName(id, labels) : UNKNOWN;
-}
-
-/** What somebody picked for a rule. An ID means nothing to people, so one that has no name isn't shown. */
-function pickedName(id: string, labels: LabelName[]): string {
-  if (id === "new") {
-    return "new thread";
-  }
-  if (id === FLAGGED.id) {
-    return FLAGGED.name;
-  }
-  if (id === "day") {
-    // Core has the place, and the app doesn't show it yet.
-    return "A day";
-  }
-  if (isOwnLabel(id)) {
-    return labels.find((label) => label.id === id)?.name ?? "a label that isn’t there";
-  }
-  // The ID of a thread is long, and nothing says what the thread is about.
-  return placeName(id) ?? (/^[a-z0-9]{26}$/.test(id) ? "one certain thread" : UNKNOWN);
-}
-
-/** Why a rule doesn't run, by what core calls it. */
-export const saysProblem = (problem: string) =>
-  problem === "labelDeleted"
-    ? "Uses a label that was deleted, so it doesn’t run"
-    : "Something is wrong with this rule, so it doesn’t run";
-
-function fields(value: unknown): Record<string, unknown> {
-  return typeof value === "object" && value !== null ? { ...value } : {};
 }

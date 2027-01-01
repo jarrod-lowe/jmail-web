@@ -57,7 +57,7 @@ import {
 import { type Live, openLive } from "./live";
 import { type Browser, type Login, LoginEnded, openLogin } from "./login";
 import { createPace } from "./pace";
-import { openRules, type RulesSeen, type Spot, type Way } from "./rules";
+import { openRules, type RuleNames, type RulesSeen, type Spot, type Way } from "./rules";
 import { loadSettings } from "./settings";
 import { rulesOn } from "./which";
 
@@ -122,6 +122,8 @@ export interface LoggedIn {
   thread: OpenThread | undefined;
   /** The page of the rules, if it shows in place of the list. */
   rules: RulesAddress | undefined;
+  /** What core calls all that a rule is made of, for that page. */
+  ruleNames: RuleNames;
   /** The open thread as it is now, once core has given it. */
   opened: Thread | undefined;
   /** Its messages that show as unread, by their IDs. A new one that isn't in sight yet mostly doesn't. */
@@ -311,6 +313,8 @@ export function createSession(page: Document, browser: Browser): Session {
   const labels = openLabels(changes.tick);
   const rules = openRules(
     () => jmail?.core,
+    // The app has words in one language so far, and the names are to be in the same.
+    page.documentElement.lang || "en",
     redraw,
     (error) => endIfRefused(error, turns.screen),
   );
@@ -357,6 +361,7 @@ export function createSession(page: Document, browser: Browser): Session {
     const { given, asked, counted, lists, list, thread } = next;
     return {
       ...next,
+      ruleNames: rules.names(),
       accounts: given.map(({ id, name, counts, inbox, labels: named }) => {
         // An account that is new has no earlier counts.
         const base = counted.given.find((one) => one.id === id);
@@ -680,6 +685,7 @@ export function createSession(page: Document, browser: Browser): Session {
           onLabels: undefined,
           thread: undefined,
           rules: undefined,
+          ruleNames: "loading",
           opened: undefined,
           unread: new Set(),
         };
@@ -817,10 +823,10 @@ export function createSession(page: Document, browser: Browser): Session {
     void getRules();
   }
 
-  /** Gets the rules, if their page shows. Core doesn't say when they change. */
+  /** Gets the rules and the names in them, if their page shows. Core doesn't say when they change. */
   async function getRules(): Promise<void> {
     if (screen.name === "loggedIn" && screen.rules) {
-      await Promise.all(screen.given.map(({ id }) => rules.load(id)));
+      await Promise.all([rules.loadNames(), ...screen.given.map(({ id }) => rules.load(id))]);
     }
   }
 

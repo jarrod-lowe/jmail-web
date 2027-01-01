@@ -1,5 +1,5 @@
 // Made by openapi-typescript 7.13.0 from api/openapi.yaml in jmail-core, at commit
-// 0d32a883a9277c09f62baf416b8c2a7e596727a5.
+// 359894f4d4815469173cb4c2cda3acdf220d6314.
 // docs/ARCHITECTURE.md says how to make it again.
 
 /**
@@ -94,6 +94,33 @@ export interface paths {
      *     Any login may ask, also one with no account.
      */
     get: operations["listDefaultRules"];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/v1/rule-parts": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * Lists what a rule can be made of, with names in one language
+     * @description This is for an editor of rules, which needs no lists of its own. It has the events, modules, actions, comparisons and kinds
+     *     of value, and core checks a rule with the same lists when it is saved. It is the same for everyone, and only a release
+     *     changes it. Names come in the language that is asked for, and are filled as those of `words` are.
+     *
+     *     A client may keep the reply, and has to ask whether it is still current before each use. A request with the `ETag` of the
+     *     reply that it has, in `If-None-Match`, gets a 304 if so. A browser does that by itself. Startup gives the `version` too.
+     *
+     *     Any login may ask, also one with no account.
+     */
+    get: operations["listRuleParts"];
     put?: never;
     post?: never;
     delete?: never;
@@ -219,12 +246,16 @@ export interface paths {
     get?: never;
     put?: never;
     /**
-     * Moves threads, marks them read or unread, and puts labels on them
-     * @description Each thread has at least one of `place`, to move it there, `read`, `putOn` and `takeOff`. The reply gives each one as
-     *     it is now, which may not be as asked.
+     * Moves threads, marks them read or unread, puts labels on them, and puts them off until a day
+     * @description Each thread has at least one of `place`, to move it there, `read`, `putOn`, `takeOff`, `timer`, and `clearTimer` that is
+     *     true. The reply gives each one as it is now, which may not be as asked.
      *
      *     A thread is in one place at a time. To undo a move, move it back to where it was, which is `from` in its new place's
-     *     label. A thread that is in the place already stays as it is.
+     *     label, with the `timer` that it had. A thread that is in the place already stays there.
+     *
+     *     A thread in any place can have a timer, which is a day. Moving a thread to another place clears its timer, whoever moves
+     *     it, unless the same change sets one. A new message clears it only if a rule then moves the thread. A thread can't be moved
+     *     to `day` without a timer. Nothing happens yet when the day comes.
      *
      *     A thread is unread if any message that came in to it is. Marking it read marks every message that the client had, as
      *     `arrived` says, and those that came later stay as they are. So the thread stays unread if one of them is. Marking it
@@ -935,6 +966,7 @@ export interface components {
       types: components["schemas"]["MessageType"][];
       words: components["schemas"]["WordsVersion"];
       defaultRules: components["schemas"]["DefaultRulesVersion"];
+      ruleParts: components["schemas"]["RulePartsVersion"];
     };
     /** @description The person that the caller's login belongs to */
     User: {
@@ -945,6 +977,20 @@ export interface components {
        * @example Sam Sample
        */
       name: string;
+    };
+    /** @description When a thread is to come back, and where to. Nothing brings one back yet */
+    Timer: {
+      /**
+       * Format: date
+       * @description The day, in the account's time zone. It may have passed
+       * @example 2027-01-08
+       */
+      day: string;
+      /**
+       * @description The ID of the place that it then goes to
+       * @example now
+       */
+      next: string;
     };
     /**
      * @description A place that threads can be in. Its name is in the words, as `label.` and its ID. There may be new ones. `icon`, `tab`
@@ -975,7 +1021,8 @@ export interface components {
        */
       order: number;
       /**
-       * @description Whether a person can move a thread there yet
+       * @description Whether to offer a person to move threads there. It is false for `day` for now, as nothing brings threads back from
+       *     it yet
        * @example true
        */
       canMoveTo: boolean;
@@ -1382,6 +1429,367 @@ export interface components {
        */
       rules: components["schemas"]["Rule"][];
     };
+    /** @description What a client needs to know of what a rule can be made of before it asks for that */
+    RulePartsVersion: {
+      version: components["schemas"]["RulePartsStamp"];
+    };
+    /**
+     * @description It changes whenever anything that a rule can be made of does, or its name in any language. Only compare it
+     * @example ba7816bf8f01cfea
+     */
+    RulePartsStamp: string;
+    /**
+     * @description What a rule can be made of. Each part has an `id`, or a `key` or `value`, which is what a rule is written with, and a
+     *     `name` to show
+     */
+    RuleParts: {
+      /**
+       * @description The language that was asked for, as it was written. A name may be in English all the same
+       * @example mi
+       */
+      lang: string;
+      version: components["schemas"]["RulePartsStamp"];
+      /**
+       * @description What a step can be
+       * @example [
+       *       {
+       *         "id": "run",
+       *         "name": "Run"
+       *       }
+       *     ]
+       */
+      steps: components["schemas"]["RulePartName"][];
+      trigger: components["schemas"]["RulePartName"];
+      /**
+       * @description What a rule can run on
+       * @example [
+       *       {
+       *         "id": "message.arrives",
+       *         "name": "Message arrives",
+       *         "about": "A new message came in.",
+       *         "gives": [],
+       *         "modules": [
+       *           "message"
+       *         ],
+       *         "actions": [
+       *           "joinThread"
+       *         ]
+       *       }
+       *     ]
+       */
+      events: components["schemas"]["RuleEvent"][];
+      /**
+       * @description What a `run` can ask, for any event
+       * @example [
+       *       {
+       *         "id": "thread",
+       *         "name": "Thread",
+       *         "about": "Looks at a thread.",
+       *         "takes": [
+       *           {
+       *             "key": "thread",
+       *             "name": "thread",
+       *             "kind": "thread",
+       *             "needed": true
+       *           }
+       *         ],
+       *         "needsAny": false,
+       *         "gives": []
+       *       }
+       *     ]
+       */
+      modules: components["schemas"]["RulePart"][];
+      /**
+       * @description What a `do` can do, for any event
+       * @example [
+       *       {
+       *         "id": "moveThread",
+       *         "name": "Move thread",
+       *         "about": "Moves a thread.",
+       *         "takes": [
+       *           {
+       *             "key": "place",
+       *             "name": "place",
+       *             "kind": "placeToMoveTo",
+       *             "needed": true
+       *           }
+       *         ],
+       *         "needsAny": false,
+       *         "gives": []
+       *       }
+       *     ]
+       */
+      actions: components["schemas"]["RulePart"][];
+      /**
+       * @description How an `if` can compare a value. The kind of the value says which of them it can have
+       * @example [
+       *       {
+       *         "id": "is",
+       *         "name": "is",
+       *         "takesValues": true
+       *       }
+       *     ]
+       */
+      comparisons: components["schemas"]["RuleComparison"][];
+      /**
+       * @description What can be done with each kind of value. Every `kind` in this reply is one of them
+       * @example [
+       *       {
+       *         "kind": "number",
+       *         "compare": [
+       *           "is",
+       *           "atLeast",
+       *           "exists"
+       *         ],
+       *         "written": {
+       *           "as": "number"
+       *         },
+       *         "refs": [
+       *           "number"
+       *         ]
+       *       }
+       *     ]
+       */
+      kinds: components["schemas"]["RuleKind"][];
+      limits: components["schemas"]["RuleLimits"];
+    };
+    /**
+     * @description Plain text in the language that was asked for, and never HTML
+     * @example Move thread
+     */
+    RulePhrase: string;
+    /**
+     * @description Something that a rule is written with, and its name. As `trigger`, it is what the values of an event have in front, as in
+     *     `trigger.message`. Those that a step gives have the `id` of its module or action there
+     */
+    RulePartName: {
+      /**
+       * @description How it is written in a rule
+       * @example trigger
+       */
+      id: string;
+      name: components["schemas"]["RulePhrase"];
+    };
+    /** @description An event that rules run on */
+    RuleEvent: {
+      id: components["schemas"]["RuleTrigger"];
+      name: components["schemas"]["RulePhrase"];
+      about: components["schemas"]["RulePhrase"];
+      /**
+       * @description The values that every step of its rules can use
+       * @example [
+       *       {
+       *         "key": "message",
+       *         "name": "message",
+       *         "about": "The message that arrived.",
+       *         "kind": "message"
+       *       }
+       *     ]
+       */
+      gives: components["schemas"]["RuleValue"][];
+      /**
+       * @description The `id` of each module that its rules can run. Any other is refused
+       * @example [
+       *       "message",
+       *       "thread"
+       *     ]
+       */
+      modules: string[];
+      /**
+       * @description The `id` of each action that its rules can take, and no other
+       * @example [
+       *       "joinThread",
+       *       "moveThread"
+       *     ]
+       */
+      actions: string[];
+    };
+    /** @description A module or an action, which a step names */
+    RulePart: {
+      /**
+       * @description The name that a step has in `run` or `do`
+       * @example moveThread
+       */
+      id: string;
+      name: components["schemas"]["RulePhrase"];
+      about: components["schemas"]["RulePhrase"];
+      /**
+       * @description Its arguments, which a step has in `args`
+       * @example [
+       *       {
+       *         "key": "thread",
+       *         "name": "thread",
+       *         "kind": "thread",
+       *         "needed": true
+       *       }
+       *     ]
+       */
+      takes: components["schemas"]["RuleArgument"][];
+      /**
+       * @description Whether a step has to have at least one of the arguments that aren't `needed`
+       * @example false
+       */
+      needsAny: boolean;
+      /**
+       * @description The values that the steps below it in the same rule can use. Any of them can be missing when the rule runs
+       * @example [
+       *       {
+       *         "key": "subject",
+       *         "name": "subject",
+       *         "about": "Its subject, which can be empty.",
+       *         "kind": "text"
+       *       }
+       *     ]
+       */
+      gives: components["schemas"]["RuleValue"][];
+    };
+    /** @description Something that a module or an action takes */
+    RuleArgument: {
+      /**
+       * @description Its name in `args`
+       * @example thread
+       */
+      key: string;
+      name: components["schemas"]["RulePhrase"];
+      kind: components["schemas"]["RuleKindName"];
+      values?: components["schemas"]["RuleChoices"];
+      /**
+       * @description Whether a step always has to have it
+       * @example true
+       */
+      needed: boolean;
+    };
+    /** @description Something that an event, a module or an action gives */
+    RuleValue: {
+      /**
+       * @description Its name after the dot, as `subject` is in `message.subject`
+       * @example subject
+       */
+      key: string;
+      name: components["schemas"]["RulePhrase"];
+      about: components["schemas"]["RulePhrase"];
+      kind: components["schemas"]["RuleKindName"];
+      values?: components["schemas"]["RuleChoices"];
+    };
+    /**
+     * @description All that it can be. Only a `choice` has them
+     * @example [
+     *       {
+     *         "value": "merged",
+     *         "name": "merged"
+     *       }
+     *     ]
+     */
+    RuleChoices: components["schemas"]["RuleChoice"][];
+    /** @description One of a few texts */
+    RuleChoice: {
+      /**
+       * @description The text that a rule has
+       * @example failedAtStartup
+       */
+      value: string;
+      name: components["schemas"]["RulePhrase"];
+    };
+    /** @description A way to compare a value */
+    RuleComparison: {
+      id: components["schemas"]["RuleComparisonName"];
+      name: components["schemas"]["RulePhrase"];
+      /**
+       * @description Whether the `if` has a list of values to compare with. If not, it has no list
+       * @example true
+       */
+      takesValues: boolean;
+    };
+    /**
+     * @description How a comparison is written in an `if`
+     * @example startsWith
+     */
+    RuleComparisonName: string;
+    /**
+     * @description What sort of thing it is, which `kinds` has more of
+     * @example thread
+     */
+    RuleKindName: string;
+    /** @description What can be done with a value of one kind. New kinds may come, and say here how to offer them */
+    RuleKind: {
+      kind: components["schemas"]["RuleKindName"];
+      /** @description Only for a list. What each of it is, which is also the kind of value that an `if` compares it with */
+      listOf?: components["schemas"]["RuleKindName"];
+      /**
+       * @description The comparisons that an `if` can make with it. An argument's kind that no value has, has none
+       * @example [
+       *       "is",
+       *       "isNot",
+       *       "exists",
+       *       "missing"
+       *     ]
+       */
+      compare: components["schemas"]["RuleComparisonName"][];
+      written?: components["schemas"]["RuleWritten"];
+      /**
+       * @description The kinds of value from above that fit where this kind is wanted, as `ref`. A `choice` fits only if the one that is wanted
+       *     has all its `values`
+       * @example [
+       *       "thread"
+       *     ]
+       */
+      refs: components["schemas"]["RuleKindName"][];
+    };
+    /** @description How a person can enter one. A kind with none can only be a value from above */
+    RuleWritten: {
+      /**
+       * @description `text`, `number`, `yesNo`, which is `true` or `false`, or `choice`, which is one of its `values`. With `id` it is an
+       *     object, such as `{ "id": "inbox" }`. There may be new ones
+       * @example id
+       */
+      as: string;
+      /**
+       * @description Those that every account has, for `id`
+       * @example [
+       *       {
+       *         "id": "inbox",
+       *         "name": "Sweep"
+       *       }
+       *     ]
+       */
+      ids?: components["schemas"]["RulePartName"][];
+      /**
+       * @description Whose ID it can also be, if any, of those that the account has itself. It is `thread` or `label`, and there may be new ones
+       * @example label
+       */
+      of?: string;
+      /** @description The name of `true`, for `yesNo` */
+      yes?: components["schemas"]["RulePhrase"];
+      /** @description The name of `false`, for `yesNo` */
+      no?: components["schemas"]["RulePhrase"];
+    };
+    /** @description How much a rule can have. Names and descriptions have limits of their own */
+    RuleLimits: {
+      /**
+       * Format: int64
+       * @description Steps in a rule
+       * @example 20
+       */
+      steps: number;
+      /**
+       * Format: int64
+       * @description Values in the list of an `if`
+       * @example 20
+       */
+      values: number;
+      /**
+       * Format: int64
+       * @description Characters in a text that is written in a step
+       * @example 500
+       */
+      text: number;
+      /**
+       * Format: int64
+       * @description Bytes in the whole rule as JSON, less `position`
+       * @example 10000
+       */
+      bytes: number;
+    };
     /** @description What a client needs to know of the default rules before it asks for them */
     DefaultRulesVersion: {
       version: components["schemas"]["DefaultRulesStamp"];
@@ -1645,6 +2053,7 @@ export interface components {
        *     ]
        */
       labels: components["schemas"]["ThreadLabel"][];
+      timer?: components["schemas"]["Timer"];
     };
     /** @description A label that is on a thread, and how it got there */
     ThreadLabel: {
@@ -2016,7 +2425,7 @@ export interface components {
        */
       threads: components["schemas"]["ThreadChange"][];
     };
-    /** @description A change to one thread. It has at least one of `place`, `read`, `putOn` and `takeOff` */
+    /** @description A change to one thread. It has at least one of `place`, `read`, `putOn`, `takeOff`, `timer`, and `clearTimer` that is true */
     ThreadChange: {
       /**
        * @description The thread to change
@@ -2024,8 +2433,8 @@ export interface components {
        */
       id: string;
       /**
-       * @description The ID of the place to move it to: `inbox`, `now`, `listen`, `desk`, `think`, `archive`, `trash` or `spam`. Startup
-       *     says which there are, and that nothing can be moved to `day` yet
+       * @description The ID of the place to move it to: `inbox`, `now`, `listen`, `desk`, `think`, `day`, `archive`, `trash` or `spam`.
+       *     Startup says which there are. `day` needs a `timer` too
        * @example archive
        */
       place?: string;
@@ -2058,6 +2467,22 @@ export interface components {
        *     ]
        */
       takeOff?: components["schemas"]["LabelOnThread"][];
+      timer?: components["schemas"]["NewTimer"];
+      /**
+       * @description Whether to clear its timer. It can't be true with a `timer`. Without a timer, nothing changes
+       * @example true
+       */
+      clearTimer?: boolean;
+    };
+    /** @description Sets the thread's timer, in place of any that it has. When the day comes, the thread goes to `now` */
+    NewTimer: {
+      /**
+       * Format: date
+       * @description The day, in the account's time zone, at most 400 days ahead. It can be one that has passed, such as when an undo is
+       *     late
+       * @example 2027-01-08
+       */
+      day: string;
     };
     /**
      * @description The ID of a label that a person can put on a thread
@@ -2733,7 +3158,7 @@ export interface components {
        *     - `tooLong` and `tooMany`: it is over a limit
        *     - `reserved`: the ID means something else to core, and `taken`: another rule has it
        *     - `unknownEvent`: no rules run on that event yet
-       *     - `unknownModule`, `unknownAction`, `unknownComparison`: there is none of that name
+       *     - `unknownModule`, `unknownAction`, `unknownComparison`: there is none of that name, or rules for that event can't use it
        *     - `unknownArgument`: the module or the action doesn't take it
        *     - `unknownValue`: no step above gives a value of that name, and nor does the event
        *     - `wrongKind`: a value of that kind can't be there, or can't be compared like that
@@ -2962,6 +3387,16 @@ export interface components {
   requestBodies: never;
   headers: {
     /**
+     * @description Which version of the reply it is. Only compare it
+     * @example "ba7816bf8f01cfea"
+     */
+    ETag: string;
+    /**
+     * @description The caller may keep the reply, and asks whether it is current before using it again
+     * @example private, no-cache
+     */
+    AskAgain: "private, no-cache";
+    /**
      * @description The reply says what is in somebody's mail, so nothing on the way may keep it
      * @example no-store
      */
@@ -3080,6 +3515,54 @@ export interface operations {
         content: {
           "application/json": components["schemas"]["DefaultRules"];
         };
+      };
+      400: components["responses"]["InvalidRequest"];
+      401: components["responses"]["NoLogin"];
+      403: components["responses"]["Forbidden"];
+      429: components["responses"]["TooMany"];
+      500: components["responses"]["Failed"];
+    };
+  };
+  listRuleParts: {
+    parameters: {
+      query: {
+        /**
+         * @description The language of the names, as a tag of BCP 47. Capital letters make no difference
+         * @example mi
+         */
+        lang: string;
+      };
+      header?: {
+        /**
+         * @description The `ETag` of a reply for this language that the client has, or a list of some
+         * @example "ba7816bf8f01cfea"
+         */
+        "If-None-Match"?: string;
+      };
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description What a rule can be made of */
+      200: {
+        headers: {
+          ETag: components["headers"]["ETag"];
+          "Cache-Control": components["headers"]["AskAgain"];
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["RuleParts"];
+        };
+      };
+      /** @description The client has the current one */
+      304: {
+        headers: {
+          ETag: components["headers"]["ETag"];
+          "Cache-Control": components["headers"]["AskAgain"];
+          [name: string]: unknown;
+        };
+        content?: never;
       };
       400: components["responses"]["InvalidRequest"];
       401: components["responses"]["NoLogin"];

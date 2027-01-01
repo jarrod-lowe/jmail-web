@@ -132,15 +132,18 @@ on core's API, which needs no login. `web` is this client's name there. Any othe
 - **Core keeps nothing of a deleted rule,** so "Undo" makes it again, beside the rules that were around it. If core has a newer
   version of the default rule that it was a copy of, it comes back as a rule of the user's own. If the undo fails, it can be
   pressed again.
-- **The words come from the steps alone.** `nameOf` in `src/rules.ts` is the only place that makes a name of core's into words.
-  Core 6.27 is to give the names, and then they go there.
+- **The words come from the steps alone,** and every name in them from core: modules, values, actions, comparisons, events,
+  places, "yes" and "no". `GET /v1/rule-parts` gives them in the language that the app asks for, which is that of its page. So far
+  that is English. `src/words.ts` puts them together. This supersedes "the app puts spaces in core's names" (2027-01-01).
+- **The names are asked for with the rules,** each time. The browser keeps them, and core then only says that they are still
+  current. Until they come, or if they don't, the rules show and can be changed all the same. Only the steps are missing.
+- **The tests and the stand-in use what core really gave,** in `src/rule-parts.sample.json`.
 - **Which rule did something to an open thread** comes from the thread's labels, each of which says who put it on. That is in
   `src/which.tsx`. The app gets the rules only if such a line needs a name, once each time that a thread is opened, and again if
   a rule turns up that it hasn't asked about. Without them the line says "a rule", and nothing else changes.
 - **What is being read stays where it is when those lines change.** Most browsers see to that themselves, and for the others the app
   scrolls.
-- **An ID is never shown.** A label or a place has its name in the app, and for what has none the page says so. So it also does
-  of a step that the app doesn't know.
+- **An ID is never shown.** For a label that isn't there, or anything that core gives no name for, the page says so.
 
 ### Batches of Sweep
 

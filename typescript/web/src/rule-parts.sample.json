@@ -1,0 +1,430 @@
+{
+  "lang": "en",
+  "version": "154cc15b76b24257",
+  "steps": [
+    { "id": "run", "name": "Run" },
+    { "id": "if", "name": "If" },
+    { "id": "do", "name": "Do" },
+    { "id": "stop", "name": "Stop" }
+  ],
+  "trigger": { "id": "trigger", "name": "trigger" },
+  "events": [
+    {
+      "id": "message.arrives",
+      "name": "Message arrives",
+      "about": "A new message came in.",
+      "gives": [
+        {
+          "key": "message",
+          "name": "message",
+          "about": "The message that arrived.",
+          "kind": "message"
+        }
+      ],
+      "modules": ["message", "findThread", "thread", "github"],
+      "actions": ["joinThread", "moveThread", "labelThread", "unlabelThread", "setMessage"]
+    }
+  ],
+  "modules": [
+    {
+      "id": "message",
+      "name": "Message",
+      "about": "Looks at the message: who it is from and to, its subject, and where it is now.",
+      "takes": [{ "key": "message", "name": "message", "kind": "message", "needed": true }],
+      "needsAny": false,
+      "gives": [
+        {
+          "key": "incoming",
+          "name": "incoming",
+          "about": "Whether somebody sent it to you. It isn't if you wrote it.",
+          "kind": "yesNo"
+        },
+        {
+          "key": "suspect",
+          "name": "suspect",
+          "about": "Whether the sender's own domain says to refuse it. Missing if that isn't known.",
+          "kind": "yesNo"
+        },
+        {
+          "key": "automatic",
+          "name": "automatic",
+          "about": "Whether a machine sent it by itself, such as an out-of-office reply. Missing if that isn't known.",
+          "kind": "yesNo"
+        },
+        {
+          "key": "senderKind",
+          "name": "sender kind",
+          "about": "What kind of sender it is from, as a rule above or the message itself said.",
+          "kind": "choice",
+          "values": [
+            { "value": "person", "name": "person" },
+            { "value": "organisation", "name": "organisation" },
+            { "value": "bulk", "name": "bulk" },
+            { "value": "notification", "name": "notification" },
+            { "value": "unknown", "name": "unknown" }
+          ]
+        },
+        {
+          "key": "subject",
+          "name": "subject",
+          "about": "Its subject, which can be empty.",
+          "kind": "text"
+        },
+        {
+          "key": "from",
+          "name": "from",
+          "about": "The sender's address. Missing unless it is proven who sent it.",
+          "kind": "text"
+        },
+        {
+          "key": "domains",
+          "name": "domains",
+          "about": "The domain of the sender's address, and those above it that have the same owner. Missing unless it is proven who sent it.",
+          "kind": "texts"
+        },
+        {
+          "key": "claimedFrom",
+          "name": "claimed from",
+          "about": "The address that the message says it is from, even if that isn't proven.",
+          "kind": "text"
+        },
+        {
+          "key": "claimedDomains",
+          "name": "claimed domains",
+          "about": "The domain of the address that it says it is from, and those above it that have the same owner, even if that isn't proven.",
+          "kind": "texts"
+        },
+        {
+          "key": "to",
+          "name": "to",
+          "about": "Every address that it was sent to, copies too.",
+          "kind": "texts"
+        },
+        {
+          "key": "toCount",
+          "name": "to count",
+          "about": "How many addresses it was sent to.",
+          "kind": "number"
+        },
+        {
+          "key": "thread",
+          "name": "thread",
+          "about": "The thread that it is in. Missing until a rule has joined it to one.",
+          "kind": "thread"
+        }
+      ]
+    },
+    {
+      "id": "findThread",
+      "name": "Find thread",
+      "about": "Looks for the thread that the message belongs in, by what it answers.",
+      "takes": [{ "key": "message", "name": "message", "kind": "message", "needed": true }],
+      "needsAny": false,
+      "gives": [
+        {
+          "key": "thread",
+          "name": "thread",
+          "about": "The thread that it answers, or else a new one.",
+          "kind": "thread"
+        },
+        {
+          "key": "inSpam",
+          "name": "in spam",
+          "about": "The thread in Spam that it answers. Missing if there is none.",
+          "kind": "thread"
+        },
+        {
+          "key": "youWrote",
+          "name": "you wrote",
+          "about": "Whether you have written in the thread that it answers.",
+          "kind": "yesNo"
+        }
+      ]
+    },
+    {
+      "id": "thread",
+      "name": "Thread",
+      "about": "Looks at a thread as it is now, with what the rules above did to it.",
+      "takes": [{ "key": "thread", "name": "thread", "kind": "thread", "needed": true }],
+      "needsAny": false,
+      "gives": [
+        {
+          "key": "id",
+          "name": "ID",
+          "about": "The thread itself, to compare with another.",
+          "kind": "thread"
+        },
+        {
+          "key": "place",
+          "name": "place",
+          "about": "Where the thread is. Missing until a new one has been given a place.",
+          "kind": "place"
+        },
+        { "key": "labels", "name": "labels", "about": "The labels on it.", "kind": "labels" },
+        {
+          "key": "hasUnread",
+          "name": "has unread",
+          "about": "Whether anything in it is unread, not counting this message.",
+          "kind": "yesNo"
+        },
+        {
+          "key": "onlyFrom",
+          "name": "only from",
+          "about": "The one address that all its mail is from, not counting this message. Missing if there are several, or if any of it is unproven.",
+          "kind": "text"
+        }
+      ]
+    },
+    {
+      "id": "github",
+      "name": "GitHub",
+      "about": "Reads an email from GitHub. Check first that it is from there, as this doesn't.",
+      "takes": [{ "key": "message", "name": "message", "kind": "message", "needed": true }],
+      "needsAny": false,
+      "gives": [
+        {
+          "key": "kind",
+          "name": "kind",
+          "about": "What the email is about.",
+          "kind": "choice",
+          "values": [
+            { "value": "build", "name": "build" },
+            { "value": "pullRequest", "name": "pull request" },
+            { "value": "issue", "name": "issue" }
+          ]
+        },
+        {
+          "key": "result",
+          "name": "result",
+          "about": "How that ended. Missing if it is still going.",
+          "kind": "choice",
+          "values": [
+            { "value": "failed", "name": "failed" },
+            { "value": "cancelled", "name": "cancelled" },
+            { "value": "failedAtStartup", "name": "failed at startup" },
+            { "value": "merged", "name": "merged" },
+            { "value": "closed", "name": "closed" }
+          ]
+        },
+        {
+          "key": "repo",
+          "name": "repo",
+          "about": "The repository, with its owner, such as somebody/something.",
+          "kind": "text"
+        },
+        {
+          "key": "workflow",
+          "name": "workflow",
+          "about": "The name of the workflow that ran, for a build.",
+          "kind": "text"
+        },
+        {
+          "key": "branch",
+          "name": "branch",
+          "about": "The branch that a build ran on. Missing for the build of a pull request.",
+          "kind": "text"
+        },
+        {
+          "key": "about",
+          "name": "about",
+          "about": "The build, pull request or issue, with its link, to set on the message.",
+          "kind": "about"
+        }
+      ]
+    }
+  ],
+  "actions": [
+    {
+      "id": "joinThread",
+      "name": "Join thread",
+      "about": "Puts the message in a thread, if no rule above did. If the thread is gone, it does nothing.",
+      "takes": [
+        { "key": "message", "name": "message", "kind": "message", "needed": true },
+        { "key": "thread", "name": "thread", "kind": "threadToJoin", "needed": true }
+      ],
+      "needsAny": false,
+      "gives": [
+        {
+          "key": "thread",
+          "name": "thread",
+          "about": "The thread that the message is in now.",
+          "kind": "thread"
+        }
+      ]
+    },
+    {
+      "id": "moveThread",
+      "name": "Move thread",
+      "about": "Moves the message's thread to a place, if no rule above did.",
+      "takes": [
+        { "key": "thread", "name": "thread", "kind": "thread", "needed": true },
+        { "key": "place", "name": "place", "kind": "placeToMoveTo", "needed": true }
+      ],
+      "needsAny": false,
+      "gives": []
+    },
+    {
+      "id": "labelThread",
+      "name": "Label thread",
+      "about": "Puts a label on the message's thread, unless you took that label off yourself.",
+      "takes": [
+        { "key": "thread", "name": "thread", "kind": "thread", "needed": true },
+        { "key": "label", "name": "label", "kind": "label", "needed": true }
+      ],
+      "needsAny": false,
+      "gives": []
+    },
+    {
+      "id": "unlabelThread",
+      "name": "Unlabel thread",
+      "about": "Takes a label off the message's thread, unless you put it on yourself.",
+      "takes": [
+        { "key": "thread", "name": "thread", "kind": "thread", "needed": true },
+        { "key": "label", "name": "label", "kind": "label", "needed": true }
+      ],
+      "needsAny": false,
+      "gives": []
+    },
+    {
+      "id": "setMessage",
+      "name": "Set message",
+      "about": "Marks the message as read or unread, or says what kind of sender it is from or what it is about.",
+      "takes": [
+        { "key": "message", "name": "message", "kind": "message", "needed": true },
+        { "key": "read", "name": "read", "kind": "yesNo", "needed": false },
+        {
+          "key": "senderKind",
+          "name": "sender kind",
+          "kind": "choice",
+          "values": [
+            { "value": "person", "name": "person" },
+            { "value": "organisation", "name": "organisation" },
+            { "value": "bulk", "name": "bulk" },
+            { "value": "notification", "name": "notification" },
+            { "value": "unknown", "name": "unknown" }
+          ],
+          "needed": false
+        },
+        { "key": "about", "name": "about", "kind": "about", "needed": false }
+      ],
+      "needsAny": true,
+      "gives": []
+    }
+  ],
+  "comparisons": [
+    { "id": "is", "name": "is", "takesValues": true },
+    { "id": "isNot", "name": "is not", "takesValues": true },
+    { "id": "contains", "name": "contains", "takesValues": true },
+    { "id": "containsNot", "name": "contains not", "takesValues": true },
+    { "id": "startsWith", "name": "starts with", "takesValues": true },
+    { "id": "endsWith", "name": "ends with", "takesValues": true },
+    { "id": "atLeast", "name": "at least", "takesValues": true },
+    { "id": "exists", "name": "exists", "takesValues": false },
+    { "id": "missing", "name": "missing", "takesValues": false }
+  ],
+  "kinds": [
+    { "kind": "message", "compare": ["is", "isNot", "exists", "missing"], "refs": ["message"] },
+    {
+      "kind": "thread",
+      "compare": ["is", "isNot", "exists", "missing"],
+      "written": { "as": "id", "of": "thread" },
+      "refs": ["thread"]
+    },
+    {
+      "kind": "threadToJoin",
+      "compare": [],
+      "written": { "as": "id", "ids": [{ "id": "new", "name": "New thread" }], "of": "thread" },
+      "refs": ["thread"]
+    },
+    {
+      "kind": "place",
+      "compare": ["is", "isNot", "exists", "missing"],
+      "written": {
+        "as": "id",
+        "ids": [
+          { "id": "inbox", "name": "Sweep" },
+          { "id": "now", "name": "Now" },
+          { "id": "listen", "name": "Listen" },
+          { "id": "desk", "name": "Desk" },
+          { "id": "think", "name": "Think" },
+          { "id": "day", "name": "Day" },
+          { "id": "archive", "name": "Archive" },
+          { "id": "trash", "name": "Trash" },
+          { "id": "spam", "name": "Spam" }
+        ]
+      },
+      "refs": ["place"]
+    },
+    {
+      "kind": "placeToMoveTo",
+      "compare": [],
+      "written": {
+        "as": "id",
+        "ids": [
+          { "id": "inbox", "name": "Sweep" },
+          { "id": "now", "name": "Now" },
+          { "id": "listen", "name": "Listen" },
+          { "id": "desk", "name": "Desk" },
+          { "id": "think", "name": "Think" },
+          { "id": "archive", "name": "Archive" },
+          { "id": "trash", "name": "Trash" },
+          { "id": "spam", "name": "Spam" }
+        ]
+      },
+      "refs": []
+    },
+    {
+      "kind": "label",
+      "compare": [],
+      "written": { "as": "id", "ids": [{ "id": "flagged", "name": "Flagged" }], "of": "label" },
+      "refs": ["label"]
+    },
+    {
+      "kind": "labels",
+      "listOf": "label",
+      "compare": ["contains", "containsNot", "exists", "missing"],
+      "refs": ["labels"]
+    },
+    {
+      "kind": "text",
+      "compare": [
+        "is",
+        "isNot",
+        "contains",
+        "containsNot",
+        "startsWith",
+        "endsWith",
+        "exists",
+        "missing"
+      ],
+      "written": { "as": "text" },
+      "refs": ["text"]
+    },
+    {
+      "kind": "texts",
+      "listOf": "text",
+      "compare": ["contains", "containsNot", "startsWith", "endsWith", "exists", "missing"],
+      "refs": ["texts"]
+    },
+    {
+      "kind": "number",
+      "compare": ["is", "isNot", "atLeast", "exists", "missing"],
+      "written": { "as": "number" },
+      "refs": ["number"]
+    },
+    {
+      "kind": "yesNo",
+      "compare": ["is", "isNot", "exists", "missing"],
+      "written": { "as": "yesNo", "yes": "yes", "no": "no" },
+      "refs": ["yesNo"]
+    },
+    {
+      "kind": "choice",
+      "compare": ["is", "isNot", "exists", "missing"],
+      "written": { "as": "choice" },
+      "refs": ["choice"]
+    },
+    { "kind": "about", "compare": ["exists", "missing"], "refs": ["about"] }
+  ],
+  "limits": { "steps": 20, "values": 20, "text": 500, "bytes": 10000 }
+}

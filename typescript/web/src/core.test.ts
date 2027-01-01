@@ -1,6 +1,6 @@
 import { expect, test, vi } from "vitest";
 import { Busy, NameTaken, NoAccount, NotThere, openCore, TooMany, Wrong } from "./core";
-import { account, API, message, places, thread } from "./fakes";
+import { account, API, message, places, ruleParts, thread } from "./fakes";
 
 const refuse = () => new Response(null, { status: 401 });
 const accounts = [account({ threads: [thread(), thread({ people: [], preview: "" })] })];
@@ -537,6 +537,31 @@ test.each<[string, unknown]>([
   ["a rule from nowhere", { ...RULES, afterEverything: [{ ...RULE, from: {} }] }],
 ])("rules with %s are an error", async (_name, given) => {
   await expect(core(() => Response.json(given)).opened.rules("home")).rejects.toThrow(
+    "isn't as its document says",
+  );
+});
+
+test("what a rule can be made of is asked for in a language, and can have more in it", async () => {
+  const given = { ...ruleParts(), moons: [1], kinds: [{ kind: "moon", phases: 8 }] };
+  const { opened, get } = core(() => Response.json(given));
+  expect(await opened.ruleParts("en-NZ")).toEqual(given);
+  expect(get.mock.calls.map(([address]) => address)).toEqual([`${API}/v1/rule-parts?lang=en-NZ`]);
+});
+
+test.each<[string, object]>([
+  ["no trigger", { trigger: undefined }],
+  ["a kind of step with no name", { steps: [{ id: "run" }] }],
+  ["an event that gives nothing", { events: [{ id: "message.arrives", name: "Message arrives" }] }],
+  ["a module that takes nothing", { modules: [{ id: "message", name: "Message", gives: [] }] }],
+  [
+    "an argument with no name",
+    { actions: [{ id: "a", name: "A", gives: [], takes: [{ key: "b", kind: "text" }] }] },
+  ],
+  ["no comparisons", { comparisons: undefined }],
+  ["a place with no name", { kinds: [{ kind: "place", written: { ids: [{ id: "now" }] } }] }],
+])("names with %s are an error", async (_name, broken) => {
+  const given = { ...ruleParts(), ...broken };
+  await expect(core(() => Response.json(given)).opened.ruleParts("en")).rejects.toThrow(
     "isn't as its document says",
   );
 });

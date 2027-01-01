@@ -8,12 +8,14 @@ import type {
   Place,
   ReadThread,
   Rule,
+  RuleParts,
   Thread,
   ThreadChange,
 } from "./core";
 import { belongs, type Count, isOwnLabel } from "./lists";
 import type { LiveSettings } from "./live";
 import type { Browser, LoginSettings } from "./login";
+import sample from "./rule-parts.sample.json";
 
 /** Stand-ins for the browser, Cognito and core, for tests. All values are invented. */
 
@@ -62,6 +64,12 @@ export const rule = (id: string, changes: Partial<Rule> = {}): Rule => ({
   name: id.replace(/^./, (first) => first.toUpperCase()),
   enabled: true,
   steps: [{ run: "message", args: { message: { ref: "trigger.message" } } }],
+  ...changes,
+});
+
+/** What a rule can be made of, as core gave it on 2027-01-01. */
+export const ruleParts = (changes: Partial<RuleParts> = {}): RuleParts => ({
+  ...sample,
   ...changes,
 });
 
@@ -495,6 +503,8 @@ export function services() {
     rules: new Map<string, AccountRules>(),
     /** What core was asked of the rules, but for getting them: how, of which one, and with what. */
     ruleChanges: [] as [string, unknown, Record<string, unknown>][],
+    /** How core was asked for the names of what a rule is made of. */
+    partsAsked: [] as [string, RequestInit | undefined][],
     /** Changes what the ID token says. */
     claims: {} as Record<string, unknown>,
     paths: () => calls.map((call) => new URL(call.address, ORIGIN).pathname),
@@ -528,6 +538,9 @@ export function services() {
       if (marks) {
         world.marks.push(marks);
       }
+      if (path === "/v1/rule-parts") {
+        world.partsAsked.push([new URL(address, ORIGIN).search, init]);
+      }
       const [, ruler, ruleId] = /^\/v1\/accounts\/(\w+)\/rules(?:\/([\w-]+))?$/.exec(path) ?? [];
       if (ruler !== undefined && method !== "GET") {
         world.ruleChanges.push([method, ruleId ?? wantedOf["id"], wantedOf]);
@@ -548,6 +561,9 @@ export function services() {
       }
       if (labeller !== undefined) {
         return signedIn ? labelling(labeller, method, which, wantedOf) : json({}, 401);
+      }
+      if (path === "/v1/rule-parts") {
+        return signedIn ? json(ruleParts()) : json({}, 401);
       }
       if (ruler !== undefined) {
         return signedIn ? ruling(ruler, method, ruleId, wantedOf) : json({}, 401);
