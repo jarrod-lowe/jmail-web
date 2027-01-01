@@ -340,16 +340,16 @@ export function createSession(page: Document, browser: Browser): Session {
         const held = lists[list.id];
         const pages = held?.pages[id];
         const numbers = changes.counts(id, base ? base.counts : counts, came);
-        const given = pages && joined(pages, held.asked);
-        const page = given && changes.list(id, list.id, given);
+        const all = pages && joined(pages, held.asked);
+        const now = all && changes.list(id, list.id, all);
         return {
           id,
           name,
           counts: numbers,
           labels: labels.of(id, named, asked),
-          ...(page && given && list === SWEEP
-            ? sweepNow(id, page.threads, given, numbers)
-            : { page }),
+          ...(now && all && list === SWEEP
+            ? sweepNow(id, now.threads, all, numbers)
+            : { page: now }),
           older: next.older[id],
         };
       }),
@@ -1073,6 +1073,9 @@ export function createSession(page: Document, browser: Browser): Session {
       return;
     }
     const isLast = mine !== undefined && screen.done === mine;
+    if (why !== undefined && (isLast || screen.done === undefined)) {
+      batches.back(before);
+    }
     if (why === undefined) {
       const { thread } = change.result ?? {};
       if (isLast) {
@@ -1088,7 +1091,10 @@ export function createSession(page: Document, browser: Browser): Session {
     });
   }
 
-  /** The batches that these changes take threads from. */
+  /**
+   * The batches that these changes take threads from. If core does none of them, they come back, unless the user has
+   * done something else since.
+   */
   const sweepBefore = (together: Change[]) =>
     batches.now(
       together.flatMap(({ at, what, shown }) =>
@@ -1250,9 +1256,9 @@ export function createSession(page: Document, browser: Browser): Session {
       return;
     }
     const wanted = answers.filter(({ change }) => {
-      const before = undone.find(isAt(change.at));
+      const took = undone.find(isAt(change.at));
       // A label that couldn't be made may have left nothing to do.
-      return !(before && isUnmoved(before)) && !isEmpty(change.what);
+      return !(took && isUnmoved(took)) && !isEmpty(change.what);
     });
     const isDone = wanted.filter(({ change, why }) => why === undefined && isAsAsked(change));
     const others = wanted.filter(
@@ -1264,6 +1270,10 @@ export function createSession(page: Document, browser: Browser): Session {
       .filter(({ change, why }) => why === undefined && !isUnmoved(change))
       .map(({ change }) => change);
     const isLast = screen.done === mine;
+    if (isLast || screen.done === undefined) {
+      const moved = new Set(changedOnes.map(({ at }) => at.account));
+      batches.back(new Map([...before].filter(([account]) => !moved.has(account))));
+    }
     if (isLast && changedOnes.length > 0) {
       const now = say(
         isDone.map(({ change }) => change),

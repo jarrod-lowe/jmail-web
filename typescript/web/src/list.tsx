@@ -191,7 +191,11 @@ export function ListPage({
       left.set({ wanted: false });
     } else if (left.get().wanted) {
       refocus();
-    } else if (turned !== undefined && document.activeElement === document.body) {
+    } else if (
+      // Another batch took what had the focus with it, or one came back as core didn't do what was asked.
+      had.some(([id, { nth }]) => nth !== (before?.get(id) ?? nth)) &&
+      document.activeElement === document.body
+    ) {
       refocus({ preventScroll: true });
     }
     isNew.current = false;

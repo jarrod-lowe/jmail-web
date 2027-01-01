@@ -106,6 +106,11 @@ const rest = () => {
     : undefined;
 };
 const button = (name: string | RegExp) => screen.queryByRole("button", { name });
+const lost = () => {
+  throw new TypeError("no network");
+};
+const club = () => within(screen.getByRole("region", { name: /^Club/ }));
+const refused = () => new Response(null, { status: 409 });
 const asked = () => world.paths().filter((path) => path === LIST).length;
 
 test("Sweep shows a few threads, and the tab says how many there are", async () => {
@@ -302,9 +307,6 @@ test("older threads are there in time for the next batch", async () => {
 
 test("if older threads can't be got, the batch goes on, and the next one says so", async () => {
   world.most = 13;
-  const lost = () => {
-    throw new TypeError("no network");
-  };
   world.next.set(LIST, lost);
   await open(range(26, 1));
   expect(cards()).toEqual(names(26, 14));
@@ -368,6 +370,34 @@ test("a move that core refused puts the card back in its batch", async () => {
   expect(button(/^Show/)).toBeNull();
 });
 
+test("if none of a batch can be moved, it comes back, unless the user went on", async () => {
+  await open(range(26, 1));
+  const had = cards();
+  world.next.set(MODIFY, refused);
+  await press("Archive these 13");
+  expect(problem()).toContain("13 may not have changed");
+  expect([cards(), next()]).toEqual([had, undefined]);
+  expect(focused()).toBe("Sweep");
+
+  const answers: ((response: Response) => void)[] = [];
+  world.next.set(MODIFY, () => new Promise((done) => void answers.push(done)));
+  await press("Archive these 13");
+  await move("T13", "Desk");
+  await after(() => answers[0]?.(refused()));
+  expect(cards()).toEqual(names(12, 1));
+});
+
+test("the last card comes back if it can't be moved", async () => {
+  await open(range(14, 1));
+  for (let minute = 14; minute > 8; minute -= 1) {
+    await move(`T${minute}`, "Desk");
+  }
+  world.next.set(MODIFY, refused);
+  await move("T8", "Desk");
+  expect(problem()).toBe("Couldn’t move this: T8");
+  expect(cards()).toEqual(["T8"]);
+});
+
 test("choosing is within the batch, and hides what is for all of it", async () => {
   await open(range(20, 1));
   await press("Choose: T20");
@@ -387,7 +417,6 @@ test("each of several accounts has its own batch, and one Undo can be for both",
   coreHas(range(20, 1));
   world.accounts.push(account({ id: "club", name: "Club", threads: range(120, 101) }));
   await start();
-  const club = () => within(screen.getByRole("region", { name: /^Club/ }));
   const shown = () =>
     cards()
       .map((name) => Number(name?.slice(1)) > 100)
