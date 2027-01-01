@@ -313,10 +313,10 @@ test("a moved thread is in its list by time, before that is got again", async ()
 });
 
 test("moving the last card leaves an empty list, with the focus on its heading", async () => {
-  await open([bike()]);
-  await move("Bike", "Archive");
+  await open([], [claim()], "/waiting/desk");
+  await move("Claim", "Archive");
   expect(screen.getByText("There’s nothing here.")).toBeTruthy();
-  expect(count()).toBe("Sweep");
+  expect(linkOf("Waiting").textContent).toBe("Waiting");
   expect(document.activeElement).toBe(screen.getByRole("heading", { level: 1 }));
 });
 

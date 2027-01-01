@@ -14,7 +14,16 @@ import { shortTime } from "./dates";
 import { Icon } from "./icons";
 import { CardLabels } from "./label";
 import { isFlagged, labelsOn, listName, type OwnLabel } from "./labels";
-import { EVERYTHING, isLabelList, type List, placeName, sumOf, tabOf, WAITING } from "./lists";
+import {
+  ARCHIVE,
+  EVERYTHING,
+  isLabelList,
+  type List,
+  placeName,
+  sumOf,
+  tabOf,
+  WAITING,
+} from "./lists";
 import { Boxes } from "./move";
 import { shownName, visible } from "./names";
 import {
@@ -31,6 +40,7 @@ import {
 import { PickLabels } from "./pick";
 import type { Chosen, Listed, Session } from "./session";
 import { type Side, Smooth } from "./smooth";
+import { BatchEnd, BatchStart, SweepDone } from "./sweep";
 import { type Sliding, useSwipe } from "./swipe";
 
 /** Where the user left a list. */
@@ -42,6 +52,8 @@ interface Spot {
   nth?: number;
   /** Whether what had the focus went away, so that this list has to put it somewhere. */
   wanted?: boolean;
+  /** Which batch of Sweep showed, for each account. */
+  batches?: ReadonlyMap<string, number>;
 }
 
 export interface Left {
@@ -68,7 +80,9 @@ export function ListPage({
   canMoveTo,
   left,
   menu,
+  waiting = WAITING.lists[0],
   many,
+  batches,
   onManage,
   onGo,
   onMove,
@@ -89,6 +103,10 @@ export function ListPage({
   left: Left;
   /** What is after the parts of Everything. */
   menu?: ReactNode;
+  /** The part of Waiting that its tab leads to. */
+  waiting?: List;
+  /** What can be done with a batch of Sweep. */
+  batches?: Pick<Session, "showNew" | "leave"> | undefined;
   /** What can be done with several threads. */
   many: Pick<Session, "moveAll" | "flagAll" | "readAll" | "labelAll" | "tell">;
   /** The user wants to change the labels themselves, of an account. */
@@ -145,10 +163,38 @@ export function ListPage({
     window.addEventListener("scroll", keep, { passive: true });
     return () => window.removeEventListener("scroll", keep);
   }, [left, refocus]);
+  const isNew = useRef(true);
   useLayoutEffect(() => {
-    if (left.get().wanted) {
+    const before = left.get().batches;
+    const had = having.flatMap(({ id, batch }) => (batch ? [[id, batch] as const] : []));
+    left.set({ batches: new Map(had.map(([id, { nth }]) => [id, nth])) });
+    const [turned] = had.find(([id, { nth }]) => nth > (before?.get(id) ?? nth)) ?? [];
+    const line = [...(main.current?.querySelectorAll<HTMLElement>("[data-batch]") ?? [])].find(
+      ({ dataset }) => dataset["batch"] === turned || dataset["batch"] === "",
+    );
+    if (turned !== undefined && line) {
+      // Another batch starts from its top, also if the last thread of the one before it was open.
+      const isAlone = having.length === 1;
+      const { activeElement } = document;
+      if (isAlone) {
+        window.scrollTo(0, 0);
+      }
+      // If it turned by itself, the focus stays on what has it, such as "Refresh".
+      if (
+        left.get().wanted ||
+        isNew.current ||
+        activeElement === document.body ||
+        activeElement === heading.current
+      ) {
+        line.focus({ preventScroll: isAlone });
+      }
+      left.set({ wanted: false });
+    } else if (left.get().wanted) {
       refocus();
+    } else if (turned !== undefined && document.activeElement === document.body) {
+      refocus({ preventScroll: true });
     }
+    isNew.current = false;
   });
   /** `going` are the threads that may leave the list with it. */
   const leaveAt = (path: string, wanted: boolean, going?: ReadonlySet<string>) => {
@@ -193,7 +239,26 @@ export function ListPage({
     },
   };
   // With several accounts, nobody would ever get past the first.
-  const more = { onOlder, olderByItself: having.length === 1 };
+  const more = {
+    onOlder,
+    isAlone: having.length === 1,
+    onArchive: canMoveTo.has(ARCHIVE.id)
+      ? (those: Chosen[]) => {
+          left.set({ wanted: true });
+          void many.moveAll(those, ARCHIVE.id);
+        }
+      : undefined,
+    onLeave: (account: string) => {
+      left.set({ wanted: true });
+      batches?.leave(account);
+    },
+    onShowNew: (account: string) => {
+      // The button goes, and the newest of them is the first card.
+      left.set({ path: "", nth: 0, wanted: having.length === 1 });
+      batches?.showNew(account);
+    },
+  };
+  const isSwept = having.every(({ batch }) => batch && batch.size === 0 && !batch.waits);
   const counts = accounts.flatMap((account) => account.counts);
   const isHere = having.some(({ page }) => page);
   const name = listName(
@@ -250,7 +315,9 @@ export function ListPage({
           ) : (
             <output>Loading…</output>
           ))}
+        {isHere && isSwept && <SweepDone waiting={waiting} onGo={onGo} />}
         {isHere &&
+          !isSwept &&
           (having.length === 1
             ? having.map((account) => (
                 <Threads key={account.id} account={account} {...row} {...more} />
@@ -333,8 +400,12 @@ interface RowNeeds {
 /** What each account needs besides. */
 interface MoreNeeds {
   onOlder: (account: string) => void;
-  /** Whether older threads come when the user is near the end. */
-  olderByItself: boolean;
+  /** It is the only account, so older threads come when the user is near the end. */
+  isAlone: boolean;
+  /** These are for a batch of Sweep. */
+  onArchive: ((those: Chosen[]) => void) | undefined;
+  onLeave: (account: string) => void;
+  onShowNew: (account: string) => void;
 }
 
 /** One of several accounts, under its name. */
@@ -361,9 +432,12 @@ function Named({
 }
 
 function Threads({
-  account: { id, page, older, labels },
+  account: { id, page, older, labels, batch },
   onOlder,
-  olderByItself,
+  isAlone,
+  onArchive,
+  onLeave,
+  onShowNew,
   ...row
 }: RowNeeds & MoreNeeds & { account: Listed }) {
   // An account that is new here comes with the next answer.
@@ -373,7 +447,7 @@ function Threads({
   /** How many there were when the user pressed the button. */
   const asked = useRef<number>(undefined);
   const get = useCallback(() => onOlder(id), [onOlder, id]);
-  const waits = olderByItself && more && older === undefined;
+  const waits = isAlone && more && older === undefined;
   useEffect(() => {
     if (!waits || !button.current) {
       return undefined;
@@ -401,7 +475,10 @@ function Threads({
   }, [older]);
   return (
     <>
-      {threads.length === 0 && !more && <p className="aside">There’s nothing here.</p>}
+      {threads.length === 0 && !more && !batch?.waits && (
+        <p className="aside">There’s nothing here.</p>
+      )}
+      {batch && <BatchStart account={id} batch={batch} onShowNew={() => onShowNew(id)} />}
       {threads.length > 0 && (
         <ul ref={list}>
           {threads.map((thread) => (
@@ -414,6 +491,23 @@ function Threads({
             />
           ))}
         </ul>
+      )}
+      {batch && !row.chosen && (
+        <BatchEnd
+          batch={batch}
+          here={threads.length}
+          older={older}
+          isAlone={isAlone}
+          onArchive={
+            onArchive &&
+            (() =>
+              onArchive(
+                threads.map((thread) => ({ at: { account: id, thread: thread.id }, thread })),
+              ))
+          }
+          onLeave={() => onLeave(id)}
+          onOlder={get}
+        />
       )}
       {more && (
         <OlderButton
