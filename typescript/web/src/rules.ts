@@ -81,6 +81,8 @@ export function openRules(
   /** A change had no answer, so nobody knows whether core did it. */
   const unsure = new Set<string>();
   let waiting: Edit[] = [];
+  /** The rules that were deleted, by their account and ID, as core had them then. They can have changed on another device. */
+  const deleted = new Map<string, Rule>();
   /** Another login has nothing to do with what was asked before it. */
   let login = {};
 
@@ -256,37 +258,45 @@ export function openRules(
           trouble(error, name, "moved", { wrong: "Your rules were changed somewhere else." }),
       });
     },
-    remove: (account, { id, name }) =>
-      change({
+    remove: (account, { id, name }) => {
+      deleted.delete(`${account}/${id}`);
+      return change({
         account,
         apply: (lists) => without(lists, id),
         isDone: (lists) => !findRule(lists, id),
         send: async (to) => {
-          await to.deleteRule(account, id);
+          const was = await to.deleteRule(account, id);
+          if (was) {
+            deleted.set(`${account}/${id}`, was);
+          }
           return undefined;
         },
         says: (error) => trouble(error, name, "deleted"),
-      }),
-    putBack: (account, rule, spot) =>
-      change({
+      });
+    },
+    putBack: (account, rule, spot) => {
+      // It can still be on its way out, so core may not have said yet.
+      const was = () => deleted.get(`${account}/${rule.id}`) ?? rule;
+      return change({
         account,
-        apply: (lists) => withSpot(lists, rule, spot),
+        apply: (lists) => withSpot(lists, was(), spot),
         isDone: (lists) => findRule(lists, rule.id) !== undefined,
         send: async (to, now) => {
           // It may never have been deleted.
           const there = findRule(now.lists(), rule.id);
-          return there ?? create(to, account, rule, spot, now);
+          return there ?? create(to, account, was(), spot, now);
         },
         says: (error) =>
           trouble(error, rule.name, "brought back", {
             wrong: "jmail doesn’t take it as it was.",
           }),
-      }),
+      });
+    },
     spotOf: (account, { id }) => spotIn(listsSeen(account), id),
     clear: () => {
       login = {};
       waiting = [];
-      for (const all of [known, queues, loading, old, unsure]) {
+      for (const all of [known, queues, loading, old, unsure, deleted]) {
         all.clear();
       }
     },

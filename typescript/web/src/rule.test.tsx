@@ -269,6 +269,15 @@ test("deleting doesn't ask, and can be undone, to where the rule was", async () 
   ]);
 });
 
+test("an undo brings back the rule as core had it, if another device had changed it", async () => {
+  await open("/rules/home/school");
+  has("home", [rule("join"), rule("school", { name: "Swimming", enabled: false, steps: [] })]);
+  await press("Delete: School");
+  await press("Undo");
+  expect(asked().at(-1)?.[2]).toMatchObject({ name: "Swimming", enabled: false, steps: [] });
+  expect(own()).toContain("Swimming");
+});
+
 test("the last rule can be deleted", async () => {
   has("home", [rule("join")]);
   await open("/rules/home/join");
