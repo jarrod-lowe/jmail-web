@@ -1654,8 +1654,11 @@ export function createSession(page: Document, browser: Browser): Session {
       const problem = await rules.putBack(account, rule, spot);
       return problem === undefined ? {} : { why: problem };
     });
-    if (why !== undefined && turn === turns.screen && screen.name === "loggedIn") {
-      // Nothing else has the rule any more, so the user can try again.
+    if (why === undefined || turn !== turns.screen) {
+      return;
+    }
+    if (screen.name === "loggedIn" && !screen.done) {
+      // Nothing else has the rule any more, so the user can try again, unless they have done something else since.
       const tryAgain = () => restoreRule(account, rule, spot);
       put({ ...screen, done: { says: saysDeleted(rule), nth: changes.tick(), undo: tryAgain } });
     }

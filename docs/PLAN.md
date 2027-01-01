@@ -312,7 +312,7 @@ thread. **The page is built,** and the owner hasn't tried it yet. Both change on
 
 #### Web 14: Sweep in batches
 
-Agreed with the owner on 2027-01-01, from sketches. **Built** (2027-01-01), and still to be tried in `test`.
+Agreed with the owner on 2027-01-01, from sketches. **Done** (2027-01-01).
 
 - **Sweep shows up to 13 threads at a time,** the newest first. They are evened out, so 14 come as 7 and 7. The next batch
   shows by itself once the last card has gone, with a line that says so.

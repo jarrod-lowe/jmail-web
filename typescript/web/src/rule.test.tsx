@@ -367,6 +367,21 @@ test("if an undo can't reach core, the user can try again", async () => {
   expect(alerts()).toEqual([]);
 });
 
+test("an undo that fails leaves the undo of what was deleted after it", async () => {
+  await open("/rules");
+  await press(/^School/);
+  await press(/^Bills/);
+  await press("Delete: School");
+  const answer = later(RULES, refusal(400, "invalid", "/steps"));
+  await press("Undo");
+  await press("Delete: Bills");
+  await answer();
+  expect(alerts()).toHaveLength(1);
+  expect(line()).toBe("Deleted the rule “Bills”");
+  await press("Undo");
+  expect(kept()).toEqual(["join", "bills", "answers"]);
+});
+
 test.each<[string, () => Response, string]>([
   ["other changes get in the way", refusal(409, "conflict"), "Something went wrong. Try again."],
   ["core has an error", refusal(500, "failed"), "Couldn’t reach jmail. Try again."],
