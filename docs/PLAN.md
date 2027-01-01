@@ -295,7 +295,7 @@ Agreed with the owner on 2027-01-01, from what the [mock-up](../mockups/three-st
 #### Web 10: your rules
 
 Agreed with the owner on 2027-01-01, from three designs. Two PRs: first the page of the rules, then which rule moved or labelled a
-thread. **Both are built,** and the owner hasn't tried them yet. They change only the app.
+thread. **Done** (2027-01-01): the owner tried both in `test`, and they work. They change only the app.
 
 - **It shows what the steps of a rule say, and nothing that the app worked out** (the owner, 2027-01-01). The rules in the
   [mock-up](../mockups/three-stages/index.html) say things that can't be known from the steps, so **its pages for rules aren't to
@@ -325,6 +325,8 @@ Agreed with the owner on 2027-01-01, from sketches. **Done** (2027-01-01).
 - **"Archive these" only moves the threads.** Whether they are then read is up to the rules (the owner, 2027-01-01), and that
   is a step of core's.
 - **Both can be undone,** and so can moving the last card. Undo brings back the batch that there was.
+- **If a rule marked a thread read as it moved,** Undo of any move marks its newest message unread again (agreed with the owner,
+  2027-01-01). Core's answer to the move says so, and nothing more is sent otherwise. The rules for that are step 6.26 of core's.
 - **Those that were left come round again after all the others,** the longest left first. They are remembered until the app
   is opened anew. Doing so on every device needs core 10.5.
 - **New mail waits behind a button, "Show 2 new",** so that nobody archives what they haven't seen. If it isn't pressed, they
@@ -335,7 +337,7 @@ Agreed with the owner on 2027-01-01, from sketches. **Done** (2027-01-01).
 
 #### Web 15: one sender's threads in one card
 
-Agreed with the owner on 2027-01-01, from sketches. **Built** (2027-01-01), and still to be tried in `test`.
+Agreed with the owner on 2027-01-01, from sketches. **Done** (2027-01-01): the owner tried it in `test`, and it works.
 
 - **In Sweep, two or more threads from one sender are one card.** It has the sender, "4 threads", and what the newest three are
   about, and says "New" if any is unread. It is where the newest of them would be.

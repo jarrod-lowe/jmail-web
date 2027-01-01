@@ -348,6 +348,33 @@ test("Undo before core has answered waits for that, and shows at once", async ()
   expect(cards()).toEqual(["Bike", "Bill"]);
 });
 
+test("Undo marks unread again what a rule of core's marked read at the move", async () => {
+  world.archivedIsRead = true;
+  await open([bike(), tent()]);
+  await move("Bike", "Archive");
+  await press("Undo");
+  expect(world.changes.at(-1)).toEqual({ id: "bike", place: "inbox", read: false, arrived: 9 });
+  expect(count()).toBe("Sweep 2 conversations, 1 unread");
+  expect(line()).toBe("Moved back to Sweep: Bike");
+  await move("Tent", "Archive");
+  await press("Undo");
+  expect(world.changes.at(-1)).toEqual({ id: "tent", place: "inbox", arrived: 7 });
+});
+
+test("Undo before core has said that it marked the thread read still marks it unread", async () => {
+  await open([bike(), bill()]);
+  const answer = later(MODIFY, now(bill({ place: "archive", unread: false })));
+  await move("Bill", "Archive");
+  await press("Undo");
+  expect(count()).toBe("Sweep 2 conversations, 2 unread");
+  const undone = later(MODIFY, now(bill()));
+  await answer();
+  expect(world.changes.at(-1)).toEqual({ id: "bill", place: "inbox", read: false, arrived: 8 });
+  expect(count()).toBe("Sweep 2 conversations, 2 unread");
+  await undone();
+  expect(count()).toBe("Sweep 2 conversations, 2 unread");
+});
+
 test("Undo of a move that core refused sends nothing, and says why", async () => {
   await open([], [bill({ place: "desk" })], "/waiting/desk");
   const newer = bill({ lastAt: at(20), arrived: 20, place: "inbox" });

@@ -491,6 +491,8 @@ export function services() {
     bodies: new Map<string, Body>(),
     /** The threads that aren't in Sweep, by the account. */
     elsewhere: new Map<string, Thread[]>(),
+    /** Whether a rule of the accounts marks a thread read when it is moved to Archive. */
+    archivedIsRead: false,
     /** The labels that people made, by the account. */
     labels: new Map<string, KeptLabel[]>(),
     /** Each change that core was asked for, as it came. */
@@ -761,6 +763,10 @@ export function services() {
       known && read !== undefined && marking(known.messages, read, before.arrived - arrived);
     const unread = marked ? marked.some(isUnread) : read === undefined ? before.unread : !read;
     const now = { ...before, labels, place: place ?? before.place, unread };
+    if (world.archivedIsRead && place === "archive" && before.place !== place) {
+      const all = (marked || known?.messages)?.map((one) => ({ ...one, read: true }));
+      return { id, thread: put(at, { ...now, unread: false }, all) };
+    }
     return { id, thread: put(at, now, marked || known?.messages) };
   }
 
