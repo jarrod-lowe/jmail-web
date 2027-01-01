@@ -217,6 +217,17 @@ test("they go from Sweep at once, and come back to it with Undo", async () => {
   expect(line()).toBe("Moved 2 back to Sweep");
 });
 
+test("Undo marks unread only those that were, if a rule marked them read at the move", async () => {
+  world.archivedIsRead = true;
+  await open("/", [bill({ unread: true }), tent()]);
+  await choose("Bill", "Tent");
+  await press("Move");
+  await press("Archive");
+  await press("Undo");
+  expect(sent(2)).toEqual({ bill: { place: "inbox", read: false }, tent: { place: "inbox" } });
+  expect(line()).toBe("Moved 2 back to Sweep");
+});
+
 test("those that core refused stay, the line says how many and why, and Undo leaves them alone", async () => {
   await open("/", three());
   await choose("Bill", "Tent", "Pipit");

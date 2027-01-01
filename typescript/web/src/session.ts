@@ -1189,7 +1189,14 @@ export function createSession(page: Document, browser: Browser): Session {
     const back = () => move(at, changes.thread(at, shown, 0), shown.place, change);
     await act({
       change,
-      ...(undone && { undone }),
+      ...(undone && {
+        undone,
+        // Only once the move is over is it known whether a rule marked the thread read.
+        ready: async () => {
+          change.what = reversed(undone);
+          redraw();
+        },
+      }),
       line: (now) => ({
         says: whereTo(shown, place, now, undone !== undefined),
         subject: shown.subject,
@@ -1377,11 +1384,12 @@ export function createSession(page: Document, browser: Browser): Session {
     await actOnAll({
       together: backs.map(({ back }) => back),
       undone: done,
-      // A new label has its ID only once that change is over.
+      // Only once that change is over does a new label have its ID, and is it known whether a rule marked a thread read.
       ready: async () => {
         for (const { change, back } of backs) {
           back.what = reversed(change);
         }
+        redraw();
       },
       line,
     });

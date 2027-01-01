@@ -226,12 +226,16 @@ export function opposite({ putOn = [], takeOff = [] }: What): What {
   return { putOn: takeOff, takeOff: putOn };
 }
 
-/** What takes a change back, whatever it was. */
-export function reversed({ what, shown }: Change): What {
+/**
+ * What takes a change back, whatever it was. A rule may have marked the thread read as it moved, which only core's answer
+ * says. Then its newest message is marked unread.
+ */
+export function reversed({ what, shown, result }: Change): What {
   const { place, read } = what;
+  const isReadNow = shown.unread && result?.thread?.unread === false;
   return {
     ...opposite(what),
-    ...(place !== undefined && { place: shown.place }),
+    ...(place !== undefined && { place: shown.place, ...(isReadNow && { read: false }) }),
     ...(read !== undefined && { read: !read }),
   };
 }
