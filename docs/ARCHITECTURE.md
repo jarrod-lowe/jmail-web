@@ -119,6 +119,16 @@ on core's API, which needs no login. `web` is this client's name there. Any othe
 - **How many threads each label is on is asked for only while it shows,** and again after each change meanwhile.
 - **Core can say that a label isn't there any more,** if another device deleted it. Then its list says so.
 
+### Batches of Sweep
+
+- **Sweep shows [a few threads at a time](PLAN.md#web-14-sweep-in-batches).** `src/batches.ts` works out which, from the list
+  as it is now, for each account. It is kept only in memory.
+- **A batch keeps its threads** until none of them is in Sweep, and then the next one begins. A thread that leaves and comes
+  back is in it again, as after Undo. If it has a newer message it is new, unless the user moved it and core left it there.
+- **Each thing that can be undone remembers the batches before it.** Undo puts those back first, and then changes the threads.
+- **Sweep's older pages come by themselves,** once what is left is too little for the next batch. Other lists get theirs as
+  the user scrolls. Sweep also keeps its pages while another list shows, as its batch goes on.
+
 ### Older mail
 
 Core gives a list, and the messages of a thread, 50 at a time, and says where the next page starts. [What the user

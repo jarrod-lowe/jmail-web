@@ -108,8 +108,13 @@ const at = (minute: number, changes: Partial<Thread> = {}) =>
     lastAt: `2026-12-30T00:${String(minute).padStart(2, "0")}:00Z`,
     ...changes,
   });
+/** Core has these in Now. Sweep shows a few at a time, and sweep.test.tsx has how older ones come there. */
 const has = (...minutes: number[]) => {
-  world.accounts = [account({ threads: minutes.map((minute) => at(minute)) })];
+  world.accounts = [account()];
+  world.elsewhere.set(
+    "madeup1",
+    minutes.map((minute) => at(minute, { place: "now" })),
+  );
 };
 /** What an answer waits for, so that something else can come before it. */
 function hold(path: string, answer: unknown) {
@@ -124,7 +129,7 @@ function hold(path: string, answer: unknown) {
   return () => after(() => give?.());
 }
 
-async function show(path = "/"): Promise<Tab> {
+async function show(path = "/now"): Promise<Tab> {
   const tab = phone.openTab(`${ORIGIN}${path}`);
   const session = createSession(page, tab);
   render(<App session={session} />);
@@ -138,13 +143,13 @@ test("older ones come when the user is near the end, until there are no more", a
   has(9, 8, 7, 6, 5);
   await show();
   expect(subjects()).toEqual(["At 9", "At 8"]);
-  expect(asked()).toBe(0);
+  const before = asked();
   await scrollDown();
   expect(subjects()).toEqual(["At 9", "At 8", "At 7", "At 6"]);
   await scrollDown();
   expect(subjects()).toEqual(["At 9", "At 8", "At 7", "At 6", "At 5"]);
   expect(button()).toBeNull();
-  expect(asked()).toBe(2);
+  expect(asked()).toBe(before + 2);
 });
 
 test("if the end is still near after some came, more come by themselves", async () => {
@@ -157,21 +162,23 @@ test("if the end is still near after some came, more come by themselves", async 
 test("a page with nothing on it, but with more after it, isn't the end", async () => {
   has(9, 8, 7);
   await show();
+  const before = asked();
   const next = String(Date.parse("2026-12-30T00:08:00Z")).padStart(15, "0");
   world.next.set(LIST, () => Response.json({ threads: [], more: true, next: `${next}-at8` }));
   await scrollDown();
   expect(subjects()).toEqual(["At 9", "At 8", "At 7"]);
-  expect(asked()).toBe(2);
+  expect(asked()).toBe(before + 2);
 });
 
 test("older ones that couldn't be got say so, and only the user tries again", async () => {
   has(9, 8, 7);
-  isNear = true;
-  world.next.set(LIST, noNetwork);
   await show();
+  const before = asked();
+  world.next.set(LIST, noNetwork);
+  await scrollDown();
   await wait(60_000);
   expect(screen.getByRole("alert").textContent).toContain("Couldn’t get older ones.");
-  expect(asked()).toBe(1);
+  expect(asked()).toBe(before + 1);
   await press("Try again");
   expect(subjects()).toEqual(["At 9", "At 8", "At 7"]);
   expect(screen.queryByRole("alert")).toBeNull();
@@ -179,9 +186,14 @@ test("older ones that couldn't be got say so, and only the user tries again", as
 
 test("with several accounts, each gets its own older ones, and only by its button", async () => {
   has(9, 8, 7);
-  world.accounts.push(account({ id: "club", name: "Club", threads: [at(5), at(4), at(3)] }));
+  world.accounts.push(account({ id: "club", name: "Club" }));
+  world.elsewhere.set(
+    "club",
+    [5, 4, 3].map((minute) => at(minute, { place: "now" })),
+  );
   isNear = true;
   await show();
+  const before = asked();
   expect(subjects()).toHaveLength(4);
   const club = screen.getByRole("region", { name: /^Club/ });
   const older = within(club).getByRole("button", { name: "Show older" });
@@ -190,7 +202,7 @@ test("with several accounts, each gets its own older ones, and only by its butto
   expect(subjects()).toEqual(["At 9", "At 8", "At 5", "At 4", "At 3"]);
   // The button is gone, so the focus is on the first that came.
   expect(document.activeElement?.textContent).toContain("At 3");
-  expect(asked()).toBe(0);
+  expect(asked()).toBe(before);
 });
 
 test("a change keeps all that was loaded, and gets it again from the newest", async () => {
@@ -202,7 +214,7 @@ test("a change keeps all that was loaded, and gets it again from the newest", as
   await says();
   // As many as there were, with none missing between two pages, and what is gone isn't there.
   expect(subjects()).toEqual(["At 12", "At 11", "At 10", "At 9"]);
-  expect([asked("/v1/startup"), asked()]).toEqual([1, 1]);
+  expect([asked("/v1/startup"), asked()]).toEqual([1, 2]);
   await scrollDown();
   await scrollDown();
   expect(subjects().slice(4)).toEqual(["At 8", "At 6", "At 5", "At 4"]);
@@ -212,7 +224,10 @@ test("the list changes only once all of it is there", async () => {
   has(9, 8, 7, 6);
   await show();
   await scrollDown();
-  const give = hold(LIST, { threads: [at(8), at(7)], more: false });
+  const give = hold(LIST, {
+    threads: [10, 9, 8, 7].map((minute) => at(minute, { place: "now" })),
+    more: false,
+  });
   has(10, 9, 8, 7);
   await says();
   expect(subjects()).toEqual(["At 9", "At 8", "At 7", "At 6"]);
@@ -237,7 +252,10 @@ test("a longer list is fetched less often", async () => {
 test("older ones that were asked for before the list changed don't leave a gap", async () => {
   has(9, 8, 7, 6);
   await show();
-  const give = hold(LIST, { threads: [at(7), at(6)], more: false });
+  const give = hold(LIST, {
+    threads: [7, 6].map((minute) => at(minute, { place: "now" })),
+    more: false,
+  });
   await scrollDown();
   expect(button()?.textContent).toBe("Getting older ones…");
   has(12, 11, 10, 9, 8, 7, 6);
@@ -258,7 +276,11 @@ test("the user's own move changes what was loaded later too", async () => {
 
 test("a list is as it was after a thread, and starts from its newest after another list", async () => {
   has(9, 8, 7, 6);
-  world.reads.set("at6", { thread: at(6), messages: [message()], more: false });
+  world.reads.set("at6", {
+    thread: at(6, { place: "now" }),
+    messages: [message()],
+    more: false,
+  });
   await show();
   await scrollDown();
   const scroll = vi.spyOn(window, "scrollTo");
@@ -266,11 +288,11 @@ test("a list is as it was after a thread, and starts from its newest after anoth
   fireEvent.scroll(window);
   await follow(/At 6/);
   vi.stubGlobal("scrollY", 0);
-  await follow("Sweep");
+  await follow("Now");
   expect(subjects()).toHaveLength(4);
   expect(scroll).toHaveBeenLastCalledWith(0, 700);
-  await follow(/^Now/);
   await follow(/^Sweep/);
+  await follow(/^Now/);
   expect(subjects()).toEqual(["At 9", "At 8"]);
   expect(scroll).toHaveBeenLastCalledWith(0, 0);
 });
@@ -278,26 +300,13 @@ test("a list is as it was after a thread, and starts from its newest after anoth
 test("older ones that come after the user has left the list change nothing", async () => {
   has(9, 8, 7);
   await show();
-  const give = hold(LIST, { threads: [at(7)], more: false });
+  const give = hold(LIST, { threads: [at(7, { place: "now" })], more: false });
   await scrollDown();
-  await follow(/^Now/);
   await follow(/^Sweep/);
+  await follow(/^Now/);
   await give();
   expect(subjects()).toEqual(["At 9", "At 8"]);
   expect(button()?.textContent).toBe("Show older");
-});
-
-test("lists other than Sweep have older ones too", async () => {
-  world.elsewhere.set(
-    "madeup1",
-    [9, 8, 7].map((minute) => at(minute, { place: "now" })),
-  );
-  await show("/now");
-  expect(subjects()).toEqual(["At 9", "At 8"]);
-  await scrollDown();
-  expect(subjects()).toEqual(["At 9", "At 8", "At 7"]);
-  await says();
-  expect(subjects()).toEqual(["At 9", "At 8", "At 7"]);
 });
 
 const texts = () =>
