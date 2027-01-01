@@ -321,6 +321,75 @@ h2 small {
   cursor: default;
 }
 
+/* What is over and under a batch of Sweep, and what there is after the last one. */
+.next {
+  justify-self: start;
+  padding: var(--space-small) var(--space);
+  border-radius: var(--radius-small);
+  background: var(--quiet-fill);
+  font-weight: var(--weight-strong);
+}
+
+:is(.next, .done h2):focus {
+  outline: 0;
+}
+
+.fresh,
+.rest .btn {
+  display: flex;
+  align-items: center;
+  gap: var(--space-small);
+}
+
+.fresh {
+  justify-self: center;
+  padding: 0 var(--space-large);
+  border-radius: var(--radius-full);
+  background: var(--new);
+  color: var(--new-ink);
+}
+
+.rest {
+  margin-top: var(--space);
+  padding: var(--space-large);
+  border-radius: var(--radius);
+  box-shadow: inset 0 0 0 var(--edge-strong) var(--edge);
+}
+
+.rest > div {
+  display: grid;
+  justify-items: start;
+  gap: var(--space-small);
+}
+
+.rest :is(h2, h3) {
+  margin: 0;
+  font-size: var(--dialog-title);
+  line-height: var(--subject-line);
+}
+
+.rest .link {
+  text-align: start;
+}
+
+.done {
+  justify-items: start;
+}
+
+.btn:any-link {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--touch);
+  font-weight: var(--weight-strong);
+  text-decoration: none;
+}
+
+.two {
+  background: none;
+  box-shadow: inset 0 0 0 var(--edge-strong) var(--edge);
+  color: inherit;
+}
+
 .aside {
   color: var(--quiet-ink);
   text-align: center;
@@ -448,8 +517,39 @@ ul {
 }
 
 @media (min-width: 67.5rem) {
-  .everything {
+  .page {
     position: relative;
+  }
+
+  /* Beside the cards, from the first to the last, and what is in it stays in sight. */
+  .page > .rest {
+    position: absolute;
+    top: var(--space-page);
+    bottom: 0;
+    inset-inline-start: 100%;
+    display: block;
+    width: var(--side-width);
+    margin: 0;
+    padding: 0;
+    box-shadow: none;
+  }
+
+  .page > .rest > div {
+    position: sticky;
+    top: calc(var(--band-height) + var(--space-page));
+  }
+
+  .page > .rest h2 {
+    font-size: var(--text);
+  }
+
+  .page > .rest .btn {
+    padding-inline: var(--space);
+    white-space: nowrap;
+  }
+
+  .page > .rest svg {
+    display: none;
   }
 
   .places {

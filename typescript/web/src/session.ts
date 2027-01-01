@@ -1,4 +1,5 @@
 import { type RulesAddress, rulesAt, type ThreadAddress, threadAt } from "./address";
+import { type BatchNow, type Before, openBatches } from "./batches";
 import {
   type Change,
   isAsAsked,
@@ -72,6 +73,8 @@ export interface Listed {
   older: Older;
   /** Core is asked for them only for their page. */
   rules: RulesSeen;
+  /** What to say of the threads if the list is Sweep, as only a few of them show at a time. */
+  batch?: BatchNow | undefined;
 }
 
 /** What becomes of asking core for older ones, if they aren't there. */
@@ -137,6 +140,8 @@ export interface Done extends Told {
   at?: ThreadAddress;
   /** If it can be undone. */
   undo?: () => Promise<void>;
+  /** The batches of Sweep before it, so that undoing it brings those back too. */
+  before?: Before;
 }
 
 /** A thread that somebody chose in a list, as it is there. */
@@ -230,6 +235,10 @@ export interface Session {
   readAll: (chosen: Chosen[]) => Promise<void>;
   /** Changes the labels of the chosen threads, which are all of one account. */
   labelAll: (chosen: Chosen[], picked: Picked) => Promise<void>;
+  /** Puts the mail that came in since into the batch that shows of an account's Sweep. */
+  showNew: (account: string) => void;
+  /** Leaves the threads of that batch for later, and shows the next. */
+  leave: (account: string) => void;
   /** Makes a label. It gives why it couldn't, if so. */
   addLabel: (account: string, name: string) => Promise<string | undefined>;
   renameLabel: (account: string, id: string, name: string) => Promise<string | undefined>;
@@ -292,6 +301,9 @@ export function createSession(page: Document, browser: Browser): Session {
   /** Counts what began, for the whole screen and for each part of the mail. */
   const turns = { screen: 0, again: 0, address: 0, list: 0, labels: 0 };
   const changes = openChanges();
+  const batches = openBatches();
+  /** The user is taking something back, so its threads may not all be there yet. */
+  let isUndoing = false;
   const labels = openLabels(changes.tick);
   const rules = openRules(
     () => jmail?.core,
@@ -315,6 +327,7 @@ export function createSession(page: Document, browser: Browser): Session {
     screen = next.name === "loggedIn" ? asSeen(next) : next;
     if (next.name === "loggedOut") {
       changes.clear();
+      batches.clear();
       labels.clear();
       rules.clear();
       // The next person here has no use for the address of a thread.
@@ -344,12 +357,17 @@ export function createSession(page: Document, browser: Browser): Session {
         const came = base ? { ...base.inbox, asked: counted.asked } : { ...inbox, asked };
         const held = lists[list.id];
         const pages = held?.pages[id];
+        const numbers = changes.counts(id, base ? base.counts : counts, came);
+        const all = pages && joined(pages, held.asked);
+        const now = all && changes.list(id, list.id, all);
         return {
           id,
           name,
-          counts: changes.counts(id, base ? base.counts : counts, came),
+          counts: numbers,
           labels: labels.of(id, named, asked),
-          page: pages && changes.list(id, list.id, joined(pages, held.asked)),
+          ...(now && all && list === SWEEP
+            ? sweepNow(id, now.threads, all, numbers)
+            : { page: now }),
           older: next.older[id],
           rules: rules.of(id),
         };
@@ -369,6 +387,13 @@ export function createSession(page: Document, browser: Browser): Session {
           : [],
       ),
     };
+  }
+
+  /** Only the batch shows of Sweep. What is older comes with a later one. */
+  function sweepNow(account: string, threads: Thread[], given: Page, counts: Count[]) {
+    const total = counts.find(({ list }) => list === SWEEP.id)?.total ?? threads.length;
+    const now = batches.settle(account, { threads, given, total }, !isUndoing);
+    return { page: { threads: now.threads, more: false }, batch: now.batch };
   }
 
   /** Those of these messages of the open thread that are unread now. */
@@ -454,13 +479,16 @@ export function createSession(page: Document, browser: Browser): Session {
     }
   }
 
-  /** How many calls it takes to get the list that shows again. */
+  /** How many calls it takes to get the list that shows again, and Sweep with it. */
   function mostPages(): number {
     if (screen.name !== "loggedIn") {
       return 1;
     }
     const { given, list } = screen;
-    return Math.max(1, ...given.map(({ id }) => pagesOf(list, id).length));
+    return Math.max(
+      1,
+      ...given.flatMap(({ id }) => [list, SWEEP].map((one) => pagesOf(one, id).length)),
+    );
   }
 
   /**
@@ -851,12 +879,15 @@ export function createSession(page: Document, browser: Browser): Session {
     await threadPace.now(() => getThread(core, at));
   }
 
-  /** Leaves only the first page of the list that showed, so that it starts from its newest when it shows again. */
+  /**
+   * Leaves only the first page of the list that showed, so that it starts from its newest when it shows again. Sweep
+   * keeps all, as its batch goes on.
+   */
   function leaveList(from: LoggedIn): void {
     turns.list += 1;
     const lists = { ...from.lists };
     const held = lists[from.list.id];
-    if (held) {
+    if (held && from.list !== SWEEP) {
       const pages: Held["pages"] = {};
       for (const [id, all] of Object.entries(held.pages)) {
         pages[id] = all.slice(0, 1);
@@ -1029,6 +1060,11 @@ export function createSession(page: Document, browser: Browser): Session {
     }
     if (screen.name !== "loggedOut") {
       changes.end(together);
+      for (const { what, result } of together) {
+        if (what.place !== undefined && result?.thread?.place === SWEEP.id) {
+          batches.stayed(account, result.thread);
+        }
+      }
     }
     redraw();
     settleCounts();
@@ -1061,9 +1097,10 @@ export function createSession(page: Document, browser: Browser): Session {
     }
     const turn = turns.screen;
     const { at, shown } = change;
+    const before = sweepBefore([change]);
     const say = (now: Thread): Done | undefined => {
       const told = line(now);
-      return told && { ...told, nth: changes.tick(), at };
+      return told && { ...told, nth: changes.tick(), at, before };
     };
     const sending = changeThreads(at.account, [change], {
       ...(undone && { undone: [undone] }),
@@ -1076,6 +1113,9 @@ export function createSession(page: Document, browser: Browser): Session {
       return;
     }
     const isLast = mine !== undefined && screen.done === mine;
+    if (why !== undefined && (isLast || screen.done === undefined)) {
+      batches.back(before);
+    }
     if (why === undefined) {
       const { thread } = change.result ?? {};
       if (isLast) {
@@ -1090,6 +1130,17 @@ export function createSession(page: Document, browser: Browser): Session {
       problem: changes.before(at) ? screen.problem : { says: notDone(why), subject: shown.subject },
     });
   }
+
+  /**
+   * The batches that these changes take threads from. If core does none of them, they come back, unless the user has
+   * done something else since.
+   */
+  const sweepBefore = (together: Change[]) =>
+    batches.now(
+      together.flatMap(({ at, what, shown }) =>
+        what.place !== undefined && shown.place === SWEEP.id ? [at.account] : [],
+      ),
+    );
 
   const isOpenTo = (id: string) =>
     screen.name === "loggedIn" && screen.places.some((one) => one.id === id && one.canMoveTo);
@@ -1218,6 +1269,7 @@ export function createSession(page: Document, browser: Browser): Session {
     }
     const turn = turns.screen;
     const isOne = together.length === 1;
+    const before = sweepBefore(together);
     /** `done` has what was done as asked, and `more` says the rest. */
     const say = (done: Change[], more: string[], changedOnes: Change[]): Done => ({
       ...(more.length === 0
@@ -1225,6 +1277,7 @@ export function createSession(page: Document, browser: Browser): Session {
         : { says: [...(done.length > 0 ? [line(done, false).says] : []), ...more].join(". ") }),
       nth: changes.tick(),
       at: first.at,
+      before,
       ...(undone.length === 0 &&
         changedOnes.some(canUndo) && { undo: () => undoAll(changedOnes.filter(canUndo), line) }),
     });
@@ -1243,9 +1296,9 @@ export function createSession(page: Document, browser: Browser): Session {
       return;
     }
     const wanted = answers.filter(({ change }) => {
-      const before = undone.find(isAt(change.at));
+      const took = undone.find(isAt(change.at));
       // A label that couldn't be made may have left nothing to do.
-      return !(before && isUnmoved(before)) && !isEmpty(change.what);
+      return !(took && isUnmoved(took)) && !isEmpty(change.what);
     });
     const isDone = wanted.filter(({ change, why }) => why === undefined && isAsAsked(change));
     const others = wanted.filter(
@@ -1257,6 +1310,10 @@ export function createSession(page: Document, browser: Browser): Session {
       .filter(({ change, why }) => why === undefined && !isUnmoved(change))
       .map(({ change }) => change);
     const isLast = screen.done === mine;
+    if (isLast || screen.done === undefined) {
+      const moved = new Set(changedOnes.map(({ at }) => at.account));
+      batches.back(new Map([...before].filter(([account]) => !moved.has(account))));
+    }
     if (isLast && changedOnes.length > 0) {
       const now = say(
         isDone.map(({ change }) => change),
@@ -1318,6 +1375,37 @@ export function createSession(page: Document, browser: Browser): Session {
         }),
       });
     }
+  }
+
+  function showNew(account: string): void {
+    batches.showNew(account);
+    redraw();
+  }
+
+  function leave(account: string): void {
+    if (screen.name !== "loggedIn") {
+      return;
+    }
+    const threads = screen.accounts.find(({ id }) => id === account)?.page?.threads ?? [];
+    const [first, ...rest] = threads;
+    if (!first) {
+      return;
+    }
+    const before = batches.now([account]);
+    batches.leave(account);
+    put({
+      ...screen,
+      problem: undefined,
+      done: {
+        says: `Left${rest.length > 0 ? ` ${threads.length}` : ""} in Sweep for later`,
+        ...(rest.length === 0 && { subject: first.subject }),
+        nth: changes.tick(),
+        at: { account, thread: first.id },
+        before,
+        // Core doesn't know of it, so the batch is all there is to put back.
+        undo: async () => forget(),
+      },
+    });
   }
 
   async function flagAll(chosen: Chosen[]): Promise<void> {
@@ -1574,9 +1662,18 @@ export function createSession(page: Document, browser: Browser): Session {
   }
 
   async function undo(): Promise<void> {
-    if (screen.name === "loggedIn") {
-      await screen.done?.undo?.();
+    const done = screen.name === "loggedIn" ? screen.done : undefined;
+    if (!done?.undo) {
+      return;
     }
+    if (done.before) {
+      batches.back(done.before);
+    }
+    isUndoing = true;
+    const undoing = done.undo();
+    isUndoing = false;
+    redraw();
+    await undoing;
   }
 
   function forget(): void {
@@ -1819,6 +1916,8 @@ export function createSession(page: Document, browser: Browser): Session {
     flagAll,
     readAll,
     labelAll,
+    showNew,
+    leave,
     addLabel,
     renameLabel,
     deleteLabel,

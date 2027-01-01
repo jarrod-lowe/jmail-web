@@ -190,6 +190,8 @@ messages of a long thread. It needs core 5.7.
 
 - **Older threads come by themselves,** 50 at a time, when the user is within three screens of the end. With one
   screen, the owner got to the end before they came (2026-12-31). If they can't be got, the page says so, with "Try again".
+- **Sweep doesn't have this any more.** It shows [a batch at a time](#web-14-sweep-in-batches), which supersedes it there
+  (2027-01-01).
 - **With several accounts, each has a "Show older" button** in place of that, as nobody would ever get past the first.
 - **What was loaded stays, and is kept up to date,** also when the user opens a thread and goes back, which returns to the
   same spot. Another tab, or a reload, starts from the newest 50 again.
@@ -274,7 +276,7 @@ Agreed with the owner on 2027-01-01, from what the [mock-up](../mockups/three-st
 | Web 11 | Offer the starting rules that are new or have changed | Web 10 |
 | Web 12 | Make and change a rule, or start one from an email | Web 10 |
 | Web 13 | Show what a rule would match | Web 12, and core 6.24 |
-| Web 14 | Sweep a few threads at a time, with "Archive these" for those that you didn't move | |
+| [Web 14](#web-14-sweep-in-batches) | Sweep a few threads at a time, with "Archive these" for those that you didn't move | |
 | Web 15 | Fold together the threads from one sender | Web 14 |
 | Web 16 | Keyboard shortcuts, and a list of them | Web 14 |
 | Web 17 | Put a thread off until a date, with a calendar, and see what is coming back | Web 11, and core 6.12 and 6.25 |
@@ -307,6 +309,25 @@ thread. **The page is built,** and the owner hasn't tried it yet. Both change on
 - **The names are core's own, with spaces put in,** until core 6.27 gives names for a language.
 - **Each account has rules of its own.**
 - **Not in it:** making or changing a rule, which is Web 12.
+
+#### Web 14: Sweep in batches
+
+Agreed with the owner on 2027-01-01, from sketches. **Built** (2027-01-01), and still to be tried in `test`.
+
+- **Sweep shows up to 13 threads at a time,** the newest first. They are evened out, so 14 come as 7 and 7. The next batch
+  shows by itself once the last card has gone, with a line that says so.
+- **After the last card,** "Don't need these 9?" has "Archive these 9" and "Leave them and show the next 11". On a wide screen
+  that is beside the list, and stays in sight. Choosing threads hides it.
+- **"Archive these" only moves the threads.** Whether they are then read is up to the rules (the owner, 2027-01-01), and that
+  is a step of core's.
+- **Both can be undone,** and so can moving the last card. Undo brings back the batch that there was.
+- **Those that were left come round again after all the others,** the longest left first. They are remembered until the app
+  is opened anew. Doing so on every device needs core 10.5.
+- **New mail waits behind a button, "Show 2 new",** so that nobody archives what they haven't seen. If it isn't pressed, they
+  are first in the next batch. New mail in a thread that was left makes that one new again.
+- **At the end it says "That's all the new mail",** with buttons to Now and Waiting. New mail shows there at once.
+- **There is no list with all of Sweep,** and "Choose all" takes the batch. The number in the tab is still all of Sweep.
+- **With several accounts, each has batches of its own.**
 
 ## Worth knowing before building
 

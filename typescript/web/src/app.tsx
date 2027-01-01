@@ -220,7 +220,9 @@ function Mail({
               onManage={manage}
             />
           }
+          waiting={screen.waiting}
           many={session}
+          batches={session}
           onManage={manage}
           onGo={session.go}
           onMove={(at, one, place) => void session.move(at, one, place)}
