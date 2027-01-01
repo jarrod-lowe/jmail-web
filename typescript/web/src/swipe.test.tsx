@@ -50,6 +50,7 @@ const page = (threads: Thread[]) => (
         labels: [],
         page: { threads, more: false },
         older: undefined,
+        rules: { state: "loading" },
       },
     ]}
     now={new Date()}

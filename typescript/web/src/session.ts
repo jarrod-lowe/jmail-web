@@ -1,4 +1,4 @@
-import { type ThreadAddress, threadAt } from "./address";
+import { type RulesAddress, rulesAt, type ThreadAddress, threadAt } from "./address";
 import {
   type Change,
   isAsAsked,
@@ -24,6 +24,7 @@ import {
   openCore,
   type Place,
   type ReadThread,
+  type Rule,
   type Thread,
   type ThreadChange,
   type ThreadPage,
@@ -55,6 +56,7 @@ import {
 import { type Live, openLive } from "./live";
 import { type Browser, type Login, LoginEnded, openLogin } from "./login";
 import { createPace } from "./pace";
+import { openRules, type RulesSeen, type Spot, type Way } from "./rules";
 import { loadSettings } from "./settings";
 
 /** An account as the user sees it, with the changes that core hasn't answered yet. */
@@ -68,6 +70,8 @@ export interface Listed {
   /** Its threads in the list that shows, or nothing if core hasn't given them yet. */
   page: Pick<ThreadPage, "threads" | "more"> | undefined;
   older: Older;
+  /** Core is asked for them only for their page. */
+  rules: RulesSeen;
 }
 
 /** What becomes of asking core for older ones, if they aren't there. */
@@ -112,6 +116,8 @@ export interface LoggedIn {
   onLabels: Record<string, number> | "failed" | undefined;
   /** The thread that shows in place of the list. */
   thread: OpenThread | undefined;
+  /** The page of the rules, if it shows in place of the list. */
+  rules: RulesAddress | undefined;
   /** The open thread as it is now, once core has given it. */
   opened: Thread | undefined;
   /** Its messages that show as unread, by their IDs. A new one that isn't in sight yet mostly doesn't. */
@@ -231,6 +237,12 @@ export interface Session {
   deleteLabel: (account: string, label: LabelName) => Promise<void>;
   /** Says whether the page shows how many threads each label is on. */
   countLabels: (shows: boolean) => void;
+  /** Turns a rule on or off. */
+  turnRule: (account: string, rule: Rule, isOn: boolean) => Promise<void>;
+  /** Moves a rule one up or down in its list. */
+  moveRule: (account: string, rule: Rule, way: Way) => Promise<void>;
+  /** Deletes a rule. It can be undone. */
+  deleteRule: (account: string, rule: Rule) => Promise<void>;
   /** Says what the user asked for and didn't happen. */
   tell: (says: string) => void;
   /** Takes back what the user did last. */
@@ -281,6 +293,11 @@ export function createSession(page: Document, browser: Browser): Session {
   const turns = { screen: 0, again: 0, address: 0, list: 0, labels: 0 };
   const changes = openChanges();
   const labels = openLabels(changes.tick);
+  const rules = openRules(
+    () => jmail?.core,
+    redraw,
+    (error) => endIfRefused(error, turns.screen),
+  );
   /** The last change to the labels of each account, as they go to core one after the other. */
   const queue = new Map<string, Promise<unknown>>();
   /** Whether the page shows how many threads each label is on. */
@@ -299,6 +316,7 @@ export function createSession(page: Document, browser: Browser): Session {
     if (next.name === "loggedOut") {
       changes.clear();
       labels.clear();
+      rules.clear();
       // The next person here has no use for the address of a thread.
       browser.history.replaceState(null, "", "/");
     }
@@ -333,6 +351,7 @@ export function createSession(page: Document, browser: Browser): Session {
           labels: labels.of(id, named, asked),
           page: pages && changes.list(id, list.id, joined(pages, held.asked)),
           older: next.older[id],
+          rules: rules.of(id),
         };
       }),
       opened: thread?.state === "shown" ? asOpened(thread) : undefined,
@@ -626,6 +645,7 @@ export function createSession(page: Document, browser: Browser): Session {
           done: undefined,
           onLabels: undefined,
           thread: undefined,
+          rules: undefined,
           opened: undefined,
           unread: new Set(),
         };
@@ -760,9 +780,17 @@ export function createSession(page: Document, browser: Browser): Session {
     if (opened()) {
       threadPace.look();
     }
+    void getRules();
   }
 
-  /** Gets the open thread again. That isn't opening it, so it marks only what the user hasn't seen. */
+  /** Gets the rules, if their page shows. Core doesn't say when they change. */
+  async function getRules(): Promise<void> {
+    if (screen.name === "loggedIn" && screen.rules) {
+      await Promise.all(screen.given.map(({ id }) => rules.load(id)));
+    }
+  }
+
+  /** Gets the open thread again, or the rules. That isn't opening it, so it marks only what the user hasn't seen. */
   async function again(): Promise<void> {
     const shown = opened();
     if (shown && marked !== "no") {
@@ -789,13 +817,19 @@ export function createSession(page: Document, browser: Browser): Session {
       left.clear();
     }
     threadPace.stop();
+    const rulesPage = rulesAt(pathname);
+    if (rulesPage) {
+      show({ thread: undefined, rules: rulesPage });
+      await getRules();
+      return;
+    }
     const list = listAt(at ? browser.history.state : pathname) ?? SWEEP;
     const waiting = WAITING.lists.includes(list) ? list : screen.waiting;
     if (list.id !== screen.list.id) {
       leaveList(screen);
     }
     if (!at) {
-      show({ thread: undefined, list, waiting });
+      show({ thread: undefined, rules: undefined, list, waiting });
       // Sweep comes with the accounts, so it is here already.
       if (list !== SWEEP) {
         try {
@@ -807,7 +841,13 @@ export function createSession(page: Document, browser: Browser): Session {
       }
       return;
     }
-    show({ thread: { ...at, state: "loading" }, list, waiting, problem: undefined });
+    show({
+      thread: { ...at, state: "loading" },
+      rules: undefined,
+      list,
+      waiting,
+      problem: undefined,
+    });
     await threadPace.now(() => getThread(core, at));
   }
 
@@ -1438,12 +1478,12 @@ export function createSession(page: Document, browser: Browser): Session {
     return why;
   }
 
-  /** Does something to a label and says so, or says why it didn't happen. */
-  async function actOnLabel(
+  /** Does something to a label or a rule and says so, or says why it didn't happen, which it gives too. */
+  async function sayAndDo(
     line: Omit<Done, "nth">,
-    send: () => ReturnType<typeof changeLabel>,
-    notDone: (why: string) => string,
-  ): Promise<void> {
+    send: () => Promise<{ why?: string }>,
+    notDone: (why: string) => string = (why) => why,
+  ): Promise<string | undefined> {
     const turn = turns.screen;
     const mine: Done = { ...line, nth: changes.tick() };
     const sending = send();
@@ -1455,6 +1495,7 @@ export function createSession(page: Document, browser: Browser): Session {
         problem: { says: notDone(why) },
       });
     }
+    return why;
     function show(change: Pick<LoggedIn, "done" | "problem">): void {
       if (screen.name === "loggedIn") {
         put({ ...screen, ...change });
@@ -1462,8 +1503,8 @@ export function createSession(page: Document, browser: Browser): Session {
     }
   }
 
-  function deleteLabel(account: string, { id, name }: LabelName): Promise<void> {
-    return actOnLabel(
+  async function deleteLabel(account: string, { id, name }: LabelName): Promise<void> {
+    await sayAndDo(
       {
         says: `Deleted the label “${name}”. No mail was deleted`,
         undo: () => restoreLabel(account, { id, name }),
@@ -1485,11 +1526,51 @@ export function createSession(page: Document, browser: Browser): Session {
       put({ ...screen, problem: { says: taken } });
       return;
     }
-    await actOnLabel(
+    await sayAndDo(
       { says: `Brought back the label “${name}”` },
       () => changeLabel({ account, id, name }, name, (core) => core.restoreLabel(account, id)),
       (why) => (why === alreadyHave(name) ? taken : `“${name}” wasn’t brought back. ${why}`),
     );
+  }
+
+  /** Its button says what it did, so only what didn't happen gets a line. */
+  async function changeRule(changing: Promise<string | undefined>): Promise<void> {
+    const turn = turns.screen;
+    dismiss();
+    const why = await changing;
+    if (why !== undefined && turn === turns.screen) {
+      tell(why);
+    }
+  }
+
+  async function deleteRule(account: string, rule: Rule): Promise<void> {
+    const spot = rules.spotOf(account, rule);
+    let isUndone = false;
+    const line = {
+      says: saysDeleted(rule),
+      undo: () => {
+        isUndone = true;
+        return restoreRule(account, rule, spot);
+      },
+    };
+    await sayAndDo(line, async () => {
+      const why = await rules.remove(account, rule);
+      // If it is to come back anyway, nobody has to know that it never went.
+      return why === undefined || isUndone ? {} : { why };
+    });
+  }
+
+  async function restoreRule(account: string, rule: Rule, spot: Spot): Promise<void> {
+    const turn = turns.screen;
+    const why = await sayAndDo({ says: `Brought back the rule “${rule.name}”` }, async () => {
+      const problem = await rules.putBack(account, rule, spot);
+      return problem === undefined ? {} : { why: problem };
+    });
+    if (why !== undefined && turn === turns.screen && screen.name === "loggedIn") {
+      // Nothing else has the rule any more, so the user can try again.
+      const tryAgain = () => restoreRule(account, rule, spot);
+      put({ ...screen, done: { says: saysDeleted(rule), nth: changes.tick(), undo: tryAgain } });
+    }
   }
 
   async function undo(): Promise<void> {
@@ -1742,6 +1823,9 @@ export function createSession(page: Document, browser: Browser): Session {
     renameLabel,
     deleteLabel,
     countLabels,
+    turnRule: (...wanted) => changeRule(rules.turn(...wanted)),
+    moveRule: (...wanted) => changeRule(rules.move(...wanted)),
+    deleteRule,
     tell,
     undo,
     forget,
@@ -1761,6 +1845,8 @@ const named =
     says: says(done, isOne ? "" : ` ${done.length}`),
     ...(isOne && done[0] && { subject: done[0].shown.subject }),
   });
+
+const saysDeleted = ({ name }: Rule) => `Deleted the rule “${name}”`;
 
 /** Whether a change says nothing. */
 const isEmpty = ({ putOn = [], takeOff = [], place, read }: What) =>

@@ -192,13 +192,24 @@ nav .some {
   color: var(--ink);
 }
 
-.tools .menu button {
+.tools .menu :is(a, button) {
+  display: grid;
+  align-items: center;
   justify-items: start;
   width: 100%;
+  min-height: var(--touch);
   padding: 0 var(--space-row);
+  border-radius: var(--radius-inner);
+  color: inherit;
+  font-weight: var(--weight-strong);
+  text-decoration: none;
 }
 
-.menu button:focus-visible {
+.menu [aria-current] {
+  background: var(--quiet-fill);
+}
+
+.tools .menu :focus-visible {
   outline-color: var(--focus);
 }
 
@@ -1518,6 +1529,219 @@ dialog input::placeholder {
   flex: none;
   color: var(--quiet-ink);
   font-size: var(--small);
+}
+
+/* The page of the rules. Each is a card, which opens to its steps. */
+.rules .back {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-tiny);
+  max-width: 100%;
+  min-height: var(--touch);
+  color: var(--quiet-ink);
+  font-size: var(--small);
+  font-weight: var(--weight-strong);
+  text-decoration: none;
+}
+
+.rules .back svg {
+  width: var(--icon-small);
+  height: var(--icon-small);
+}
+
+.rules .of {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-large);
+}
+
+.rules section {
+  gap: var(--space-small);
+}
+
+.rules :is(h3, h4) {
+  margin: 0;
+  font-size: inherit;
+}
+
+.rules h3 {
+  font-size: var(--subject);
+}
+
+.rules .row > :not(h4) {
+  padding-inline: var(--space);
+}
+
+.rules .open {
+  display: flex;
+  align-items: center;
+  gap: var(--space-row);
+  width: 100%;
+  min-height: var(--box-wide);
+  padding: var(--space-small) var(--space);
+  background: none;
+  color: inherit;
+  text-align: start;
+}
+
+/* The card cuts off what is outside it. */
+.rules .open:focus-visible {
+  outline-offset: calc(-1 * var(--ring));
+  border-radius: var(--radius);
+}
+
+.rules .open svg {
+  width: var(--icon-small);
+  height: var(--icon-small);
+}
+
+.about {
+  display: grid;
+  flex: 1;
+  grid-template-columns: minmax(0, 1fr);
+  overflow-wrap: anywhere;
+}
+
+.about small {
+  overflow: hidden;
+  color: var(--quiet-ink);
+  font-size: var(--small);
+  font-weight: var(--weight-quiet);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.about .off {
+  color: var(--quiet-ink);
+}
+
+.rules .wrong {
+  padding-bottom: var(--space-small);
+}
+
+.rules .row > div:not([hidden]) {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-row);
+  padding-bottom: var(--space-row);
+  overflow-wrap: anywhere;
+}
+
+/* The steps. Each number is in its line, so that a screen reader says it with what it does. */
+.rules ol {
+  margin: 0;
+  padding: 0;
+  overflow: hidden;
+  border-radius: var(--radius-inner);
+  background: var(--quiet-fill);
+  list-style: "";
+}
+
+.rules ol li {
+  display: grid;
+  grid-template-columns: var(--step-number) var(--step-kind) minmax(0, 1fr);
+  align-items: baseline;
+  gap: var(--space-small);
+  padding: var(--space-tiny) var(--space-row);
+}
+
+.rules ol li + li {
+  border-top: var(--hairline) solid var(--edge);
+}
+
+.nth,
+.kind,
+.rules .word {
+  color: var(--quiet-ink);
+}
+
+.nth {
+  font-size: var(--tiny);
+}
+
+.kind,
+.rules .name {
+  font-weight: var(--weight-strong);
+}
+
+/* The spaces around a word are part of it. */
+.rules .word {
+  white-space: pre-wrap;
+}
+
+.do {
+  display: flex;
+  align-items: center;
+  gap: var(--space-small);
+}
+
+.do .way {
+  display: grid;
+  place-items: center;
+  width: var(--touch);
+  padding: 0;
+  border-radius: var(--radius-inner);
+  background: var(--quiet-fill);
+  color: inherit;
+}
+
+.do .way[aria-disabled="true"] {
+  background: none;
+  box-shadow: inset 0 0 0 var(--hairline) var(--quiet-fill);
+  color: var(--edge);
+  cursor: default;
+}
+
+.switch {
+  display: flex;
+  align-items: center;
+  gap: var(--space-small);
+  margin-inline-start: var(--space-small);
+  padding: 0;
+  background: none;
+  color: inherit;
+}
+
+.track {
+  display: flex;
+  width: var(--switch);
+  padding: var(--switch-gap);
+  border-radius: var(--radius-full);
+  box-shadow: inset 0 0 0 var(--edge-strong) var(--edge);
+}
+
+.track::before {
+  width: var(--switch-knob);
+  height: var(--switch-knob);
+  border-radius: 50%;
+  background: var(--edge);
+  content: "";
+}
+
+[aria-checked="true"] > .track {
+  justify-content: flex-end;
+  background: var(--button);
+  box-shadow: none;
+}
+
+[aria-checked="true"] > .track::before {
+  background: var(--button-ink);
+}
+
+.do .delete {
+  margin-inline-start: auto;
+  padding: 0 var(--space-hair);
+}
+
+/* Core's own are set apart, as nobody can change them. */
+.after .row {
+  background: none;
+  box-shadow: inset 0 0 0 var(--hairline) var(--edge);
+}
+
+.after ol {
+  background: none;
+  box-shadow: inset 0 0 0 var(--hairline) var(--edge);
 }
 
 @media (min-width: 67.5rem) {

@@ -41,6 +41,7 @@ function show(
         labels,
         page: state.none ? undefined : inbox,
         older: state.older,
+        rules: { state: "loading" },
       }))}
       now={new Date()}
       refreshing={state.refreshing ?? false}

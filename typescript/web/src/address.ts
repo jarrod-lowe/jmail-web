@@ -13,3 +13,27 @@ export function threadAt(path: string): ThreadAddress | undefined {
   const [, account, thread] = /^\/threads\/([a-z0-9]+)\/([a-z0-9]+)$/.exec(path) ?? [];
   return account !== undefined && thread !== undefined ? { account, thread } : undefined;
 }
+
+/** A rule of an account. */
+export interface RuleAddress {
+  account: string;
+  rule: string;
+}
+
+/** The page of the rules, which can open at one of them. */
+export interface RulesAddress {
+  at?: RuleAddress;
+}
+
+export function rulesPath({ at }: RulesAddress = {}): string {
+  return at ? `/rules/${at.account}/${at.rule}` : "/rules";
+}
+
+/** The page of the rules that a path is for, or nothing if it is any other page. */
+export function rulesAt(path: string): RulesAddress | undefined {
+  if (path === "/rules") {
+    return {};
+  }
+  const [, account, rule] = /^\/rules\/([a-z0-9]+)\/([a-z][a-z0-9_-]*)$/.exec(path) ?? [];
+  return account !== undefined && rule !== undefined ? { at: { account, rule } } : undefined;
+}

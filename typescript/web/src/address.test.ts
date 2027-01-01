@@ -1,5 +1,5 @@
 import { expect, test } from "vitest";
-import { threadAt, threadPath } from "./address";
+import { rulesAt, rulesPath, threadAt, threadPath } from "./address";
 
 test("a thread's path has its IDs, and gives them back", () => {
   const address = { account: "madeup1", thread: "mfrggzdfmztwq2lknnwg23tpob" };
@@ -20,3 +20,18 @@ test.each([
 ])("%s is no thread", (path) => {
   expect(threadAt(path)).toBeUndefined();
 });
+
+test("the rules have a path, and so has each of them", () => {
+  const at = { account: "madeup1", rule: "replies-to-you_2" };
+  expect(rulesPath()).toBe("/rules");
+  expect(rulesPath({ at })).toBe("/rules/madeup1/replies-to-you_2");
+  expect(rulesAt(rulesPath())).toEqual({});
+  expect(rulesAt(rulesPath({ at }))).toEqual({ at });
+});
+
+test.each(["/", "/rules/", "/rules/a", "/rules/a/b/c", "/rules/a/9", "/rules/a/%2e", "/x/rules"])(
+  "%s isn't the page of the rules",
+  (path) => {
+    expect(rulesAt(path)).toBeUndefined();
+  },
+);

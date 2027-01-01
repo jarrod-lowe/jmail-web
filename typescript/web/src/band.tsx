@@ -1,4 +1,5 @@
 import { useCallback, useRef, useState } from "react";
+import { rulesPath } from "./address";
 import { Icon } from "./icons";
 import { type Count, EVERYTHING, type List, sumOf, tabOf, TABS, WAITING } from "./lists";
 import { Band, HowMany, Link, useDismiss } from "./parts";
@@ -15,8 +16,8 @@ export function MailBand({
   onRefresh,
   onLogOut,
 }: {
-  /** The list that shows, or that the open thread is from. */
-  list: List;
+  /** The list that shows, or that the open thread is from. Nothing if the page isn't about mail. */
+  list: List | undefined;
   /** The part of Waiting that its tab leads to. */
   waiting: List;
   isList: boolean;
@@ -41,7 +42,7 @@ export function MailBand({
               <li key={tab.name} className={tab === WAITING ? "waiting" : undefined}>
                 <Link
                   to={to.path}
-                  current={tabOf(list) === tab ? current : undefined}
+                  current={list && tabOf(list) === tab ? current : undefined}
                   onPress={() => onGo(to.path)}
                 >
                   {tab.name}
@@ -60,13 +61,22 @@ export function MailBand({
         <button type="button" aria-label={refresh} title={refresh} onClick={onRefresh}>
           <Icon name="refresh" />
         </button>
-        <Menu onLogOut={onLogOut} />
+        <Menu isRules={list === undefined} onGo={onGo} onLogOut={onLogOut} />
       </div>
     </Band>
   );
 }
 
-function Menu({ onLogOut }: { onLogOut: () => void }) {
+function Menu({
+  isRules,
+  onGo,
+  onLogOut,
+}: {
+  /** The page of the rules shows. */
+  isRules: boolean;
+  onGo: (path: string) => void;
+  onLogOut: () => void;
+}) {
   const [isOpen, setOpen] = useState(false);
   const box = useRef<HTMLDivElement>(null);
   const close = useCallback(() => setOpen(false), []);
@@ -92,6 +102,16 @@ function Menu({ onLogOut }: { onLogOut: () => void }) {
       </button>
       {isOpen && (
         <div className="menu">
+          <Link
+            to={rulesPath()}
+            current={isRules ? "page" : undefined}
+            onPress={() => {
+              close();
+              onGo(rulesPath());
+            }}
+          >
+            Rules
+          </Link>
           <button type="button" onClick={onLogOut}>
             Log out
           </button>

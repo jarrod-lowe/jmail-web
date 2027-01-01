@@ -290,6 +290,24 @@ Agreed with the owner on 2027-01-01, from what the [mock-up](../mockups/three-st
 - **Core's steps are in [its own
   plan](https://github.com/jarrod-lowe/jmail-core/blob/main/docs/design/IMPLEMENTATION-PLAN.md#rules-in-the-app-days-and-notes).**
 
+#### Web 10: your rules
+
+Agreed with the owner on 2027-01-01, from three designs. Two PRs: first the page of the rules, then which rule moved or labelled a
+thread. **The page is built,** and the owner hasn't tried it yet. Both change only the app.
+
+- **It shows what the steps of a rule say, and nothing that the app worked out** (the owner, 2027-01-01). The rules in the
+  [mock-up](../mockups/three-stages/index.html) say things that can't be known from the steps, so **its pages for rules aren't to
+  be followed,** in Web 11 to 13 either.
+- **"Rules" in the menu opens the page.** It has one list for each event, in the order that the rules run. A rule opens to its
+  description and its steps, one line for each.
+- **Two buttons move a rule up and down.** There is no dragging. A switch turns it on or off.
+- **"Delete" doesn't ask first.** "Undo" shows for about 10 seconds, and puts the rule back where it was.
+- **A rule that core doesn't run says so in red,** such as one that uses a deleted label. There are no other warnings.
+- **Core's own rules are below, set apart,** and can't be changed.
+- **The names are core's own, with spaces put in,** until core 6.27 gives names for a language.
+- **Each account has rules of its own.**
+- **Not in it:** making or changing a rule, which is Web 12.
+
 ## Worth knowing before building
 
 - **The empty site comes first** because AWS gives a CDN its address only when it makes it. Core has to list that address,
