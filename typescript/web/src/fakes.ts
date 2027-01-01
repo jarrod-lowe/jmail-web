@@ -1,11 +1,13 @@
 import type {
   Account,
+  AccountRules,
   Body,
   LabelName,
   Message,
   MessagesChange,
   Place,
   ReadThread,
+  Rule,
   Thread,
   ThreadChange,
 } from "./core";
@@ -47,10 +49,21 @@ export function thread(changes: Partial<Thread> = {}): Thread {
     arrived: 1,
     types: [{ type: "email", count: 1 }],
     place: "inbox",
+    senderKind: "person",
     labels: [],
     ...changes,
   };
 }
+
+/** An invented rule that is on, unless the test says otherwise. Its ID makes its name. */
+export const rule = (id: string, changes: Partial<Rule> = {}): Rule => ({
+  id,
+  when: "message.arrives",
+  name: id.replace(/^./, (first) => first.toUpperCase()),
+  enabled: true,
+  steps: [{ run: "message", args: { message: { ref: "trigger.message" } } }],
+  ...changes,
+});
 
 /** The labels that are on an invented thread, by their IDs. */
 export const on = (...ids: string[]): Pick<Thread, "labels"> => ({
@@ -124,6 +137,7 @@ export function message(changes: Partial<Message> = {}): Message {
     deliveredTo: ["sam@example.com"],
     read: true,
     senderVerified: "yes",
+    senderKind: "person",
     suspect: false,
     truncated: false,
     lossy: false,
@@ -477,6 +491,10 @@ export function services() {
     marks: [] as MessagesChange[],
     /** The same of what was asked of the labels: how, of which one, and with what name. */
     labelChanges: [] as unknown[][],
+    /** The rules, by the account. */
+    rules: new Map<string, AccountRules>(),
+    /** What core was asked of the rules, but for getting them: how, of which one, and with what. */
+    ruleChanges: [] as [string, unknown, Record<string, unknown>][],
     /** Changes what the ID token says. */
     claims: {} as Record<string, unknown>,
     paths: () => calls.map((call) => new URL(call.address, ORIGIN).pathname),
@@ -510,6 +528,10 @@ export function services() {
       if (marks) {
         world.marks.push(marks);
       }
+      const [, ruler, ruleId] = /^\/v1\/accounts\/(\w+)\/rules(?:\/([\w-]+))?$/.exec(path) ?? [];
+      if (ruler !== undefined && method !== "GET") {
+        world.ruleChanges.push([method, ruleId ?? wantedOf["id"], wantedOf]);
+      }
       const own = next.get(path);
       if (own) {
         next.delete(path);
@@ -526,6 +548,9 @@ export function services() {
       }
       if (labeller !== undefined) {
         return signedIn ? labelling(labeller, method, which, wantedOf) : json({}, 401);
+      }
+      if (ruler !== undefined) {
+        return signedIn ? ruling(ruler, method, ruleId, wantedOf) : json({}, 401);
       }
       const [, lister] = /^\/v1\/accounts\/(\w+)\/threads$/.exec(path) ?? [];
       if (lister !== undefined) {
@@ -642,6 +667,43 @@ export function services() {
     return now.isDeleted
       ? new Response(null, { status: 204 })
       : json({ id: now.id, name: now.name, total: 0, unread: 0 });
+  }
+
+  /** What core answers about rules. They are all in the first list. */
+  function ruling(
+    at: string,
+    method: string,
+    which: string | undefined,
+    { position, ...wanted }: Record<string, unknown>,
+  ): Response {
+    const { lists = [], afterEverything = [] } = world.rules.get(at) ?? {};
+    const [{ when, rules: all } = { when: "message.arrives", rules: [] }, ...others] = lists;
+    if (method === "GET") {
+      return json({ lists: [{ when, rules: all }, ...others], afterEverything });
+    }
+    const had = all.find(({ id }) => id === which);
+    if (which !== undefined && !had) {
+      return json({ error: { kind: "notFound" } }, 404);
+    }
+    const now = { ...rule(String(wanted["id"])), ...had, ...wanted };
+    const rest = all.filter(({ id }) => id !== now.id);
+    const { before, after, at: end } = record(position);
+    const beside = rest.findIndex(({ id }) => id === (before ?? after));
+    if (position !== undefined && end === undefined && beside < 0) {
+      const name = before === undefined ? "/position/after" : "/position/before";
+      return json({ error: { kind: "invalid", fields: [{ in: "body", name }] } }, 400);
+    }
+    const place =
+      position === undefined
+        ? all.findIndex(({ id }) => id === now.id)
+        : end === undefined
+          ? beside + (after === undefined ? 0 : 1)
+          : end === "first"
+            ? 0
+            : rest.length;
+    const become = method === "DELETE" ? rest : rest.toSpliced(place, 0, now);
+    world.rules.set(at, { lists: [{ when, rules: become }, ...others], afterEverything });
+    return json(now);
   }
 
   const threadsOf = (at: string) => [...sweepOf(at), ...(world.elsewhere.get(at) ?? [])];

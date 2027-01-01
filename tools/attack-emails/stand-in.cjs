@@ -58,8 +58,22 @@ const svg = (host) => ({
 // As core's disposition.go has it.
 const INLINE = ["image/png", "image/jpeg", "image/gif", "image/webp", "application/pdf"];
 
+/** Answers about the rules of an account, and changes them. They are all in the first list. */
+function rule(all, method, id, { position, ...wanted } = {}) {
+  if (method === "GET") return all;
+  const [list] = all.lists;
+  const had = list.rules.findIndex((one) => one.id === id);
+  if (id && had < 0) return undefined;
+  const now = { ...list.rules[had], ...wanted };
+  const rest = list.rules.filter((one) => one.id !== now.id);
+  const beside = rest.findIndex((one) => one.id === (position?.before ?? position?.after));
+  const place = position ? beside + (position.after ? 1 : 0) : had;
+  list.rules = method === "DELETE" ? rest : rest.toSpliced(Math.max(0, place), 0, now);
+  return now;
+}
+
 /**
- * `mail` has `accounts`, `reads` (threads by ID) and `bodies` (by message ID). `files` has what core keeps, by the ID of
+ * `mail` has `accounts`, `reads` (threads by ID), `bodies` (by message ID) and perhaps `rules` (by account). `files` has what core keeps, by the ID of
  * the file, and `web` the pictures of others, by their address without the https. `slow` is how many ms core takes to
  * give links. `channel` picks the browser: "chromium" is the whole one, which shows a PDF. `change` may alter a file of the app's.
  */
@@ -77,7 +91,8 @@ async function start({ mail, files = {}, web = {}, slow = 0, channel, change = (
     const send = (status, body, headers = {}) => response.writeHead(status, headers).end(body);
     const json = (body) =>
       send(body ? 200 : 404, JSON.stringify(body ?? {}), {
-        "content-type": "application/json", "access-control-allow-origin": APP, "access-control-allow-headers": "authorization, content-type",
+        "content-type": "application/json", "access-control-allow-origin": APP, "access-control-allow-headers": "authorization, content-type, idempotency-key",
+        "access-control-allow-methods": "GET, POST, PATCH, DELETE",
       });
     if (at.origin === APP) {
       if (at.pathname === "/settings.json") return send(200, JSON.stringify(SETTINGS), { "content-type": "application/json" });
@@ -110,6 +125,12 @@ async function start({ mail, files = {}, web = {}, slow = 0, channel, change = (
             expiresAt: new Date(Date.now() + 600_000).toISOString(),
           }), slow);
         });
+        return undefined;
+      }
+      if (kind === "rules") {
+        let text = "";
+        request.on("data", (part) => (text += part))
+          .on("end", () => json(rule(mail.rules[account], request.method, id, text && JSON.parse(text))));
         return undefined;
       }
       return json(kind === "threads" ? mail.reads[id] : mail.bodies?.[id]);

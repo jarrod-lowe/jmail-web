@@ -2,7 +2,7 @@
 
 How the web app is built, delivered and connected to `jmail-core`. **Agreed with the owner on 2026-12-30.** Only
 the login, the lists, live updates, reading a thread with its pictures and files, marking it or one message read or unread,
-moving it, and its labels and flag are built. **[The first version](PLAN.md) has only part of it:** no local
+moving it, its labels and flag, and the page of the rules are built. **[The first version](PLAN.md) has only part of it:** no local
 store, sync, service worker or offline use. Which domain names to use is still open, and until then the app is at the
 address that AWS gives it.
 [RDK-REQUIREMENTS.md](RDK-REQUIREMENTS.md) has what this needs from rdk.
@@ -118,6 +118,24 @@ on core's API, which needs no login. `web` is this client's name there. Any othe
   that answer.
 - **How many threads each label is on is asked for only while it shows,** and again after each change meanwhile.
 - **Core can say that a label isn't there any more,** if another device deleted it. Then its list says so.
+
+### Rules
+
+[What the user sees](PLAN.md#web-10-your-rules) was agreed on 2027-01-01. The page is at `/rules`, and one rule is at
+`/rules/<account>/<rule>`, which opens it there.
+
+- **Core is asked for the rules only while their page shows:** when it opens, when the user comes back, and with "Refresh". Core
+  sends no live update when they change.
+- **A change shows at once, and then as core answers it.** All calls about the rules of an account go one after the other, so
+  no answer is older than what the app knows. That is in `src/rules.ts`.
+- **If a change fails, the app gets the rules again.** They say whether it was done all the same. If not, a line says why.
+- **Core keeps nothing of a deleted rule,** so "Undo" makes it again, beside the rules that were around it. If core has a newer
+  version of the default rule that it was a copy of, it comes back as a rule of the user's own. If the undo fails, it can be
+  pressed again.
+- **The words come from the steps alone.** `nameOf` in `src/rules.ts` is the only place that makes a name of core's into words.
+  Core 6.27 is to give the names, and then they go there.
+- **An ID is never shown.** A label or a place has its name in the app, and for what has none the page says so. So it also does
+  of a step that the app doesn't know.
 
 ### Batches of Sweep
 

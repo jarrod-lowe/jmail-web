@@ -7,7 +7,7 @@ import {
   useState,
   useSyncExternalStore,
 } from "react";
-import { threadPath } from "./address";
+import { rulesPath, threadPath } from "./address";
 import { MailBand } from "./band";
 import { keepLeft, ListPage } from "./list";
 import { LabelsMenu } from "./label";
@@ -17,6 +17,7 @@ import { ManageLabels } from "./manage";
 import { DoneLine, ProblemLine } from "./move";
 import { Actions, Band, Button, Says } from "./parts";
 import { PickLabels } from "./pick";
+import { RulesPage } from "./rule";
 import type { LoggedIn, Session } from "./session";
 import type { Side } from "./smooth";
 import { ThreadPage } from "./thread";
@@ -73,7 +74,7 @@ export function App({ session }: { session: Session }) {
   }
 }
 
-/** A list, or the thread that is open. */
+/** A list, or the thread that is open, or the rules. */
 function Mail({
   screen,
   session,
@@ -85,26 +86,23 @@ function Mail({
 }) {
   const [leftOf] = useState(keepLeft);
   const [notices, setNotices] = useState<HTMLElement | null>(null);
-  const { accounts, thread, list, places, done, refreshing, opened, unread, onLabels } = screen;
+  const { accounts, thread, rules, list, places, done, refreshing, opened, unread, onLabels } =
+    screen;
   const { id: listId } = list;
   const left = useMemo(() => leftOf(listId), [leftOf, listId]);
   const all = accounts.flatMap(({ labels }) => labels);
   const ofThread = accounts.find(({ id }) => id === thread?.account);
   /** The dialog over a page of the app. It goes with the page, and doesn't come back with it. */
   const [dialog, setDialog] = useState<{ what: "pick" | "manage"; account: string; on: string }>();
-  const page = thread ? threadPath(thread) : listId;
-  /** The side that the page came from: a thread is to the right of its list, and all lists are in one spot. */
-  const [came, setCame] = useState<{ page: string; isThread: boolean; side?: Side }>({
+  const page = thread ? threadPath(thread) : rules ? rulesPath(rules) : listId;
+  const isList = !thread && !rules;
+  /** The side that the page came from: all others are to the right of the lists, which are in one spot. */
+  const [came, setCame] = useState<{ page: string; isList: boolean; side?: Side }>({
     page,
-    isThread: thread !== undefined,
+    isList,
   });
   if (came.page !== page) {
-    const isThread = thread !== undefined;
-    setCame({
-      page,
-      isThread,
-      ...(isThread !== came.isThread && { side: isThread ? "right" : "left" }),
-    });
+    setCame({ page, isList, ...(isList !== came.isList && { side: isList ? "left" : "right" }) });
   }
   const shown = dialog?.on === page ? dialog : undefined;
   if (dialog && !shown) {
@@ -118,7 +116,7 @@ function Mail({
   const isBeside = useSyncExternalStore(watchWidth, isWide);
   // Over the threads it closes when the user goes to another list. Beside them there is room, so it stays as it is.
   const isMenuOpen =
-    !thread &&
+    isList &&
     tabOf(list) === EVERYTHING &&
     (menu && (isBeside || menu.on === listId) ? menu.isOpen : isBeside && isLabelList(list));
   const isCounting = isMenuOpen || managed !== undefined;
@@ -137,13 +135,13 @@ function Mail({
   );
   const refresh = () => {
     void session.refresh();
-    if (thread) {
+    if (!isList) {
       void session.again();
     }
   };
   const undo = () => {
     if (done?.at) {
-      left.set({ path: threadPath(done.at), wanted: !thread });
+      left.set({ path: threadPath(done.at), wanted: isList });
     }
     void session.undo();
   };
@@ -152,9 +150,9 @@ function Mail({
   return (
     <>
       <MailBand
-        list={list}
+        list={rules ? undefined : list}
         waiting={screen.waiting}
-        isList={!thread}
+        isList={isList}
         counts={accounts.flatMap(({ counts }) => counts)}
         refreshing={refreshing}
         updating={screen.updating}
@@ -187,6 +185,17 @@ function Mail({
           onUnread={() => void session.markUnread()}
           onMark={(message, read) => void session.mark(message, read)}
           onMove={(place) => void session.moveOpen(place)}
+        />
+      ) : rules ? (
+        <RulesPage
+          key={page}
+          at={rules.at}
+          side={came.side}
+          list={list}
+          name={listName(list, all)}
+          accounts={accounts}
+          session={session}
+          onAgain={refresh}
         />
       ) : (
         <ListPage

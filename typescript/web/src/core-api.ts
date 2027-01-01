@@ -1,7 +1,5 @@
 // Made by openapi-typescript 7.13.0 from api/openapi.yaml in jmail-core, at commit
-// 0d534c00c21deb093bed79d32ba6ad6d1f6e5329.
-// messages:modify, and what threads:modify says of read marks, were added by hand as they are at commit
-// ed93d940162f814b25075588291ed0196326b10a.
+// 0d32a883a9277c09f62baf416b8c2a7e596727a5.
 // docs/ARCHITECTURE.md says how to make it again.
 
 /**
@@ -70,6 +68,32 @@ export interface paths {
      *     Any login may ask, also one with no account.
      */
     get: operations["words"];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/v1/default-rules": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * Lists the rules that a new account starts with
+     * @description They are the same for everyone, and are what the accounts' copies were made from. A release may change them or add to them,
+     *     and that changes no account's rules. Startup gives the `version`, so a client asks again only if that has changed.
+     *
+     *     To see what is new for an account, compare these with its own from listRules, by the `id` and `rev` in `from`. To add one
+     *     or update a copy, use createRule or changeRule, with `from`.
+     *
+     *     Any login may ask, also one with no account.
+     */
+    get: operations["listDefaultRules"];
     put?: never;
     post?: never;
     delete?: never;
@@ -382,6 +406,108 @@ export interface paths {
     options?: never;
     head?: never;
     patch?: never;
+    trace?: never;
+  };
+  "/v1/accounts/{acct}/rules": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        /**
+         * @description The ID of the account that the call is for
+         * @example madeup1
+         */
+        acct: components["parameters"]["Account"];
+      };
+      cookie?: never;
+    };
+    /**
+     * Lists the account's rules
+     * @description Gives a list for each event that rules run on, in the order that they run, with the rules that are off. An account has
+     *     a copy of core's default rules, and `from` says which one each is a copy of. One with a `problem` doesn't run.
+     *
+     *     `afterEverything` has core's own rules, which run after the others, whatever those did. They can't be changed, and are
+     *     the same for every account. An account that isn't the caller's gets a 404.
+     */
+    get: operations["listRules"];
+    put?: never;
+    /**
+     * Adds a rule
+     * @description The client picks its `id`, which no other rule of the account has, and says with `position` where in the list of its
+     *     `when` it goes. The rules that run from then on have it.
+     *
+     *     A rule that joins messages to a thread goes above `join`, as that gives every message a thread and the first to do so
+     *     counts. It usually goes below `replies-to-you`, so that answers to the account stay with what they answer. Nothing
+     *     checks that.
+     *
+     *     A 400 says everything that is wrong with the rule: `name` is the place, such as `/steps/2/args/place`, and `why` is a
+     *     code. A rule that is off is checked too.
+     *
+     *     With `from`, the rule is a copy of that default rule. Its `id` can be another one, as that may be taken.
+     *
+     *     For 24 hours, a repeat with the same `Idempotency-Key` adds no other rule, and gives the one that was made, as it is
+     *     then. If that was deleted since, it gets a 404. After an error in the 500s, or no answer, the rule may have been made:
+     *     send it again with the same key.
+     *
+     *     A 409 that names `/id` means that another rule has that ID, and one that names `Idempotency-Key` that the key was used
+     *     for another request. A 409 with the kind `conflict` and no `fields` means that other changes kept getting in the way,
+     *     and nothing was changed: try again. A 409 with the kind `overQuota` means that the account has 200 rules, and can't have
+     *     more. An account that isn't the caller's gets a 404.
+     */
+    post: operations["createRule"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/v1/accounts/{acct}/rules/{rule}": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        /**
+         * @description The ID of the account that the call is for
+         * @example madeup1
+         */
+        acct: components["parameters"]["Account"];
+        /**
+         * @description The ID of a rule
+         * @example join
+         */
+        rule: components["parameters"]["Rule"];
+      };
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    post?: never;
+    /**
+     * Deletes a rule for good
+     * @description Nothing keeps it, so the answer has all of it. To add it again, send that to createRule without `from` and `problem`, and
+     *     with a `position`. It is then no copy of a default rule, unless it has a `from` as createRule takes it. What it did to messages and threads
+     *     stays.
+     *
+     *     A rule that isn't there gets a 404, and so does one of `afterEverything`, and an account that isn't the caller's. So does
+     *     a repeat. A 409 means that other changes kept getting in the way, and nothing was changed: try again.
+     */
+    delete: operations["deleteRule"];
+    options?: never;
+    head?: never;
+    /**
+     * Changes a rule, turns it on or off, or moves it in its list
+     * @description What isn't given stays as it is, and `id` and `when` can't change. If `steps` is given, or the rule is turned on, all of
+     *     it is checked as a new one is, as core may check more than when it was saved. A 400 is as for createRule. A repeat changes
+     *     nothing.
+     *
+     *     To take a new version of a default rule, send its steps with `from`. To keep the steps as they are, and only record that
+     *     they were compared with that version, send `from` alone.
+     *
+     *     It changes only what happens from then on. A rule that isn't there gets a 404, and so does one of `afterEverything`, and
+     *     an account that isn't the caller's. A 409 means that other changes kept getting in the way, and nothing was changed:
+     *     try again.
+     */
+    patch: operations["changeRule"];
     trace?: never;
   };
   "/v1/accounts/{acct}/files:link": {
@@ -808,6 +934,7 @@ export interface components {
        */
       types: components["schemas"]["MessageType"][];
       words: components["schemas"]["WordsVersion"];
+      defaultRules: components["schemas"]["DefaultRulesVersion"];
     };
     /** @description The person that the caller's login belongs to */
     User: {
@@ -1054,6 +1181,307 @@ export interface components {
        */
       labels: components["schemas"]["Label"][];
     };
+    /**
+     * @description The rule's ID, which never changes
+     * @example join
+     */
+    RuleId: string;
+    /**
+     * @description The event that the rule runs on. So far there is only `message.arrives`
+     * @example message.arrives
+     */
+    RuleTrigger: string;
+    /**
+     * @description One step of a rule. It has exactly one of `run`, `if`, `do` and `stop`, and only `run` and `do` have `args`. Core checks
+     *     that, as a schema here can't say it
+     */
+    RuleStep: {
+      /**
+       * @description The module to ask, which gives values to the steps below it
+       * @example findThread
+       */
+      run?: string;
+      /**
+       * @description What has to be so, or the rule ends here. First the name of a value, such as `findThread.thread`. Then how to compare it,
+       *     such as `is` or `exists`. Then, unless that is `exists` or `missing`, a list of up to 20 values, any one of which is
+       *     enough. Each is written as in `args`
+       * @example [
+       *       "findThread.thread",
+       *       "exists"
+       *     ]
+       */
+      if?: unknown[];
+      /**
+       * @description The action to take
+       * @example joinThread
+       */
+      do?: string;
+      /**
+       * @description Always true: no rule of the list below this one runs
+       * @example true
+       * @enum {boolean}
+       */
+      stop?: true;
+      /**
+       * @description What the module or the action takes, by name. Each is a text, a number or a boolean, or an object. That is
+       *     `{"ref": "findThread.thread"}` for a value from a step above or from the event, and `{"id": "inbox"}` for the ID of
+       *     something that whoever made the rule picked. A thread is usually a value from a step above. It can also be the ID of
+       *     one thread, for a rule that always means that one, and nothing checks that it is there. If it isn't, no message
+       *     joins it, and the rules below decide. For `joinThread`, the ID can be `new`: a thread of its own for each message
+       * @example {
+       *       "message": {
+       *         "ref": "trigger.message"
+       *       }
+       *     }
+       */
+      args?: {
+        [key: string]: unknown;
+      };
+    };
+    /** @description The default rule that this one is a copy of */
+    RuleSource: {
+      id: components["schemas"]["RuleId"];
+      /**
+       * Format: int64
+       * @description Which version of that rule it was copied from, or last compared with
+       * @example 1
+       */
+      rev: number;
+      /**
+       * @description Whether its steps differ from that version's
+       * @example false
+       */
+      edited: boolean;
+    };
+    /**
+     * @description Says that the rule is a copy of this default rule, or was compared with it. Core works out from the steps whether it is
+     *     `edited`
+     */
+    WantedRuleSource: {
+      id: components["schemas"]["RuleId"];
+      /**
+       * Format: int64
+       * @description The version that listDefaultRules gives now. Any other is refused
+       * @example 1
+       */
+      rev: number;
+    };
+    /** @description A rule, which is a list of steps that runs when something happens */
+    Rule: {
+      id: components["schemas"]["RuleId"];
+      when: components["schemas"]["RuleTrigger"];
+      name: components["schemas"]["RuleName"];
+      description?: components["schemas"]["RuleDescription"];
+      /**
+       * @description Whether it is turned on
+       * @example true
+       */
+      enabled: boolean;
+      /**
+       * @description Why it doesn't run though it may be on, if there is a reason. So far that is only `labelDeleted`: it names a label that
+       *     was deleted, or was never there. It is worked out each time, so restoring the label is enough
+       * @example labelDeleted
+       */
+      problem?: string;
+      from?: components["schemas"]["RuleSource"];
+      steps: components["schemas"]["RuleSteps"];
+    };
+    /**
+     * @description What the rule is called, as plain text
+     * @example Join
+     */
+    RuleName: string;
+    /**
+     * @description Why the rule is there, as plain text, if anybody said. Nothing acts on it
+     * @example Ordinary replies.
+     */
+    RuleDescription: string;
+    /**
+     * @description The steps, in the order that they are read
+     * @example [
+     *       {
+     *         "run": "findThread",
+     *         "args": {
+     *           "message": {
+     *             "ref": "trigger.message"
+     *           }
+     *         }
+     *       },
+     *       {
+     *         "if": [
+     *           "findThread.thread",
+     *           "exists"
+     *         ]
+     *       }
+     *     ]
+     */
+    RuleSteps: components["schemas"]["RuleStep"][];
+    /** @description A rule to add. As JSON it has at most 10,000 bytes, less `position` */
+    NewRule: {
+      id: components["schemas"]["RuleId"];
+      when: components["schemas"]["RuleTrigger"];
+      name: components["schemas"]["RuleName"];
+      description?: components["schemas"]["RuleDescription"];
+      /**
+       * @description Whether it is turned on, which it is if this isn't there
+       * @example true
+       */
+      enabled?: boolean;
+      from?: components["schemas"]["WantedRuleSource"];
+      steps: components["schemas"]["RuleSteps"];
+      position: components["schemas"]["RulePosition"];
+    };
+    /** @description What to change about a rule. It has at least one of these. An empty description removes the one that there is */
+    RuleChange: {
+      name?: components["schemas"]["RuleName"];
+      description?: components["schemas"]["RuleDescription"];
+      /**
+       * @description Whether to turn it on or off
+       * @example false
+       */
+      enabled?: boolean;
+      from?: components["schemas"]["WantedRuleSource"];
+      steps?: components["schemas"]["RuleSteps"];
+      position?: components["schemas"]["RulePosition"];
+    };
+    /** @description Where the rule goes in the list of its `when`. It has exactly one of these */
+    RulePosition: {
+      before?: components["schemas"]["RuleId"];
+      after?: components["schemas"]["RuleId"];
+      /**
+       * @description The start or the end of the list
+       * @example last
+       * @enum {string}
+       */
+      at?: "first" | "last";
+    };
+    /** @description The rules that run on one event */
+    RuleList: {
+      when: components["schemas"]["RuleTrigger"];
+      /**
+       * @description In the order that they run. The first to decide something wins
+       * @example [
+       *       {
+       *         "id": "join",
+       *         "when": "message.arrives",
+       *         "name": "Join",
+       *         "description": "Ordinary replies.",
+       *         "enabled": true,
+       *         "steps": [
+       *           {
+       *             "run": "findThread",
+       *             "args": {
+       *               "message": {
+       *                 "ref": "trigger.message"
+       *               }
+       *             }
+       *           }
+       *         ]
+       *       }
+       *     ]
+       */
+      rules: components["schemas"]["Rule"][];
+    };
+    /** @description What a client needs to know of the default rules before it asks for them */
+    DefaultRulesVersion: {
+      version: components["schemas"]["DefaultRulesStamp"];
+    };
+    /**
+     * @description It changes whenever anything about a default rule does, their order too. Only compare it
+     * @example ba7816bf8f01cfea
+     */
+    DefaultRulesStamp: string;
+    /** @description The rules that a new account starts with */
+    DefaultRules: {
+      version: components["schemas"]["DefaultRulesStamp"];
+      /**
+       * @description One for each event, also if it has no default rules
+       * @example [
+       *       {
+       *         "when": "message.arrives",
+       *         "rules": []
+       *       }
+       *     ]
+       */
+      lists: components["schemas"]["DefaultRuleList"][];
+    };
+    /** @description The default rules that run on one event */
+    DefaultRuleList: {
+      when: components["schemas"]["RuleTrigger"];
+      /**
+       * @description In the order that a new account has them
+       * @example [
+       *       {
+       *         "id": "join",
+       *         "rev": 1,
+       *         "when": "message.arrives",
+       *         "name": "Join",
+       *         "description": "Ordinary replies.",
+       *         "steps": [
+       *           {
+       *             "run": "findThread",
+       *             "args": {
+       *               "message": {
+       *                 "ref": "trigger.message"
+       *               }
+       *             }
+       *           }
+       *         ]
+       *       }
+       *     ]
+       */
+      rules: components["schemas"]["DefaultRule"][];
+    };
+    /** @description One of the default rules, with its version */
+    DefaultRule: {
+      id: components["schemas"]["RuleId"];
+      /**
+       * Format: int64
+       * @description Which version of the rule it is. It goes up when the steps change, and not for another name or description
+       * @example 1
+       */
+      rev: number;
+      when: components["schemas"]["RuleTrigger"];
+      name: components["schemas"]["RuleName"];
+      description?: components["schemas"]["RuleDescription"];
+      steps: components["schemas"]["RuleSteps"];
+    };
+    /** @description The rules of an account */
+    AccountRules: {
+      /**
+       * @description One for each event, also if it has no rules
+       * @example [
+       *       {
+       *         "when": "message.arrives",
+       *         "rules": []
+       *       }
+       *     ]
+       */
+      lists: components["schemas"]["RuleList"][];
+      /**
+       * @description Core's own, in the order that they run
+       * @example [
+       *       {
+       *         "id": "join",
+       *         "when": "message.arrives",
+       *         "name": "Join",
+       *         "description": "Ordinary replies.",
+       *         "enabled": true,
+       *         "steps": [
+       *           {
+       *             "run": "findThread",
+       *             "args": {
+       *               "message": {
+       *                 "ref": "trigger.message"
+       *               }
+       *             }
+       *           }
+       *         ]
+       *       }
+       *     ]
+       */
+      afterEverything: components["schemas"]["Rule"][];
+    };
     /** @description A label to make */
     NewLabel: {
       name: components["schemas"]["WantedLabelText"];
@@ -1163,6 +1591,8 @@ export interface components {
        * @example This is made up.
        */
       preview: string;
+      senderKind: components["schemas"]["SenderKind"];
+      about?: components["schemas"]["MessageAbout"];
       /**
        * @description Whether the thread is unread
        * @example true
@@ -1355,6 +1785,8 @@ export interface components {
        * @enum {string}
        */
       senderVerified: "yes" | "no" | "unknown";
+      senderKind: components["schemas"]["SenderKind"];
+      about?: components["schemas"]["MessageAbout"];
       /**
        * @description Its type thinks that it is forged or spam
        * @example false
@@ -1389,6 +1821,47 @@ export interface components {
        */
       fileCount: number;
       content: components["schemas"]["MessageContent"];
+    };
+    /**
+     * @description What sort of sender a message has. It is a guess, by its type or by a rule, and `unknown` may well be a person. For a
+     *     thread, it is that of the newest message that came in
+     * @example person
+     * @enum {string}
+     */
+    SenderKind: "person" | "organisation" | "bulk" | "notification" | "unknown";
+    /**
+     * @description The thing that a notification is about, such as a build, and how that stood. Left out if nothing says. For a thread, it
+     *     is that of the newest message that came in. A stranger can write all of it. It is as things were when the message was
+     *     sent, and may be out of date
+     */
+    MessageAbout: {
+      /**
+       * @description The same for each message about the same thing
+       * @example made-up-thing
+       */
+      key: string;
+      /**
+       * @description What the thing is called
+       * @example A thing
+       */
+      name: string;
+      /**
+       * @description How it stood. `waiting` is for somebody or something, and `none` is for a thing that has no such state
+       * @example good
+       * @enum {string}
+       */
+      state: "good" | "bad" | "waiting" | "none";
+      /**
+       * @description The sender's own words for the state. Left out if there are none
+       * @example Passed
+       */
+      says?: string;
+      /**
+       * @description Where to see it, always with `https`. Left out if there is none. It can go to any site, and core fetches nothing from
+       *     it
+       * @example https://madeup.example/thing
+       */
+      link?: string;
     };
     /** @description Somebody who wrote a message, or who it went to */
     MessageParticipant: {
@@ -2250,6 +2723,28 @@ export interface components {
        * @example limit
        */
       name: string;
+      /**
+       * @description What is wrong there, as a code. So far only the calls that save a rule give it, and not if the value is of another
+       *     form than this document says. New ones may come, so a client needs an answer to one that it doesn't know:
+       *
+       *     - `missing`: it has to be there, and `empty`: there has to be something in it. `missing` at a step's `args` is for an
+       *       action that needs at least one of several
+       *     - `malformed`: it isn't in one of the forms that there are
+       *     - `tooLong` and `tooMany`: it is over a limit
+       *     - `reserved`: the ID means something else to core, and `taken`: another rule has it
+       *     - `unknownEvent`: no rules run on that event yet
+       *     - `unknownModule`, `unknownAction`, `unknownComparison`: there is none of that name
+       *     - `unknownArgument`: the module or the action doesn't take it
+       *     - `unknownValue`: no step above gives a value of that name, and nor does the event
+       *     - `wrongKind`: a value of that kind can't be there, or can't be compared like that
+       *     - `notThere`: it is the ID of nothing that can be there, or a choice that there isn't. For a `position`, no other
+       *       rule of the list has it. For a `from`, no default rule has it
+       *     - `notCurrent`: the default rule has another version now
+       *     - `needsReference`: it is an ID, and has to be a value that a step above or the event gives
+       *     - `needsTimer`: nothing can be moved to that place without a timer, and no rule can set one yet
+       * @example unknownValue
+       */
+      why?: string;
     };
   };
   responses: {
@@ -2266,7 +2761,8 @@ export interface components {
          *         "fields": [
          *           {
          *             "in": "body",
-         *             "name": "/addresses/0/kind"
+         *             "name": "/steps/2/args/place",
+         *             "why": "missing"
          *           }
          *         ]
          *       }
@@ -2437,6 +2933,11 @@ export interface components {
      */
     Label: string;
     /**
+     * @description The ID of a rule
+     * @example join
+     */
+    Rule: string;
+    /**
      * @description The `next` of the page before, exactly as it came. Without it, the first page comes, which has the newest
      * @example 001798589700123-mfrggzdfmztwq2lknnwg23tpob
      */
@@ -2553,6 +3054,31 @@ export interface operations {
         };
         content: {
           "application/json": components["schemas"]["Words"];
+        };
+      };
+      400: components["responses"]["InvalidRequest"];
+      401: components["responses"]["NoLogin"];
+      403: components["responses"]["Forbidden"];
+      429: components["responses"]["TooMany"];
+      500: components["responses"]["Failed"];
+    };
+  };
+  listDefaultRules: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description The default rules */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["DefaultRules"];
         };
       };
       400: components["responses"]["InvalidRequest"];
@@ -2974,6 +3500,164 @@ export interface operations {
         };
         content: {
           "application/json": components["schemas"]["Label"];
+        };
+      };
+      400: components["responses"]["InvalidRequest"];
+      401: components["responses"]["NoLogin"];
+      403: components["responses"]["Forbidden"];
+      404: components["responses"]["NotFound"];
+      409: components["responses"]["Conflict"];
+      429: components["responses"]["TooMany"];
+      500: components["responses"]["Failed"];
+    };
+  };
+  listRules: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        /**
+         * @description The ID of the account that the call is for
+         * @example madeup1
+         */
+        acct: components["parameters"]["Account"];
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description The rules */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["AccountRules"];
+        };
+      };
+      400: components["responses"]["InvalidRequest"];
+      401: components["responses"]["NoLogin"];
+      403: components["responses"]["Forbidden"];
+      404: components["responses"]["NotFound"];
+      429: components["responses"]["TooMany"];
+      500: components["responses"]["Failed"];
+    };
+  };
+  createRule: {
+    parameters: {
+      query?: never;
+      header: {
+        /**
+         * @description The client makes up a random one for each new request, and sends the same one to repeat it. It is kept apart for
+         *     each account
+         * @example 01981c4e-7a55-7c1e-9f0e-2f6b8a3f5d10
+         */
+        "Idempotency-Key": components["parameters"]["IdempotencyKey"];
+      };
+      path: {
+        /**
+         * @description The ID of the account that the call is for
+         * @example madeup1
+         */
+        acct: components["parameters"]["Account"];
+      };
+      cookie?: never;
+    };
+    /** @description The rule to add, and where */
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["NewRule"];
+      };
+    };
+    responses: {
+      /** @description The rule */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["Rule"];
+        };
+      };
+      400: components["responses"]["InvalidRequest"];
+      401: components["responses"]["NoLogin"];
+      403: components["responses"]["Forbidden"];
+      404: components["responses"]["NotFound"];
+      409: components["responses"]["ConflictOrFull"];
+      429: components["responses"]["TooMany"];
+      500: components["responses"]["Failed"];
+    };
+  };
+  deleteRule: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        /**
+         * @description The ID of the account that the call is for
+         * @example madeup1
+         */
+        acct: components["parameters"]["Account"];
+        /**
+         * @description The ID of a rule
+         * @example join
+         */
+        rule: components["parameters"]["Rule"];
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description The rule as it was */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["Rule"];
+        };
+      };
+      400: components["responses"]["InvalidRequest"];
+      401: components["responses"]["NoLogin"];
+      403: components["responses"]["Forbidden"];
+      404: components["responses"]["NotFound"];
+      409: components["responses"]["Conflict"];
+      429: components["responses"]["TooMany"];
+      500: components["responses"]["Failed"];
+    };
+  };
+  changeRule: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        /**
+         * @description The ID of the account that the call is for
+         * @example madeup1
+         */
+        acct: components["parameters"]["Account"];
+        /**
+         * @description The ID of a rule
+         * @example join
+         */
+        rule: components["parameters"]["Rule"];
+      };
+      cookie?: never;
+    };
+    /** @description What to change about the rule */
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["RuleChange"];
+      };
+    };
+    responses: {
+      /** @description The rule as it is now */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["Rule"];
         };
       };
       400: components["responses"]["InvalidRequest"];

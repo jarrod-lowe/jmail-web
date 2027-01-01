@@ -15,6 +15,13 @@ export type ModifiedThread = components["schemas"]["ModifiedThread"];
 export type LabelName = components["schemas"]["LabelName"];
 /** A label with how many threads it is on. */
 export type Label = components["schemas"]["Label"];
+/** What jmail does by itself when something happens. */
+export type Rule = components["schemas"]["Rule"];
+/** All rules of an account, and those that core adds. */
+export type AccountRules = components["schemas"]["AccountRules"];
+export type NewRule = components["schemas"]["NewRule"];
+export type RuleChange = components["schemas"]["RuleChange"];
+export type RulePosition = components["schemas"]["RulePosition"];
 /** A place that a thread can be in. */
 export type Place = Pick<components["schemas"]["Place"], "id" | "canMoveTo">;
 
@@ -40,11 +47,18 @@ export class Busy extends Unsure {}
 /** Another label of the account has the name. */
 export class NameTaken extends Error {}
 
-/** The account has as many labels as it can. */
+/** The account has as many labels, or rules, as it can. */
 export class TooMany extends Error {}
 
 /** Core doesn't take what it was sent. */
-export class Wrong extends Error {}
+export class Wrong extends Error {
+  /** What is wrong in it, as JSON Pointers, if core said so. */
+  readonly places: string[];
+  constructor(message?: string, places: string[] = []) {
+    super(message);
+    this.places = places;
+  }
+}
 
 /** What the app asks core for. */
 export interface Core {
@@ -73,6 +87,12 @@ export interface Core {
   deleteLabel: (account: string, label: string) => Promise<void>;
   /** Brings a deleted label back on every thread that it was on. */
   restoreLabel: (account: string, label: string) => Promise<LabelName>;
+  rules: (account: string) => Promise<AccountRules>;
+  /** Adds a rule, and gives it as it is then. */
+  createRule: (account: string, rule: NewRule) => Promise<Rule>;
+  changeRule: (account: string, rule: string, change: RuleChange) => Promise<Rule>;
+  /** Deletes a rule for good, and gives it as it was, or nothing if it was gone already. */
+  deleteRule: (account: string, rule: string) => Promise<Rule | undefined>;
 }
 
 const WAIT = 15_000;
@@ -100,6 +120,15 @@ async function labelIn(answer: Promise<unknown>): Promise<LabelName> {
     throw wrong();
   }
   return label;
+}
+
+/** The rule that core answered with. */
+async function ruleIn(answer: Promise<unknown>): Promise<Rule> {
+  const rule = await answer;
+  if (!isRule(rule)) {
+    throw wrong();
+  }
+  return rule;
 }
 
 export function openCore(api: string, token: Login["token"], get: typeof fetch): Core {
@@ -135,7 +164,7 @@ export function openCore(api: string, token: Login["token"], get: typeof fetch):
       throw new NotThere(`core gave a ${response.status}`);
     }
     if (response.status === 400) {
-      throw new Wrong("core gave a 400");
+      throw new Wrong("core gave a 400", (await refusal(response)).places);
     }
     if (response.status === 409) {
       throw await conflict(response);
@@ -237,6 +266,29 @@ export function openCore(api: string, token: Login["token"], get: typeof fetch):
     },
     restoreLabel: (account, label) =>
       labelIn(twice(() => ask(`accounts/${account}/labels:restore`, { id: label }))),
+    rules: async (account) => {
+      const all = await ask(`accounts/${account}/rules`);
+      if (!isAccountRules(all)) {
+        throw wrong();
+      }
+      return all;
+    },
+    createRule: (account, rule) => ruleIn(askOnce(`accounts/${account}/rules`, rule)),
+    changeRule: (account, rule, change) =>
+      ruleIn(twice(() => ask(`accounts/${account}/rules/${rule}`, change, {}, "PATCH"))),
+    deleteRule: async (account, rule) => {
+      try {
+        return await ruleIn(
+          twice(() => ask(`accounts/${account}/rules/${rule}`, undefined, {}, "DELETE")),
+        );
+      } catch (error) {
+        // So it is when the first of two calls did it, and its answer was lost.
+        if (error instanceof NotThere) {
+          return undefined;
+        }
+        throw error;
+      }
+    },
   };
   return opened;
 
@@ -263,10 +315,16 @@ function unsure(cause: unknown): never {
   throw new Unsure("core gave no answer", { cause });
 }
 
+/** Why core refused something, and where in it that is. */
+async function refusal(response: Response): Promise<{ kind: unknown; places: string[] }> {
+  const { kind, fields: all } = fields(fields(await response.json().catch(() => null))["error"]);
+  const places = Array.isArray(all) ? all.map((one) => fields(one)["name"]).filter(isText) : [];
+  return { kind, places };
+}
+
 /** What a 409 means. If core doesn't say, asking again may not help. */
 async function conflict(response: Response): Promise<Error> {
-  const { kind, fields: places } = fields(fields(await response.json().catch(() => null))["error"]);
-  const at = Array.isArray(places) ? places.map((place) => fields(place)["name"]) : [];
+  const { kind, places: at } = await refusal(response);
   const says = "core gave a 409";
   if (kind === "overQuota") {
     return new TooMany(says);
@@ -305,6 +363,36 @@ function isLabelName(value: unknown): value is LabelName {
 function isLabel(value: unknown): value is Label {
   const { total, unread } = fields(value);
   return isLabelName(value) && typeof total === "number" && typeof unread === "number";
+}
+
+function isAccountRules(value: unknown): value is AccountRules {
+  const { lists, afterEverything } = fields(value);
+  return isListOf(lists, isRuleList) && isListOf(afterEverything, isRule);
+}
+
+function isRuleList(value: unknown): value is AccountRules["lists"][number] {
+  const { when, rules } = fields(value);
+  return isText(when) && isListOf(rules, isRule);
+}
+
+/** What is in a step isn't looked at, as rules.ts says so of one that it doesn't know. */
+function isRule(value: unknown): value is Rule {
+  const { id, when, name, description, enabled, problem, from: source, steps } = fields(value);
+  return (
+    isText(id) &&
+    isText(when) &&
+    isText(name) &&
+    isMaybeText(description) &&
+    typeof enabled === "boolean" &&
+    isMaybeText(problem) &&
+    (source === undefined || isSource(source)) &&
+    Array.isArray(steps)
+  );
+}
+
+function isSource(value: unknown): value is NonNullable<Rule["from"]> {
+  const { id, rev } = fields(value);
+  return isText(id) && typeof rev === "number";
 }
 
 function isCount(value: unknown): value is Account["counts"][number] {

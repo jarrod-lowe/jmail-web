@@ -126,6 +126,12 @@
   --check-height: 0.75rem;
   --check-line: 2.5px;
   --edge-strong: 1.5px;
+  /* The number and the kind of a rule's step, and the switch that turns a rule on. */
+  --step-number: 1rem;
+  --step-kind: 2.5rem;
+  --switch: 2.75rem;
+  --switch-knob: 1.25rem;
+  --switch-gap: 0.1875rem;
   /* Around a chosen card, and a round mark that can be ticked. */
   --chosen-line: 2.5px;
   --empty-line: 2px;

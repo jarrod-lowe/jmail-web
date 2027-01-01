@@ -34,6 +34,9 @@ and any other client may do all of this differently. Nothing here is decided unl
 
 ## Turning a starting rule off, deleting it or moving it down
 
+**Superseded on 2027-01-01** (the owner): the page of the rules [warns of none of this](PLAN.md#web-10-your-rules), and says
+only when core doesn't run a rule.
+
 | Rule | Say |
 | --- | --- |
 | Suspect mail | "Forged mail will be among your real mail, and AI will summarise it" |
@@ -56,6 +59,9 @@ that chooses one; a rule above "Its time" that sets a timer with somewhere to go
 rule that says "no summary".
 
 ## Making a rule
+
+**Not decided, and partly superseded on 2027-01-01** (the owner): the app shows the steps of a rule as they are, and hides none.
+So "Add the `run` steps without showing them" no longer holds. The rest is for Web 12 to settle.
 
 - Start from a message, show the details it really has, and let the user pick which matter. Pick nothing for them.
 - Keep the form to "if this, do that". Add the `run` steps without showing them.

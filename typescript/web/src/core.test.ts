@@ -474,3 +474,69 @@ test.each<[string, Call, unknown]>([
 ])("an answer with %s is an error", async (_name, call, given) => {
   await expect(call(core(() => Response.json(given)).opened)).rejects.toThrow("core");
 });
+
+const RULE = { id: "join", when: "message.arrives", name: "Join", enabled: true, steps: [] };
+const RULES = { lists: [{ when: "message.arrives", rules: [RULE] }], afterEverything: [] };
+const position = { at: "first" } as const;
+const how = ([address, init]: Parameters<typeof fetch>): unknown[] => [
+  init?.method ?? "GET",
+  typeof address === "string" && address.replace(`${API}/v1/accounts/home/`, ""),
+  typeof init?.body === "string" ? JSON.parse(init.body) : undefined,
+];
+
+test("rules are listed, made, changed and deleted", async () => {
+  const given = () => Response.json(RULE);
+  const { opened, get } = core(() => Response.json(RULES), given, given, given);
+  expect(await opened.rules("home")).toEqual(RULES);
+  expect(await opened.createRule("home", { ...RULE, position })).toEqual(RULE);
+  expect(await opened.changeRule("home", "join", { enabled: false })).toEqual(RULE);
+  expect(await opened.deleteRule("home", "join")).toEqual(RULE);
+  expect(get.mock.calls.map(how)).toEqual([
+    ["GET", "rules", undefined],
+    ["POST", "rules", { ...RULE, position }],
+    ["PATCH", "rules/join", { enabled: false }],
+    ["DELETE", "rules/join", undefined],
+  ]);
+});
+
+test("a rule is made with one key, however often it is sent", async () => {
+  const { opened, get } = core(
+    () => new Response(null, { status: 500 }),
+    () => Response.json(RULE),
+  );
+  await opened.createRule("home", { ...RULE, position });
+  const [one, other] = get.mock.calls.map((call) =>
+    new Headers(call[1]?.headers).get("idempotency-key"),
+  );
+  expect(one).toBeTruthy();
+  expect(other).toBe(one);
+});
+
+test("a rule that is gone counts as deleted, as the first of two calls may have done it", async () => {
+  const { opened } = core(
+    () => new Response(null, { status: 500 }),
+    () => new Response(null, { status: 404 }),
+  );
+  expect(await opened.deleteRule("home", "join")).toBeUndefined();
+});
+
+test("a rule that core refuses says where it is wrong", async () => {
+  const error = { kind: "invalid", fields: [{ in: "body", name: "/from/rev", why: "notCurrent" }] };
+  const { opened } = core(() => Response.json({ error }, { status: 400 }));
+  await expect(opened.createRule("home", { ...RULE, position })).rejects.toMatchObject({
+    places: ["/from/rev"],
+  });
+});
+
+test.each<[string, unknown]>([
+  ["nothing", null],
+  ["no lists", { afterEverything: [] }],
+  ["none of core's own", { lists: [] }],
+  ["a rule with no name", { ...RULES, afterEverything: [{ ...RULE, name: undefined }] }],
+  ["a rule with no steps", { ...RULES, afterEverything: [{ ...RULE, steps: undefined }] }],
+  ["a rule from nowhere", { ...RULES, afterEverything: [{ ...RULE, from: {} }] }],
+])("rules with %s are an error", async (_name, given) => {
+  await expect(core(() => Response.json(given)).opened.rules("home")).rejects.toThrow(
+    "isn't as its document says",
+  );
+});
