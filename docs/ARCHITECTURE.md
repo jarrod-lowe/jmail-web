@@ -134,6 +134,11 @@ on core's API, which needs no login. `web` is this client's name there. Any othe
   pressed again.
 - **The words come from the steps alone.** `nameOf` in `src/rules.ts` is the only place that makes a name of core's into words.
   Core 6.27 is to give the names, and then they go there.
+- **Which rule did something to an open thread** comes from the thread's labels, each of which says who put it on. That is in
+  `src/which.tsx`. The app gets the rules only if such a line needs a name, once each time that a thread is opened, and again if
+  a rule turns up that it hasn't asked about. Without them the line says "a rule", and nothing else changes.
+- **What is being read stays where it is when those lines change.** Most browsers see to that themselves, and for the others the app
+  scrolls.
 - **An ID is never shown.** A label or a place has its name in the app, and for what has none the page says so. So it also does
   of a step that the app doesn't know.
 

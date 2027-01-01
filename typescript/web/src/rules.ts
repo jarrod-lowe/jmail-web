@@ -19,8 +19,8 @@ const MOST = 200;
 export type RulesSeen =
   | { state: "loading" }
   | { state: "failed" }
-  /** `isOld` says that they couldn't be got again. */
-  | { state: "shown"; rules: AccountRules; isOld: boolean };
+  /** `isOld` says that they couldn't be got again, and `isLoading` that they are being got. */
+  | { state: "shown"; rules: AccountRules; isOld: boolean; isLoading: boolean };
 
 type Lists = AccountRules["lists"];
 export type Way = "up" | "down";
@@ -224,6 +224,7 @@ export function openRules(
           state: "shown",
           rules: { ...all, lists: listsSeen(account) },
           isOld: old.has(account) && !loading.has(account),
+          isLoading: loading.has(account),
         };
       }
       return { state: old.has(account) && !loading.has(account) ? "failed" : "loading" };

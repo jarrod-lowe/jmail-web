@@ -295,7 +295,7 @@ Agreed with the owner on 2027-01-01, from what the [mock-up](../mockups/three-st
 #### Web 10: your rules
 
 Agreed with the owner on 2027-01-01, from three designs. Two PRs: first the page of the rules, then which rule moved or labelled a
-thread. **The page is built,** and the owner hasn't tried it yet. Both change only the app.
+thread. **Both are built,** and the owner hasn't tried them yet. They change only the app.
 
 - **It shows what the steps of a rule say, and nothing that the app worked out** (the owner, 2027-01-01). The rules in the
   [mock-up](../mockups/three-stages/index.html) say things that can't be known from the steps, so **its pages for rules aren't to
@@ -308,6 +308,10 @@ thread. **The page is built,** and the owner hasn't tried it yet. Both change on
 - **Core's own rules are below, set apart,** and can't be changed.
 - **The names are core's own, with spaces put in,** until core 6.27 gives names for a language.
 - **Each account has rules of its own.**
+- **An open thread says what rules did to it,** under its labels, such as "Label School: by School" and "Moved from Listen to Now:
+  by Answers". The name opens the rule, and from there "Conversation" goes back.
+- **That is only what is so now:** the labels that are on the thread, its flag and its place. What the user did has no line, nor has
+  a new thread that is in Sweep as no rule chose a place. If jmail itself brought it back from Trash, a line says so.
 - **Not in it:** making or changing a rule, which is Web 12.
 
 #### Web 14: Sweep in batches

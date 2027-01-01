@@ -55,6 +55,8 @@ function showState(
       now={now}
       unread={new Set(unread)}
       labels={labels}
+      rules={{ state: "loading" }}
+      onGo={nothing}
       canMoveTo={canMoveTo}
       notices={null}
       onFlag={onFlag}
