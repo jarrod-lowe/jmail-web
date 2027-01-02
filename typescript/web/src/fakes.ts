@@ -1,6 +1,7 @@
 import type {
   Account,
   AccountRules,
+  DefaultRule,
   Body,
   LabelName,
   Message,
@@ -70,6 +71,24 @@ export const rule = (id: string, changes: Partial<Rule> = {}): Rule => ({
 /** What a rule can be made of, as core gave it on 2027-01-01. */
 export const ruleParts = (changes: Partial<RuleParts> = {}): RuleParts => ({
   ...sample,
+  ...changes,
+});
+
+/** An invented starting rule, in its first version unless the test says otherwise. */
+export const startingRule = (
+  id: string,
+  { enabled: _enabled, from: _from, problem: _problem, ...changes }: Partial<Rule> = {},
+  rev = 1,
+): DefaultRule => {
+  const { enabled: _on, ...all } = rule(id, changes);
+  return { ...all, rev };
+};
+
+/** An account's copy of a starting rule, as it is in that version. */
+export const copyOf = ({ rev, ...starting }: DefaultRule, changes: Partial<Rule> = {}): Rule => ({
+  ...starting,
+  enabled: true,
+  from: { id: starting.id, rev, edited: false },
   ...changes,
 });
 
@@ -505,6 +524,8 @@ export function services() {
     labelChanges: [] as unknown[][],
     /** The rules, by the account. */
     rules: new Map<string, AccountRules>(),
+    /** The starting rules as they are now, in their order. */
+    starting: [] as DefaultRule[],
     /** What core was asked of the rules, but for getting them: how, of which one, and with what. */
     ruleChanges: [] as [string, unknown, Record<string, unknown>][],
     /** How core was asked for the names of what a rule is made of. */
@@ -568,6 +589,9 @@ export function services() {
       }
       if (path === "/v1/rule-parts") {
         return signedIn ? json(ruleParts()) : json({}, 401);
+      }
+      if (path === "/v1/default-rules") {
+        return signedIn ? json(startingLists()) : json({}, 401);
       }
       if (ruler !== undefined) {
         return signedIn ? ruling(ruler, method, ruleId, wantedOf) : json({}, 401);
@@ -689,23 +713,47 @@ export function services() {
       : json({ id: now.id, name: now.name, total: 0, unread: 0 });
   }
 
-  /** What core answers about rules. They are all in the first list. */
+  const startingLists = () => ({
+    version: "0123456789abcdef",
+    lists: [...new Set(world.starting.map(({ when }) => when))].map((when) => ({
+      when,
+      rules: world.starting.filter((one) => one.when === when),
+    })),
+  });
+
+  /** What core answers about rules. */
   function ruling(
     at: string,
     method: string,
     which: string | undefined,
-    { position, ...wanted }: Record<string, unknown>,
+    { position, from, ...wanted }: Record<string, unknown>,
   ): Response {
-    const { lists = [], afterEverything = [] } = world.rules.get(at) ?? {};
-    const [{ when, rules: all } = { when: "message.arrives", rules: [] }, ...others] = lists;
+    const { lists = [{ when: "message.arrives", rules: [] }], afterEverything = [] } =
+      world.rules.get(at) ?? {};
     if (method === "GET") {
-      return json({ lists: [{ when, rules: all }, ...others], afterEverything });
+      return json({ lists, afterEverything });
     }
-    const had = all.find(({ id }) => id === which);
+    const had = lists.flatMap(({ rules }) => rules).find(({ id }) => id === which);
     if (which !== undefined && !had) {
       return json({ error: { kind: "notFound" } }, 404);
     }
     const now = { ...rule(String(wanted["id"])), ...had, ...wanted };
+    const { id: source, rev } = record(from);
+    const starting = world.starting.find(({ id }) => id === (source ?? now.from?.id));
+    if (from !== undefined && starting?.rev !== rev) {
+      const name = starting ? "/from/rev" : "/from/id";
+      return json({ error: { kind: "invalid", fields: [{ in: "body", name }] } }, 400);
+    }
+    if (starting && (from !== undefined || wanted["steps"] !== undefined)) {
+      const held = from === undefined ? now.from?.rev : starting.rev;
+      const isSame = JSON.stringify(starting.steps) === JSON.stringify(now.steps);
+      const edited = held !== starting.rev || !isSame;
+      now.from = { id: starting.id, rev: held ?? 0, edited };
+    }
+    if (now.description === "") {
+      delete now.description;
+    }
+    const { rules: all = [] } = lists.find(({ when }) => when === now.when) ?? {};
     const rest = all.filter(({ id }) => id !== now.id);
     const { before, after, at: end } = record(position);
     const beside = rest.findIndex(({ id }) => id === (before ?? after));
@@ -722,7 +770,10 @@ export function services() {
             ? 0
             : rest.length;
     const become = method === "DELETE" ? rest : rest.toSpliced(place, 0, now);
-    world.rules.set(at, { lists: [{ when, rules: become }, ...others], afterEverything });
+    world.rules.set(at, {
+      lists: lists.map((list) => (list.when === now.when ? { ...list, rules: become } : list)),
+      afterEverything,
+    });
     return json(now);
   }
 

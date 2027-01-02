@@ -18,6 +18,7 @@ import {
   type Body,
   Busy,
   type Core,
+  type DefaultRule,
   type LabelName,
   type Message,
   NoAccount,
@@ -57,8 +58,9 @@ import {
 import { type Live, openLive } from "./live";
 import { type Browser, type Login, LoginEnded, openLogin } from "./login";
 import { createPace } from "./pace";
-import { openRules, type RuleNames, type RulesSeen, type Spot, type Way } from "./rules";
+import { openRules, type RuleNames, type RulesSeen, type StartingSeen, type Way } from "./rules";
 import { loadSettings } from "./settings";
+import { newCopy, type Spot, spotFor } from "./starting";
 import { rulesOn } from "./which";
 
 /** An account as the user sees it, with the changes that core hasn't answered yet. */
@@ -124,6 +126,8 @@ export interface LoggedIn {
   rules: RulesAddress | undefined;
   /** What core calls all that a rule is made of, for that page. */
   ruleNames: RuleNames;
+  /** The rules that a new account starts with, for that page. */
+  starting: StartingSeen;
   /** The open thread as it is now, once core has given it. */
   opened: Thread | undefined;
   /** Its messages that show as unread, by their IDs. A new one that isn't in sight yet mostly doesn't. */
@@ -258,6 +262,12 @@ export interface Session {
   moveRule: (account: string, rule: Rule, way: Way) => Promise<void>;
   /** Deletes a rule. It can be undone. */
   deleteRule: (account: string, rule: Rule) => Promise<void>;
+  /** Adds a copy of a starting rule. It can be undone. */
+  addRule: (account: string, starting: DefaultRule) => Promise<void>;
+  /** Changes a rule to the steps of its starting rule. It can be undone. */
+  takeSteps: (account: string, rule: Rule, now: DefaultRule) => Promise<void>;
+  /** Leaves the steps of a rule as they are, so that those of its starting rule aren't offered again. */
+  keepSteps: (account: string, rule: Rule, now: DefaultRule) => Promise<void>;
   /** Says what the user asked for and didn't happen. */
   tell: (says: string) => void;
   /** Takes back what the user did last. */
@@ -362,6 +372,7 @@ export function createSession(page: Document, browser: Browser): Session {
     return {
       ...next,
       ruleNames: rules.names(),
+      starting: rules.starting(),
       accounts: given.map(({ id, name, counts, inbox, labels: named }) => {
         // An account that is new has no earlier counts.
         const base = counted.given.find((one) => one.id === id);
@@ -686,6 +697,7 @@ export function createSession(page: Document, browser: Browser): Session {
           thread: undefined,
           rules: undefined,
           ruleNames: "loading",
+          starting: "loading",
           opened: undefined,
           unread: new Set(),
         };
@@ -826,7 +838,7 @@ export function createSession(page: Document, browser: Browser): Session {
   /** Gets the rules and the names in them, if their page shows. Core doesn't say when they change. */
   async function getRules(): Promise<void> {
     if (screen.name === "loggedIn" && screen.rules) {
-      await Promise.all([rules.loadNames(), ...screen.given.map(({ id }) => rules.load(id))]);
+      await Promise.all([rules.loadShared(), ...screen.given.map(({ id }) => rules.load(id))]);
     }
   }
 
@@ -1705,6 +1717,65 @@ export function createSession(page: Document, browser: Browser): Session {
     }
   }
 
+  async function addRule(account: string, starting: DefaultRule): Promise<void> {
+    const all = rules.starting();
+    const seen = rules.of(account);
+    if (typeof all !== "object" || seen.state !== "shown") {
+      return;
+    }
+    const { lists } = seen.rules;
+    const rule = newCopy(starting, lists);
+    await doToRule(
+      {
+        says: `Added the rule “${rule.name}”`,
+        undo: () =>
+          doToRule({ says: `Took out the rule “${rule.name}” again` }, () =>
+            rules.remove(account, rule),
+          ),
+      },
+      () => rules.add(account, rule, spotFor(starting, lists, all)),
+    );
+    await getLabelsOf(account, rule);
+  }
+
+  async function takeSteps(account: string, rule: Rule, now: DefaultRule): Promise<void> {
+    await doToRule(
+      {
+        says: `Changed the steps of “${rule.name}”`,
+        undo: () =>
+          doToRule({ says: `Brought back the steps of “${rule.name}”` }, () =>
+            rules.takeBack(account, rule),
+          ),
+      },
+      () => rules.take(account, rule, now),
+    );
+    await getLabelsOf(account, now);
+  }
+
+  const keepSteps = (account: string, rule: Rule, now: DefaultRule) =>
+    doToRule({ says: `Kept your steps of “${rule.name}”` }, () =>
+      rules.keepMine(account, rule, now),
+    );
+
+  async function doToRule(
+    line: Omit<Done, "nth">,
+    send: () => Promise<string | undefined>,
+  ): Promise<void> {
+    await sayAndDo(line, async () => {
+      const why = await send();
+      return why === undefined ? {} : { why };
+    });
+  }
+
+  /** Core can make a label that a starting rule names, as it adds the rule. */
+  async function getLabelsOf(account: string, { steps }: Pick<Rule, "steps">): Promise<void> {
+    const known = new Set(labelsOf(account).map(({ id }) => id));
+    const named = [...JSON.stringify(steps).matchAll(/"(lb_\w+)"/g)];
+    if (named.some(([, id = ""]) => !known.has(id))) {
+      await refresh(true);
+    }
+  }
+
   async function undo(): Promise<void> {
     const done = screen.name === "loggedIn" ? screen.done : undefined;
     if (!done?.undo) {
@@ -1973,6 +2044,9 @@ export function createSession(page: Document, browser: Browser): Session {
     turnRule: (...wanted) => changeRule(rules.turn(...wanted)),
     moveRule: (...wanted) => changeRule(rules.move(...wanted)),
     deleteRule,
+    addRule,
+    takeSteps,
+    keepSteps,
     tell,
     undo,
     forget,

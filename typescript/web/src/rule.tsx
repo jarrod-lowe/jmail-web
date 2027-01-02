@@ -1,12 +1,22 @@
-import { useEffect, useEffectEvent, useId, useLayoutEffect, useRef, useState } from "react";
+import {
+  type ReactNode,
+  useEffect,
+  useEffectEvent,
+  useId,
+  useLayoutEffect,
+  useRef,
+  useState,
+} from "react";
 import { type RuleAddress, rulesPath } from "./address";
-import type { LabelName, Rule } from "./core";
+import type { DefaultRule, Rule } from "./core";
 import { Icon } from "./icons";
-import { Failed, Link } from "./parts";
-import type { RuleNames, Way } from "./rules";
+import { type Choice, type Known, StepsOf } from "./offer";
+import { Button, Failed, Link } from "./parts";
+import type { RuleNames, StartingSeen, Way } from "./rules";
 import type { Listed, Session } from "./session";
 import { type Side, Smooth } from "./smooth";
-import { eventName, lineOf, saysProblem } from "./words";
+import { missingFrom, newCopy, offerFor } from "./starting";
+import { eventName, saysProblem } from "./words";
 
 /** Something on the page that gets the focus once it is there, by the path of its rule. */
 interface Next {
@@ -23,6 +33,7 @@ export function RulesPage({
   back,
   accounts,
   names,
+  starting,
   session,
   onAgain,
 }: {
@@ -34,7 +45,11 @@ export function RulesPage({
   accounts: Listed[];
   /** What core calls what is in the steps. */
   names: RuleNames;
-  session: Pick<Session, "turnRule" | "moveRule" | "deleteRule">;
+  starting: StartingSeen;
+  session: Pick<
+    Session,
+    "turnRule" | "moveRule" | "deleteRule" | "addRule" | "takeSteps" | "keepSteps"
+  >;
   onAgain: () => void;
 }) {
   const main = useRef<HTMLElement>(null);
@@ -101,6 +116,29 @@ export function RulesPage({
     }
     const { lists, afterEverything } = rules.rules;
     const pathTo = (rule: Rule) => rulesPath({ at: { account, rule: rule.id } });
+    const missing = typeof starting === "object" ? missingFrom(lists, starting) : [];
+    /** What a button did takes it away, so its rule gets the focus. */
+    const settleOn = (rule: Rule) => setNext({ path: pathTo(rule), what: ".open" });
+    const offerOf = (rule: Rule): Choice | undefined => {
+      const offer = typeof starting === "object" ? offerFor(rule, starting) : undefined;
+      return (
+        offer && {
+          ...offer,
+          onTake: () => {
+            settleOn(rule);
+            void session.takeSteps(account, rule, offer.now);
+          },
+          onKeep: () => {
+            settleOn(rule);
+            void session.keepSteps(account, rule, offer.now);
+          },
+        }
+      );
+    };
+    const add = (one: DefaultRule, rule: Rule) => {
+      settleOn(rule);
+      void session.addRule(account, one);
+    };
     const given = (rule: Rule) => ({
       rule,
       labels,
@@ -128,6 +166,7 @@ export function RulesPage({
                 <Row
                   key={rule.id}
                   {...given(rule)}
+                  offer={offerOf(rule)}
                   can={{
                     isFirst: nth === 0,
                     isLast: nth === all.length - 1,
@@ -156,6 +195,25 @@ export function RulesPage({
             </ul>
           </section>
         ))}
+        {missing.length > 0 && (
+          <Missing number={missing.length}>
+            {missing.map((one) => {
+              const rule = newCopy(one, lists);
+              return (
+                <Row key={one.id} {...given(rule)}>
+                  {typeof names === "object" && (
+                    <p className="quiet">It goes under “{eventName(one.when, names)}”.</p>
+                  )}
+                  <div className="actions">
+                    <Button name={`Add: ${one.name}`} onPress={() => add(one, rule)}>
+                      Add
+                    </Button>
+                  </div>
+                </Row>
+              );
+            })}
+          </Missing>
+        )}
         <section className="after">
           <h3>After everything</h3>
           <p className="quiet">jmail’s own. They always run last, and can’t be changed.</p>
@@ -186,6 +244,14 @@ export function RulesPage({
             That rule isn’t there any more.
           </p>
         )}
+        {starting === "failed" && (
+          <p className="quiet">
+            Couldn’t get the starting rules.{" "}
+            <Button onPress={onAgain} quiet>
+              Try again
+            </Button>
+          </p>
+        )}
         {accounts.map((account) =>
           several ? (
             <section key={account.id} className="of" aria-label={account.name}>
@@ -205,6 +271,37 @@ export function RulesPage({
         <Settle within={main} next={next} onSettled={() => setNext(undefined)} />
       </main>
     </Smooth>
+  );
+}
+
+/** The starting rules that an account doesn't have, out of the way until the user wants to see them. */
+function Missing({ number, children }: { number: number; children: ReactNode }) {
+  const [isOpen, setOpen] = useState(false);
+  const body = useId();
+  return (
+    <section className="lack">
+      <h3>
+        <button
+          type="button"
+          aria-expanded={isOpen}
+          aria-controls={body}
+          onClick={() => setOpen(!isOpen)}
+        >
+          Starting rules you don’t have <span className="count">{number}</span>
+          <Icon name={isOpen ? "up" : "down"} />
+        </button>
+      </h3>
+      <div id={body} hidden={!isOpen}>
+        {isOpen && (
+          <>
+            <p className="quiet">
+              Ones that jmail added later, or that you deleted. None of them runs unless you add it.
+            </p>
+            <ul>{children}</ul>
+          </>
+        )}
+      </div>
+    </section>
   );
 }
 
@@ -256,22 +353,23 @@ interface Can {
 /** One rule, which opens to what it does. */
 function Row({
   rule,
-  labels,
-  names,
-  onAgain,
   path,
   isOpen,
   onToggle,
+  offer,
   can,
-}: {
+  children,
+  ...known
+}: Known & {
   rule: Rule;
-  labels: LabelName[];
-  names: RuleNames;
-  onAgain: () => void;
   path: string;
   isOpen: boolean;
   onToggle: () => void;
+  /** The steps of its starting rule, if it has others. */
+  offer?: Choice | undefined;
   can?: Can;
+  /** What is under its steps. */
+  children?: ReactNode;
 }) {
   const { name, description, enabled, problem } = rule;
   const body = useId();
@@ -293,6 +391,7 @@ function Row({
               </small>
             )}
           </span>
+          {offer?.isNew && <span className="count changed">Changed</span>}
           {!enabled && <span className="count">Off</span>}
           <Icon name={isOpen ? "up" : "down"} />
         </button>
@@ -306,53 +405,13 @@ function Row({
                 <bdi>{description}</bdi>
               </p>
             )}
-            <Steps rule={rule} labels={labels} names={names} onAgain={onAgain} />
+            <StepsOf rule={rule} offer={offer} {...known} />
+            {children}
             {can && <Foot name={name} isOn={enabled} {...can} />}
           </>
         )}
       </div>
     </li>
-  );
-}
-
-/** What a rule does, one step in each line. */
-function Steps({
-  rule: { when, steps },
-  labels,
-  names,
-  onAgain,
-}: {
-  rule: Rule;
-  labels: LabelName[];
-  names: RuleNames;
-  onAgain: () => void;
-}) {
-  if (names === "loading") {
-    return <output>Loading…</output>;
-  }
-  if (names === "failed") {
-    return <Failed what="Couldn’t get what its steps say." onAgain={onAgain} />;
-  }
-  return (
-    <ol>
-      {steps.map((step, nth) => {
-        const { kind, parts } = lineOf(step, { names, when, labels });
-        return (
-          // Steps have nothing else to tell them apart, and change only together.
-          <li key={nth}>
-            <span className="nth">{nth + 1}</span>
-            <span className="kind">{kind}</span>
-            <span>
-              {parts.map(({ as, text }, place) => (
-                <span key={place} className={as}>
-                  {as === "word" ? text : <bdi>{text}</bdi>}
-                </span>
-              ))}
-            </span>
-          </li>
-        );
-      })}
-    </ol>
   );
 }
 
