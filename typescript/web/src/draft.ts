@@ -1,5 +1,5 @@
 import type { LabelName, Rule, RuleChange, RuleParts, RuleMistake } from "./core";
-import { isSame } from "./starting";
+import { isSame, type Spot as Place } from "./starting";
 import { type Given, givenBy, nameOf, type Sort, sortOf } from "./words";
 
 /**
@@ -18,8 +18,14 @@ export interface DraftStep {
 
 export interface Draft {
   account: string;
-  /** The rule as it was when the user began. */
-  was: Rule;
+  /** The event that the rule is for. */
+  when: string;
+  /** The rule as it was when the user began, or nothing if it is a new one. */
+  was: Rule | undefined;
+  /** Where a new one goes. */
+  place?: Place;
+  /** What was sent of a new one, if nobody knows whether core made it. */
+  sent?: Rule[] | undefined;
   name: string;
   description: string;
   steps: DraftStep[];
@@ -74,15 +80,34 @@ export interface Choices {
 type Part = RuleParts["modules"][number];
 type Labelled = Given & { labels: LabelName[] };
 
-export function openDraft(account: string, was: Rule): Draft {
+/** What the user can write in a rule. */
+export type Content = Pick<Rule, "name" | "description" | "steps">;
+
+const NOTHING: Content = { name: "", steps: [] };
+
+export const openDraft = (account: string, was: Rule): Draft => ({
+  ...draftOf(account, was.when, was),
+  was,
+});
+
+/** A rule that the user is making. It can have something in it already, which counts as not saved. */
+export const newDraft = (
+  account: string,
+  when: string,
+  place: Place,
+  has: Partial<Content> = {},
+): Draft => ({ ...draftOf(account, when, { ...NOTHING, ...has }), place });
+
+function draftOf(account: string, when: string, { name, description, steps }: Content): Draft {
   return {
     account,
-    was,
-    name: was.name,
-    description: was.description ?? "",
-    steps: was.steps.map((step, key) => ({ key, step })),
+    when,
+    was: undefined,
+    name,
+    description: description ?? "",
+    steps: steps.map((step, key) => ({ key, step })),
     open: undefined,
-    next: was.steps.length,
+    next: steps.length,
     isTried: false,
     isSaving: false,
     refusals: [],
@@ -92,11 +117,12 @@ export function openDraft(account: string, was: Rule): Draft {
 
 /** Only what the user changed. What another device changed in the rest meanwhile stays so. */
 export function changesOf({
-  was,
+  was: had,
   name,
   description,
   steps,
-}: Draft): Pick<RuleChange, "name" | "description" | "steps"> {
+}: Draft): Pick<RuleChange, keyof Content> {
+  const was: Content = had ?? NOTHING;
   const now = steps.map(({ step }) => step);
   return {
     ...(name.trim() !== was.name.trim() && { name: name.trim() }),
@@ -106,6 +132,13 @@ export function changesOf({
     ...(!isSame(now, was.steps) && { steps: now }),
   };
 }
+
+/** The whole of it. */
+export const contentOf = ({ name, description, steps }: Draft): Content => ({
+  name: name.trim(),
+  ...(description.trim() !== "" && { description: description.trim() }),
+  steps: steps.map(({ step }) => step),
+});
 
 export const isChanged = (draft: Draft) => Object.keys(changesOf(draft)).length > 0;
 

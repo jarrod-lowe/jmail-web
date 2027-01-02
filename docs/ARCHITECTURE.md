@@ -136,6 +136,9 @@ on core's API, which needs no login. `web` is this client's name there. Any othe
 - **"Save" sends only what the user changed,** and is the one change that waits for core. Core says where a mistake is with a
   path, such as `/steps/2/args/place`, and a code for why. The app finds the step by that, and has words of its own for a code
   that it doesn't know. The mistake goes once the user changes that step.
+- **A new rule is a draft too,** one for each account. Its place is kept as the IDs of the rules around it, so it stays right when
+  another device changes the list. The app makes its ID from its name, in `src/starting.ts`. If another rule has that, or core
+  keeps it for itself, the app tries the next by itself. `newRule` of the session can begin one that has something in it already.
 - **Core keeps nothing of a deleted rule,** so "Undo" makes it again, beside the rules that were around it. Core takes only the
   newest version of the starting rule that it was a copy of. So if that has changed, it comes back with its own steps, as a copy
   of the newest. If the undo fails, it can be pressed again.
@@ -257,8 +260,12 @@ searched for.
   back sends the old timer's `at` and `values` again. Core takes a time that has passed, so a late Undo works.
 - **Core refuses a move to `day` without a timer,** also of a thread that is there. So Undo of the first day that such a thread
   got sends `clearTimer` and no place.
-- **"Coming back" is fetched whole,** each time, as core has the thread with the latest message first and the soonest can be on
-  any page. `src/session.ts` puts them in order, and leaving the list keeps all its pages.
+- **"Coming back" and Now are fetched whole,** each time, as core has the thread with the latest message first, and the soonest or
+  the last that came back can be on any page. Leaving such a list keeps all its pages. `src/groups.ts` has the order and the
+  groups of both, and a list that is there is fetched and kept like that.
+- **What came back is known by the label of Now on the thread:** its `from` is `day`, and its `by` isn't `you`. Its `at` is when.
+- **When the user moves a thread, `src/changes.ts` takes off the label of the place before** at once. It says how the thread came
+  there. That of the new place comes with core's answer.
 - **`src/days.ts` is the only code that turns days into moments and back.** It uses the account's `timeZone` and
   `dayStartsAt`, and never the device's zone. If the clocks skip that hour, the day starts an hour later.
 - **The library for that is [@internationalized/date](https://www.npmjs.com/package/@internationalized/date)** (the owner,
@@ -277,7 +284,7 @@ sees](PLAN.md#step-3-older-mail-and-counts) was agreed on 2026-12-31.
   as there were, so what the user scrolled to doesn't go.
 - **A thread that is on two pages shows once,** as the later page has it.
 - **A page can be empty and still not be the last.** Then the app goes on to the next.
-- **Leaving a list for another leaves only its first page,** except for [Coming back](#threads-that-wait-for-a-day). Opening a thread and going back leaves them all.
+- **Leaving a list for another leaves only its first page,** except for [Coming back and Now](#threads-that-wait-for-a-day). Opening a thread and going back leaves them all.
 - **The older messages of an open thread are put above it.** If so many came in while it was open that core's first page has
   none of those that show, the app gets the pages between too.
 

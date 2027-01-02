@@ -1,6 +1,15 @@
 import { expect, test } from "vitest";
 import { copyOf, rule, startingRule } from "./fakes";
-import { differing, missingFrom, newCopy, offerFor, spotFor } from "./starting";
+import {
+  differing,
+  idFor,
+  missingFrom,
+  newCopy,
+  nthAt,
+  offerFor,
+  spotAt,
+  spotFor,
+} from "./starting";
 
 const run = (...ids: string[]) => ids.map((id) => ({ run: id }));
 const list = (...rules: ReturnType<typeof rule>[]) => [{ when: "message.arrives", rules }];
@@ -67,4 +76,38 @@ test("a new copy is on, and has another ID if a rule has that one", () => {
   const from = { id: "join", rev: 1, edited: false };
   expect(newCopy(join, [])).toEqual({ ...as, enabled: true, from });
   expect(newCopy(join, list(rule("join"), rule("join-2"))).id).toBe("join-3");
+});
+
+test.each([
+  ["School", "school"],
+  ["  Ngā Kura & co. ", "nga-kura-co"],
+  ["2degrees bills", "degrees-bills"],
+  ["Ελληνικά", "rule"],
+  ["📬", "rule"],
+  [
+    "A name that is much longer than an ID of a rule can be",
+    "a-name-that-is-much-longer-than-an-id-of",
+  ],
+])("the ID for %j is %s", (name, id) => {
+  expect(idFor(name, new Set())).toBe(id);
+  expect(id).toMatch(/^[a-z][a-z0-9_-]{0,39}$/);
+});
+
+test("an ID that is taken gets a number, and still isn't too long", () => {
+  expect(idFor("School", new Set(["school", "school-2"]))).toBe("school-3");
+  const long = "x".repeat(40);
+  expect(idFor(long, new Set([long]))).toBe(`${"x".repeat(38)}-2`);
+});
+
+test("a place in a list is known by the rules around it", () => {
+  const [a, b, c, d] = [rule("a"), rule("b"), rule("c"), rule("d")];
+  const spot = spotAt([a, b, c], 2);
+  expect(spot).toEqual({ above: ["b", "a"], below: ["c"] });
+  expect(nthAt([a, b, c], spot)).toBe(2);
+  // Others came, moved and went meanwhile.
+  expect(nthAt([d, b, a, c], spot)).toBe(2);
+  expect(nthAt([d, a, c], spot)).toBe(2);
+  expect(nthAt([d, c], spot)).toBe(1);
+  expect(nthAt([d], spot)).toBe(1);
+  expect(nthAt([], spotAt([], 0))).toBe(0);
 });

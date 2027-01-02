@@ -34,6 +34,9 @@ export function rulesPath({ at }: RulesAddress = {}): string {
   return at ? `/rules/${at.account}/${at.rule}` : "/rules";
 }
 
+/** Stands for the rule that the user is making, which has no ID yet. An address can't lead there. */
+export const newRulePath = (account: string): string => `/rules/${account}/+`;
+
 /** The page of the rules that a path is for, or nothing if it is any other page. */
 export function rulesAt(path: string): RulesAddress | undefined {
   if (path === "/rules") {

@@ -1,4 +1,12 @@
-import { type ReactNode, useEffect, useEffectEvent, useId, useRef, useState } from "react";
+import {
+  type ComponentProps,
+  type ReactNode,
+  useEffect,
+  useEffectEvent,
+  useId,
+  useRef,
+  useState,
+} from "react";
 import {
   addStep,
   canAdd,
@@ -31,7 +39,7 @@ import {
 } from "./draft";
 import { Icon } from "./icons";
 import { StepSays } from "./offer";
-import { Button } from "./parts";
+import { Button, Ways } from "./parts";
 import { type Given, lineOf, nameOf, type Sort, sortOf, UNKNOWN, valueOf } from "./words";
 
 /** How long core lets these be. It says so only in the document of its API. */
@@ -53,10 +61,16 @@ interface Editing {
 
 /** A rule that the user is changing. Its steps are lines, and one at a time opens to its fields. */
 export function Editor({
+  place,
   onSave,
   onCancel,
   ...editing
-}: Editing & { onSave: () => void; onCancel: () => void }) {
+}: Editing & {
+  /** What moves it, if it is a new one. */
+  place?: ComponentProps<typeof Ways> | undefined;
+  onSave: () => void;
+  onCancel: () => void;
+}) {
   const { draft, given, onChange, onFocus } = editing;
   const { steps, isSaving, problem, name, description } = draft;
   const { limits, steps: forms } = given.names;
@@ -165,6 +179,7 @@ export function Editor({
         <button type="button" className="btn" aria-disabled={isSaving} onClick={save}>
           {isSaving ? "Saving…" : "Save"}
         </button>
+        {place && !isSaving && <Ways {...place} />}
         {!isSaving && (
           <Button onPress={onCancel} quiet>
             Cancel

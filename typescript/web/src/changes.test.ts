@@ -254,6 +254,16 @@ test("a change goes to core with nothing in it that says nothing", () => {
   });
 });
 
+test("a moved thread doesn't keep how it came to the place before, and its other labels stay", () => {
+  const { begin, thread: as } = openChanges();
+  const one = T("one", 5, { place: "inbox", labels: labelled("inbox", "lb_a") });
+  const on = () => as(at("one"), one, 0).labels.map(({ id }) => id);
+  begin([{ at: at("one"), what: { place: "inbox", read: true }, shown: one }]);
+  expect(on()).toEqual(["inbox", "lb_a"]);
+  begin([{ at: at("one"), what: { place: "desk" }, shown: one }]);
+  expect(on()).toEqual(["lb_a"]);
+});
+
 test("what undoes a change of labels is the other way round", () => {
   expect(opposite({ putOn: ["lb_a"], takeOff: ["lb_b"] })).toEqual({
     putOn: ["lb_b"],

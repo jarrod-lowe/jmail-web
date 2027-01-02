@@ -2150,6 +2150,49 @@ dialog input::placeholder,
   color: var(--new-ink);
 }
 
+/* A line with a + between the rules, which begins a new one there. It is all the space that there is between them. */
+.rules ul:has(> .gap) {
+  gap: 0;
+}
+
+.gap button {
+  display: flex;
+  align-items: center;
+  gap: var(--space-small);
+  width: 100%;
+  padding: 0 var(--space-hair);
+  border-radius: var(--radius-inner);
+  background: none;
+  color: var(--quiet-ink);
+}
+
+.gap button::before,
+.gap button::after {
+  flex: 1;
+  height: var(--hairline);
+  background: var(--edge);
+  opacity: 0.55;
+  content: "";
+}
+
+.gap span {
+  display: grid;
+  place-items: center;
+  width: var(--plus);
+  height: var(--plus);
+  border-radius: 50%;
+  box-shadow: inset 0 0 0 var(--edge-strong) var(--edge);
+}
+
+.gap svg {
+  width: var(--filter-icon);
+  height: var(--filter-icon);
+}
+
+.gap button:hover span {
+  background: var(--card);
+}
+
 /* The section of the starting rules that the account doesn't have. */
 .lack h3 button {
   display: flex;

@@ -349,7 +349,7 @@ Agreed with the owner on 2027-01-02, from sketches. Four PRs, which change only 
 | | What | |
 | --- | --- | --- |
 | 1 | Change a rule | Built |
-| 2 | Make a rule, with a **+** in the list | Not built yet |
+| 2 | Make a rule, with a **+** in the list | Built |
 | 3 | Start a rule from an email | Not built yet |
 | 4 | Set and read the values that a rule names itself, for a timer | Not built yet |
 
@@ -373,18 +373,22 @@ Changing a rule:
 - **If a rule is changed on two devices, the last one saved wins,** as core doesn't check. Only what the user changed is sent, so
   a new name on one device and new steps on another both stay.
 
-Making a rule, which isn't built yet:
+Making a rule:
 
 - **A line with a + is between the rules, before the first and after the last** (the owner's idea). It makes a rule there, with no
   steps. So there is no "New rule" button, and no question of where it goes.
 - **There is one unsaved new rule at a time.** The lines are hidden until it is saved or cancelled. It can be moved up and down
-  before that.
+  before that. What isn't saved of it stays as it does for a change.
+- **"Undo" deletes it again,** unless what it says was changed since.
+- **A new rule is on once it is saved,** and acts only on what happens from then on.
+
+Starting a rule from an email, which isn't built yet:
+
 - **"Make a rule" is on each message that came in.** It lists what the message has: who it is from, the domains, who it is to, the
   subject and the kind of sender. Nothing is ticked, and each tick becomes an `if`. If it isn't proven who sent the message, it
   offers what the message claims.
 - **The editor then opens with an empty "Do",** under the sender's name. The rule goes just below the last one that has a "Join
   thread" step, as a rule above that can't label or move the thread.
-- **A new rule is on once it is saved,** and acts only on what happens from then on.
 
 #### Web 14: Sweep in batches
 
@@ -426,7 +430,7 @@ Agreed with the owner on 2027-01-01, from sketches. **Done** (2027-01-01): the o
 
 #### Web 17: put a thread off until a day
 
-Agreed with the owner on 2027-01-02, from sketches. Two PRs. **The first is built, and not tried in `test` yet.**
+Agreed with the owner on 2027-01-02, from sketches. Two PRs. **Both are built, and not tried in `test` yet.**
 
 **The first PR: put it off, and see what is coming back.**
 
@@ -451,8 +455,14 @@ Agreed with the owner on 2027-01-02, from sketches. Two PRs. **The first is buil
 - **A timer on a thread in another place doesn't show.** Rules can set those.
 - **A calendar to jump to a day in "Coming back"** isn't there, and can come if the list gets long.
 
-**The second PR, still to come:** what came back is on top of Now, under "Back today" and "Came back earlier". That is any thread
-that a rule moved from `day` to `now`, until it is moved again. The app then gets all of Now.
+**The second PR: what came back is on top of Now.**
+
+- **It is under "Back today" and "Came back earlier",** the last to come back first. The others are below, under "The rest", in
+  the order they had. If nothing came back, there are no headings.
+- **It is any thread that a rule moved from Coming back to Now,** as its time came or as somebody answered. One that the user
+  moved to Now isn't back, and that includes an Undo.
+- **A thread stays there until it is moved again.** "Today" is by the account's own clock, from midnight to midnight.
+- **The app gets all of Now,** as what came back can be on any page.
 
 [How it works](ARCHITECTURE.md#threads-that-wait-for-a-day).
 

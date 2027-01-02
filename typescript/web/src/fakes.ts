@@ -815,6 +815,17 @@ export function services() {
     if (which !== undefined && !had) {
       return json({ error: { kind: "notFound" } }, 404);
     }
+    if (method === "POST") {
+      const id = String(wanted["id"]);
+      const field = { in: "body", name: "/id" };
+      if (["you", "core", ...afterEverything.map((one) => one.id)].includes(id)) {
+        const fields = [{ ...field, why: "reserved" }];
+        return json({ error: { kind: "invalid", fields } }, 400);
+      }
+      if (lists.some(({ rules }) => rules.some((one) => one.id === id))) {
+        return json({ error: { kind: "conflict", fields: [field] } }, 409);
+      }
+    }
     const now = { ...rule(String(wanted["id"])), ...had, ...wanted };
     const { id: source, rev } = record(from);
     const starting = world.starting.find(({ id }) => id === (source ?? now.from?.id));

@@ -62,6 +62,9 @@ export class Busy extends Unsure {}
 /** Another label of the account has the name. */
 export class NameTaken extends Error {}
 
+/** Another rule of the account has the ID. */
+export class IdTaken extends Error {}
+
 /** The account has as many labels, rules or contacts as it can. */
 export class TooMany extends Error {}
 
@@ -444,6 +447,9 @@ async function conflict(response: Response): Promise<Error> {
   }
   if (mistakes.some(({ contact }) => contact !== undefined)) {
     return new Wrong(says, mistakes);
+  }
+  if (kind === "conflict" && mistakes.some(({ at }) => at === "/id")) {
+    return new IdTaken(says);
   }
   if (kind !== "conflict" || mistakes.length > 0) {
     return mistakes.some(({ at }) => at === "/name") ? new NameTaken(says) : new Error(says);
