@@ -355,11 +355,13 @@ function gapsIn(step: Step, given: Given): string[] {
   if (step.if) {
     const values = comparedIn(step);
     const isEmpty = values?.length === 0;
-    return step.if[0] === ""
-      ? ["Choose a value to check."]
-      : isEmpty
-        ? ["Add something to compare it with."]
-        : [];
+    if (step.if[0] === "") {
+      return ["Choose a value to check."];
+    }
+    if (isEmpty) {
+      return ["Add something to compare it with."];
+    }
+    return hasNoNumber(step, given) ? ["Compare it with a number."] : [];
   }
   if (step.run === "" || step.do === "") {
     return [step.run === "" ? "Choose what to run." : "Choose an action."];
@@ -376,6 +378,14 @@ function gapsIn(step: Step, given: Given): string[] {
   });
   const hasAny = part?.takes.some(({ key, needed }) => !needed && key in args);
   return part?.needsAny && !hasAny ? [...gaps, "Set at least one thing."] : gaps;
+}
+
+/** Whether what the user wrote to compare a number with isn't one. It stays in the draft, so that Save can say so. */
+function hasNoNumber(step: Step, given: Given): boolean {
+  const [ref] = step.if ?? [];
+  const sort = typeof ref === "string" ? sortOf(ref, given) : undefined;
+  const as = sort && kindOf(eachOf(sort, given).kind, given)?.written?.as;
+  return as === "number" && comparedIn(step)?.some((one) => typeof one === "string") === true;
 }
 
 /** The values in a step that no step above it gives. */
