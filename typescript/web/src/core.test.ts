@@ -707,3 +707,63 @@ test.each([
     expect(await ask()).toEqual({ accounts, places, startingVersion });
   },
 );
+
+const AROHA = {
+  id: "ct_aroha",
+  name: "Aroha",
+  addresses: [{ kind: "email", value: "aroha@fernbank.example" }],
+  labels: ["lb_a"],
+} as const;
+const NEW = { name: "Aroha", addresses: [...AROHA.addresses], labels: ["lb_a"] };
+
+test("contacts are listed, added, changed and deleted", async () => {
+  const { get, opened } = core(
+    () => Response.json({ contacts: [AROHA] }),
+    ...[1, 2, 3].map(() => () => Response.json(AROHA)),
+    () => said("notFound"),
+  );
+  expect(await opened.contacts("home")).toEqual([AROHA]);
+  expect(await opened.createContact("home", NEW, "madeup")).toEqual(AROHA);
+  expect(await opened.changeContact("home", "ct_aroha", { name: "" })).toEqual(AROHA);
+  expect(await opened.deleteContact("home", "ct_aroha")).toEqual(AROHA);
+  expect(get.mock.calls.map(how)).toEqual([
+    ["GET", "contacts", undefined],
+    ["POST", "contacts", NEW],
+    ["PATCH", "contacts/ct_aroha", { name: "" }],
+    ["DELETE", "contacts/ct_aroha", undefined],
+  ]);
+  expect(keys(get)).toEqual([null, "madeup", null, null]);
+});
+
+test("a contact is added again with the same key after no answer", async () => {
+  const { get, opened } = core(lost, () => Response.json(AROHA));
+  await opened.createContact("home", NEW, "madeup");
+  expect(keys(get)).toEqual(["madeup", "madeup"]);
+});
+
+test("a contact that was gone already is deleted", async () => {
+  const { opened } = core(lost, () => new Response(null, { status: 404 }));
+  expect(await opened.deleteContact("home", "ct_aroha")).toBeUndefined();
+});
+
+test("core says which contact has an address", async () => {
+  const fields = [{ in: "body", name: "/addresses/0", why: "taken", contact: "ct_aroha" }];
+  const { opened } = core(() =>
+    Response.json({ error: { kind: "conflict", fields } }, { status: 409 }),
+  );
+  const refused = opened.createContact("home", NEW, "madeup");
+  await expect(refused).rejects.toBeInstanceOf(Wrong);
+  await expect(refused).rejects.toMatchObject({
+    mistakes: [{ at: "/addresses/0", why: "taken", contact: "ct_aroha" }],
+  });
+});
+
+test.each([
+  {},
+  { contacts: [{ ...AROHA, id: undefined }] },
+  { contacts: [{ ...AROHA, addresses: ["aroha@fernbank.example"] }] },
+  { contacts: [{ ...AROHA, labels: [{}] }] },
+  { contacts: [{ ...AROHA, name: 1 }] },
+])("contacts that aren't as core's document says are an error", async (given) => {
+  await expect(core(() => Response.json(given)).opened.contacts("home")).rejects.toThrow("core");
+});
