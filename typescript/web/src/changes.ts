@@ -265,6 +265,10 @@ export const hasWayBack = ({ what: { place }, shown }: Pick<Change, "what" | "sh
 export const isSameTime = (one: { at: string } | undefined, other: { at: string } | undefined) =>
   one && other ? Date.parse(one.at) === Date.parse(other.at) : one === other;
 
+/** Whether two timers are also the same for the rules. With its values in another order, one counts as another. */
+export const isSameTimer = (one: Thread["timer"], other: Thread["timer"]) =>
+  isSameTime(one, other) && JSON.stringify(one?.values) === JSON.stringify(other?.values);
+
 /** Whether core did what was asked. Its rules may have done something else, or nothing. */
 export function isAsAsked({ what, result }: Change): boolean {
   const { place, read, putOn = [], takeOff = [], timer, clearTimer } = what;

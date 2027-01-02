@@ -5,7 +5,7 @@ import {
   hasWayBack,
   isAsAsked,
   isAt,
-  isSameTime,
+  isSameTimer,
   isUnmoved,
   type Mark,
   openChanges,
@@ -1521,7 +1521,7 @@ export function createSession(page: Document, browser: Browser): Session {
     const change: Change = { at, what: undone ? reversed(undone) : to, shown };
     const back = () => moveTo(at, changes.thread(at, shown, 0), { place: shown.place }, change);
     const isOther = (now: Thread) =>
-      now.place !== shown.place || !isSameTime(now.timer, shown.timer);
+      now.place !== shown.place || !isSameTimer(now.timer, shown.timer);
     await act({
       change,
       ...(undone && {

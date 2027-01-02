@@ -222,6 +222,15 @@ test("Undo of any move puts back the timer, also one that a rule set", async () 
   expect(sent()).toMatchObject({ place: "now", timer: { at: momentOf(day(3), HOME), values } });
 });
 
+test("Undo is there for the same day too, as a rule may have meant something else by it", async () => {
+  const values = { next: { id: "archive" } };
+  await open("/waiting/coming-back", [gate(timer(2, { by: "a-rule", values }))]);
+  await put("Gate", 2);
+  expect(sent()).toMatchObject({ place: "day", timer: { values: NEXT } });
+  await press("Undo");
+  expect(sent()).toMatchObject({ place: "day", timer: { at: momentOf(day(2), HOME), values } });
+});
+
 test("a thread with no day can get one, and lose it again, but not be moved back once it left", async () => {
   const none = thread({ id: "none", subject: "None", place: "day" });
   await open("/waiting/coming-back", [none]);
