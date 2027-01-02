@@ -53,7 +53,7 @@ async function show(html: string, id = "one") {
         thread: "abc",
         state: "shown",
         read,
-        seen: read,
+        inSight: read,
         now: new Date(),
         asked: 0,
         marks: new Map(),
@@ -63,7 +63,7 @@ async function show(html: string, id = "one") {
       name={SWEEP.name}
       now={read.thread}
       day={undefined}
-      unread={new Set()}
+      unseen={new Set()}
       labels={[]}
       rules={{ state: "loading" }}
       onGo={nothing}
@@ -75,10 +75,10 @@ async function show(html: string, id = "one") {
       onAgain={nothing}
       onBody={onBody}
       onLinks={onLinks}
-      onSaw={nothing}
+      onInSight={nothing}
       onOlder={nothing}
       onTrust={nothing}
-      onUnread={nothing}
+      onUnseen={nothing}
       onMark={nothing}
       onRule={nothing}
       onMove={nothing}

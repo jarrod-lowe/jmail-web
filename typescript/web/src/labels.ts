@@ -109,7 +109,7 @@ export const sameName = (one: string, other: string) => fold(one) === fold(other
 
 const PLACES = TABS.flatMap(({ name, lists }) => [name, ...lists.map((list) => list.name)]);
 /** What the app calls other things beside the labels. */
-const USED = ["All", "Unread", FLAGGED.name, "Labels"];
+const USED = ["All", "Unseen", FLAGGED.name, "Labels"];
 
 /** Why a tidied name can't be a label's, or nothing if it can. `but` is the label that is to have it. Core decides. */
 export function nameProblem(name: string, labels: OwnLabel[], but?: string): string | undefined {

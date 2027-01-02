@@ -147,7 +147,7 @@ export function ManageLabels({
           ))}
         </ul>
         {/* It is always there, as a screen reader says only what changes in it. */}
-        <output className="unseen">{said}</output>
+        <output className="spoken">{said}</output>
         {notices}
       </div>
     </Dialog>

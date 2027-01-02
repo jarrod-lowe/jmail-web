@@ -12,7 +12,7 @@ that real mail can be tried in a UI early.
 
 | It does | It doesn't yet |
 | --- | --- |
-| Log in, stay logged in, and log out | Change anything. Marking as read came [straight after](#what-comes-next), as Web 8 |
+| Log in, stay logged in, and log out | Change anything. Marking as seen came [straight after](#what-comes-next), as Web 8 |
 | Show the inbox: the newest 50 threads | Older threads, search, labels or places. All came [later](#what-comes-next) |
 | Open a thread, and show each email safely | Write or send |
 | Show an email's pictures when asked, and open its attachments | Work offline, install, or notify |
@@ -79,7 +79,7 @@ order](https://github.com/jarrod-lowe/jmail-core/blob/main/docs/design/IMPLEMENT
 
 | | What you can then do | Needs from core and email | Waits for rdk |
 | --- | --- | --- | --- |
-| 1. Web 8 | [Mark threads read and unread](#web-8-read-and-unread) | Core 5.1, done | |
+| 1. Web 8 | [Mark threads seen and unseen](#web-8-seen-and-unseen) | Core 5.1, done | |
 | 2. Web 9 | [See each place, and move threads between them](#web-9-places) | Core 5.2, done | |
 | 3 | [See mail older than the newest 50, and a count on each place](#step-3-older-mail-and-counts) | Core 5.4, 5.7 and 10.4, done | |
 | 4 | [Use your own labels and flags](#step-4-labels-and-flags), and [change many threads at once](#many-threads-at-once) | Core 5.5, done | |
@@ -101,40 +101,47 @@ order](https://github.com/jarrod-lowe/jmail-core/blob/main/docs/design/IMPLEMENT
 - **Writing a note comes before sending** (the owner, 2027-01-02). Both create a message in the same way, and a note needs
   no delivery.
 
-### Web 8: read and unread
+### Web 8: seen and unseen
 
 **Done** (2026-12-31): the owner tried it in `test`, and it worked.
 
-- **Opening a thread marks it read,** once its messages show. In a tab that nobody can see, that waits until somebody looks
-  at it.
-- **Each suspect message that is unread stays so** until the user asks for it, and the others are marked. This supersedes, on
-  2026-12-31, "if the newest message that came in is `suspect`, the thread stays unread until the user presses 'Show it anyway'
-  on that message" (the owner). See [one message](#one-message-read-or-unread).
-- **"Mark unread" at the top of an open thread** marks its newest message, and goes back to the list. Opening the thread again marks it read again.
-- **A change shows at once,** and then as core answers it. If core refuses or can't be reached, the thread goes back to how
-  it was. The list says so only for "Mark unread", as nobody asked for the other.
+- **The app says "unseen" and "seen", and never "unread" and "read"** (the owner, 2027-01-02): "We don't know if the user
+  actually read anything". It is the one term everywhere, also in core's API, and what was agreed before with the other words
+  is said with these now. It supersedes the words, and not what they stand for.
+- **The envelope is the mark of what is unseen** (the owner, 2027-01-02): on a card, on a card for one sender, and on a
+  message in an open thread. It is the icon that Unseen and "Mark unseen" have. It supersedes the word "New" on the cards and
+  the dot on the messages. A screen reader says "Unseen".
 
-### One message, read or unread
+- **Opening a thread marks it seen,** once its messages show. In a tab that nobody can see, that waits until somebody looks
+  at it.
+- **Each suspect message that is unseen stays so** until the user asks for it, and the others are marked. This supersedes, on
+  2026-12-31, "if the newest message that came in is `suspect`, the thread stays unread until the user presses 'Show it anyway'
+  on that message" (the owner). See [one message](#one-message-seen-or-unseen).
+- **"Mark unseen" at the top of an open thread** marks its newest message, and goes back to the list. Opening the thread again marks it seen again.
+- **A change shows at once,** and then as core answers it. If core refuses or can't be reached, the thread goes back to how
+  it was. The list says so only for "Mark unseen", as nobody asked for the other.
+
+### One message, seen or unseen
 
 **Done** (2027-01-01), as agreed with the owner on 2026-12-31, from sketches. They tried it in `test`, and it worked. It needs
 core 5.6, and **core has to be deployed first**.
 
-- **A thread is unread if any message that came in is.** Until then, only the newest counted.
-- **Each unfolded message that came in has "Mark unread",** beside its addresses. Pressing it stays in the thread. The message
-  gets a dot, also when it is folded, and the button becomes "Mark read".
-- **The mark stays until the user next opens the thread,** which marks it read again. "Refresh" there isn't opening it, so
-  what is unread stays so, and only messages that are new to the app are marked.
-- **Opening a thread marks all its messages read that had arrived,** also those that are folded.
-- **A suspect message that is unread stays so** until the user presses "Show it anyway" or "Mark read" on it. The app can't know
+- **A thread is unseen if any message that came in is.** Until then, only the newest counted.
+- **Each unfolded message that came in has "Mark unseen",** beside its addresses. Pressing it stays in the thread. The message
+  gets the envelope, also when it is folded, and the button becomes "Mark seen".
+- **The mark stays until the user next opens the thread,** which marks it seen again. "Refresh" there isn't opening it, so
+  what is unseen stays so, and only messages that are new to the app are marked.
+- **Opening a thread marks all its messages seen that had arrived,** also those that are folded.
+- **A suspect message that is unseen stays so** until the user presses "Show it anyway" or "Mark seen" on it. The app can't know
   of one that is on an older page, so that is marked with the rest.
-- **The list, the counts and Unread follow at once.** If core refuses, the message goes back to how it was, and a line says so.
+- **The list, the counts and Unseen follow at once.** If core refuses, the message goes back to how it was, and a line says so.
 
 ### The controls of a long thread
 
 **Done** (2027-01-01): the owner tried it in `test`, and it worked. It is as agreed with them on that day, from
 sketches. In a long thread they had to scroll all the way up to reach the controls.
 
-- **One row under the tabs stays there while the thread scrolls:** the way back to the list, Unread, Flag, Label, Trash and
+- **One row under the tabs stays there while the thread scrolls:** the way back to the list, Unseen, Flag, Label, Trash and
   Spam. It replaces three rows, two of them under the title. Moving was in reach already, at the bottom.
 - **Each is an icon and a word,** also the way back. They are quieter than the row of places, so that moving stands out.
 - **The title and the thread's labels scroll away,** to keep the row small.
@@ -146,7 +153,7 @@ sketches. In a long thread they had to scroll all the way up to reach the contro
 worked. The swipe came after that. That works in `test` too, on the
 owner's phone.
 
-- **Tabs:** Sweep, Now, Waiting (Listen, Desk, Think, and since [Web 17](#web-17-put-a-thread-off-until-a-day) Later) and Everything (All, Unread, Archive, Trash, Spam).
+- **Tabs:** Sweep, Now, Waiting (Listen, Desk, Think, and since [Web 17](#web-17-put-a-thread-off-until-a-day) Later) and Everything (All, Unseen, Archive, Trash, Spam).
 - **The first place is called Sweep** (the owner, 2026-12-31). "Inbox", which the app said until then, was only a stand-in.
   Core's ID for it is still `inbox`.
 - **Each place has its icon wherever the user picks one** (the owner, 2027-01-02): in the row of places, the parts of
@@ -181,13 +188,13 @@ Agreed with the owner on 2026-12-31. Two PRs: first the counts, then older mail.
 **The counts work in `test`** (2026-12-31): the owner moved threads, and the numbers followed. The app needs core 10.4, as it
 can't open without `counts` in core's answer.
 
-- **A place's number is how many threads are there,** read or not, as in the
-  [mock-up](../mockups/three-stages/index.html). Before, Sweep's was only those that are unread. The number is in a coloured
-  pill if some are unread, and plain if none are.
-- **On Sweep, Now, Waiting, each part of Waiting, and Unread.** Not on Everything, All, Archive, Trash or Spam, where it would
+- **A place's number is how many threads are there,** seen or not, as in the
+  [mock-up](../mockups/three-stages/index.html). Before, Sweep's was only those that are unseen. The number is in a coloured
+  pill if some are unseen, and plain if none are.
+- **On Sweep, Now, Waiting, each part of Waiting, and Unseen.** Not on Everything, All, Archive, Trash or Spam, where it would
   only grow. An empty place has none.
 - **They add up all the accounts.** With several, each account's name has its own number beside it.
-- **A move or a read mark changes them at once,** and then they follow what core says.
+- **A move or a seen mark changes them at once,** and then they follow what core says.
 
 **Older mail works in `test`** (2026-12-31): with 125 invented emails, the owner scrolled to the oldest, and got the older
 messages of a long thread. It needs core 5.7.
@@ -221,7 +228,7 @@ deployed first**: the app can't open without `labels` in core's answer.
   shows at a time, at an address of its own.
 - **"Manage labels" adds, renames and deletes.** Deleting asks first, and says how many threads will lose the label. It can be
   undone for about 10 seconds. If its name was taken meanwhile, the app says so.
-- **A label can't have the name of a place or a part of the app,** such as "Desk" or "Unread", nor that of another label,
+- **A label can't have the name of a place or a part of the app,** such as "Desk" or "Unseen", nor that of another label,
   whatever the capitals. The app checks that first, and core decides.
 - **A thread can have 9 labels, and an account 200.** Those are core's limits, and for now deleted labels count too.
 - **A thread in Trash or Spam keeps its labels and its flag,** but is in no label's list, and not in Flagged.
@@ -237,19 +244,19 @@ Agreed with the owner on 2026-12-31, from sketches. **It works in `test`,** wher
   "Move" is hidden, and a swipe does nothing.
 - **It ends** when none is chosen, with the close button or Escape, after a move, and when the user goes to another page. It
   doesn't come back with the page.
-- **A bar at the bottom** says how many are chosen, and has Move, Label, Flag, Read, Trash and Spam. "Move" shows the row of
+- **A bar at the bottom** says how many are chosen, and has Move, Label, Flag, Seen, Trash and Spam. "Move" shows the row of
   places, with "Back".
 - **"Choose all" takes those that have loaded, up to 100,** as core changes 100 in one call. The bar says so if there are more.
-- **Flag and Read do it to those that need it.** If all have the flag, the button takes it off. If none is unread, the button
-  marks them unread.
+- **Flag and Seen do it to those that need it.** If all have the flag, the button takes it off. If none is unseen, the button
+  marks them unseen.
 - **A label that only some have shows as mixed,** and left alone it stays as it is on each. With several accounts, labels can
   only be put on threads of one account at a time.
-- **After Label, Flag and Read the threads stay chosen,** so that the user can do more with them. Each has a line with "Undo",
+- **After Label, Flag and Seen the threads stay chosen,** so that the user can do more with them. Each has a line with "Undo",
   as with many threads nobody can see all of what changed.
 - **One line says how many it was done to,** such as "Moved 12 to Archive", and how many it wasn't, and why: "2 stayed, as new
   mail came in".
-- **Undo gives each thread back its own place, labels or flag,** and leaves alone those that didn't change. After "read" it can
-  only mark the newest message unread.
+- **Undo gives each thread back its own place, labels or flag,** and leaves alone those that didn't change. After "Seen" it can
+  only mark the newest message unseen.
 - **New mail isn't chosen by itself,** and a thread that leaves the list isn't chosen any more.
 
 ### Smooth changes
@@ -414,10 +421,10 @@ Agreed with the owner on 2027-01-01, from sketches. **Done** (2027-01-01).
   shows by itself once the last card has gone, with a line that says so.
 - **After the last card,** "Don't need these 9?" has "Archive these 9" and "Leave them and show the next 11". On a wide screen
   that is beside the list, and stays in sight. Choosing threads hides it.
-- **"Archive these" only moves the threads.** Whether they are then read is up to the rules (the owner, 2027-01-01), and that
+- **"Archive these" only moves the threads.** Whether they are then seen is up to the rules (the owner, 2027-01-01), and that
   is a step of core's.
 - **Both can be undone,** and so can moving the last card. Undo brings back the batch that there was.
-- **If a rule marked a thread read as it moved,** Undo of any move marks its newest message unread again (agreed with the owner,
+- **If a rule marked a thread seen as it moved,** Undo of any move marks its newest message unseen again (agreed with the owner,
   2027-01-01). Core's answer to the move says so, and nothing more is sent otherwise. The rules for that are step 6.26 of core's.
 - **Those that were left come round again after all the others,** the longest left first. They are remembered until the app
   is opened anew. Doing so on every device needs core 10.5.
@@ -432,7 +439,7 @@ Agreed with the owner on 2027-01-01, from sketches. **Done** (2027-01-01).
 Agreed with the owner on 2027-01-01, from sketches. **Done** (2027-01-01): the owner tried it in `test`, and it works.
 
 - **In Sweep, two or more threads from one sender are one card.** It has the sender, "4 threads", and what the newest three are
-  about, and says "New" if any is unread. It is where the newest of them would be.
+  about, and has [the envelope](#web-8-seen-and-unseen) if any is unseen. It is where the newest of them would be.
 - **Only bulk mail and organisations fold,** by the kind of sender that core gives. People, unknown senders and notifications,
   such as GitHub's, never do. A rule can set the kind, so who folds is up to the rules.
 - **One sender is one address,** whatever names came with it, and the card shows them all. A thread that two people wrote in
@@ -575,9 +582,9 @@ filter with the X.
   button is filled in and says how many of the filters are set.
 - **You can choose them before you search.** They wait until there are words or a sender. Enter without those says "Type some
   words, or choose who it's from." A reload forgets what waits.
-- **From, time, place, label, Unread and Flagged.** One that is set is filled in, and says to what. An email has to fit
+- **From, time, place, label, Unseen and Flagged.** One that is set is filled in, and says to what. An email has to fit
   them all.
-- **Unread and Flagged search at once,** if there are words or a sender. The others open a dialog.
+- **Unseen and Flagged search at once,** if there are words or a sender. The others open a dialog.
 - **"Done" in a dialog uses what was chosen,** and searches once, if anything changed. The X, Escape, a press around the
   dialog and the browser's Back change nothing.
 - **"Done" says what is wrong,** and the dialog stays, if the dates can't be searched or what was typed isn't a whole

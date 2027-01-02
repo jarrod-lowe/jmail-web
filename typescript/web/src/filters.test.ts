@@ -36,12 +36,12 @@ test("only what is set is sent, and a sender without the name", () => {
     filters: { from: [{ kind: "email", value: "hemi@example.com" }] },
   });
   expect(
-    sent(wanted({ places: ["desk", "trash"], labels: ["lb_a"], unread: true, flagged: true }), [
+    sent(wanted({ places: ["desk", "trash"], labels: ["lb_a"], unseen: true, flagged: true }), [
       "lb_a",
     ]),
   ).toEqual({
     text: "roof",
-    filters: { places: ["desk", "trash"], labels: ["lb_a"], unread: true, flagged: true },
+    filters: { places: ["desk", "trash"], labels: ["lb_a"], unseen: true, flagged: true },
   });
 });
 
@@ -91,7 +91,7 @@ test.each([
 test("a search needs words or a sender, and not too many", () => {
   expect(isSearchable(wanted())).toBe(true);
   expect(isSearchable(wanted({ from: [hemi] }, " "))).toBe(true);
-  expect(isSearchable(wanted({ unread: true }, " "))).toBe(false);
+  expect(isSearchable(wanted({ unseen: true }, " "))).toBe(false);
   expect(isSearchable(wanted({ from: [hemi] }, "a".repeat(LONGEST_SEARCH + 1)))).toBe(false);
 });
 
@@ -108,7 +108,7 @@ test("the order and the names make no other search, and anything else does", () 
     { when: { to: "2026-12-01" } },
     { places: ["desk"] },
     { labels: ["desk"] },
-    { unread: true },
+    { unseen: true },
     { flagged: true },
   ];
   expect(new Set(others.map((one) => keyOf(wanted(one)))).size).toBe(others.length);
@@ -124,7 +124,7 @@ test("what the tab kept comes back, and so does a text from before there were fi
     when: { from: "2026-12-01", to: "2026-12-02" },
     places: ["desk"],
     labels: ["lb_a"],
-    unread: true,
+    unseen: true,
   });
   for (const one of [whole, wanted(), wanted({ from: [hemi], when: { last: "7 days" } }, "")]) {
     expect(readWanted(JSON.parse(JSON.stringify(one)))).toEqual(one);
@@ -137,7 +137,7 @@ test.each<[string, unknown]>([
   ["no text", { filters: NO_FILTERS }],
   ["no filters", { text: "roof" }],
   ["only spaces", "  "],
-  ["neither words nor a sender", wanted({ unread: true }, "")],
+  ["neither words nor a sender", wanted({ unseen: true }, "")],
   [
     "a sender with no address",
     { text: "roof", filters: { ...NO_FILTERS, from: [{ kind: "email" }] } },
@@ -149,7 +149,7 @@ test.each<[string, unknown]>([
   ["days the wrong way round", wanted({ when: { from: "2026-12-02", to: "2026-12-01" } })],
   ["a place that is no word", wanted({ places: ["a b"] })],
   ["a label that is no own one", wanted({ labels: ["desk"] })],
-  ["a mark that is no yes or no", { ...wanted(), filters: { ...NO_FILTERS, unread: "yes" } }],
+  ["a mark that is no yes or no", { ...wanted(), filters: { ...NO_FILTERS, unseen: "yes" } }],
 ])("something kept with %s is no search", (_name, value) => {
   expect(readWanted(value)).toBeUndefined();
 });
@@ -232,5 +232,5 @@ test("each kind of filter counts as one, however many it has", () => {
     labels: ["lb_a", "lb_b"],
   });
   expect(countSet(four.filters)).toBe(4);
-  expect(countSet({ ...NO_FILTERS, unread: true, flagged: true })).toBe(2);
+  expect(countSet({ ...NO_FILTERS, unseen: true, flagged: true })).toBe(2);
 });

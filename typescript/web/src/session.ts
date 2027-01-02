@@ -73,9 +73,9 @@ import {
   refused as withRefusals,
   type Start,
 } from "./draft";
-import { orderOf } from "./groups";
 import { searchesIn, threadEntry, threadFrom } from "./entry";
 import { accountsFor, isSearchable, keyOf, queryOf, type Wanted } from "./filters";
+import { orderOf } from "./groups";
 import {
   alreadyHave,
   isFlagged,
@@ -211,8 +211,8 @@ export interface LoggedIn {
   hasStartingDot: boolean;
   /** The open thread as it is now, once core has given it. */
   opened: Thread | undefined;
-  /** Its messages that show as unread, by their IDs. A new one that isn't in sight yet mostly doesn't. */
-  unread: ReadonlySet<string>;
+  /** Its messages that show as unseen, by their IDs. A new one that isn't in sight yet mostly doesn't. */
+  unseen: ReadonlySet<string>;
 }
 
 /** Something to tell the user, perhaps about a thread. */
@@ -250,15 +250,15 @@ export type OpenThread = ThreadAddress &
   (
     | { state: "loading" | "failed" | "gone" }
     /**
-     * `now` is when it came, as the times of its messages depend on it, and `asked` when it was asked for. `seen` is
-     * `read` as it was when the user last saw its newest message. What came in since may be further down. `marks` has
-     * whether each message is read, by its ID, as in `read` a message stays as it first came. `match` is the message that
-     * a search found, by its ID, if the thread was opened from there and has it.
+     * `now` is when it came, as the times of its messages depend on it, and `asked` when it was asked for. `read` is what
+     * core gave. `inSight` is `read` as it was when its newest message was last in sight, as what came in since may be
+     * further down. `marks` has whether each message is seen, by its ID, as in `read` a message stays as it first came.
+     * `match` is the message that a search found, by its ID, if the thread was opened from there and has it.
      */
     | {
         state: "shown";
         read: ReadThread;
-        seen: ReadThread;
+        inSight: ReadThread;
         now: Date;
         asked: number;
         marks: ReadonlyMap<string, Mark>;
@@ -268,7 +268,7 @@ export type OpenThread = ThreadAddress &
   );
 type ShownThread = Extract<OpenThread, { state: "shown" }>;
 
-/** Whether the open thread was marked read: not yet, all of it, or only the messages that core has given. */
+/** Whether the open thread was marked seen: not yet, all of it, or only the messages that core has given. */
 type Marked = "no" | "all" | "some";
 
 /** What the page shows. */
@@ -304,20 +304,20 @@ export interface Session {
    * thread it goes back to that.
    */
   goBack: () => void;
-  /** Gets the thread that is open again, from its newest messages. What is unread stays so. */
+  /** Gets the thread that is open again, from its newest messages. What is unseen stays so. */
   again: () => Promise<void>;
   /** Gets what a message of an account says. */
   body: (account: string, message: Message) => Promise<Body>;
   /** Gets links to files of a message of an account, or nothing for a file that is gone. */
   links: Core["links"];
   /** A message that came while its thread was open is in sight, and so is all that is above it. */
-  saw: (message: Message) => void;
+  cameInSight: (message: Message) => void;
   /** The user chose to see a suspect message of the open thread. */
   trust: (message: Message) => void;
   /** Marks a message of the open thread. */
-  mark: (message: Message, read: boolean) => Promise<void>;
-  /** Marks the open thread unread, and leaves it. */
-  markUnread: () => Promise<void>;
+  mark: (message: Message, seen: boolean) => Promise<void>;
+  /** Marks the open thread unseen, and leaves it. */
+  markUnseen: () => Promise<void>;
   /** Moves a thread of the list that shows. */
   move: (at: ThreadAddress, thread: Thread, place: string) => Promise<void>;
   /** Moves the open thread, and leaves it. */
@@ -334,8 +334,8 @@ export interface Session {
   putOffAll: (chosen: Chosen[], day: string) => Promise<void>;
   /** Puts the flag on them all, or takes it off if they all have it. */
   flagAll: (chosen: Chosen[]) => Promise<void>;
-  /** Marks them all read, or unread if none is unread. */
-  readAll: (chosen: Chosen[]) => Promise<void>;
+  /** Marks them all seen, or unseen if none is unseen. */
+  markAll: (chosen: Chosen[]) => Promise<void>;
   /** Changes the labels of the chosen threads, which are all of one account. */
   labelAll: (chosen: Chosen[], picked: Picked) => Promise<void>;
   /** Puts the mail that came in since into the batch that shows of an account's Sweep. */
@@ -402,7 +402,7 @@ export interface Session {
   undo: () => Promise<void>;
   /** The time to undo that is over. */
   forget: () => void;
-  /** The user has seen what didn't happen. */
+  /** The user has taken note of what didn't happen. */
   dismiss: () => void;
   logIn: () => Promise<void>;
   logOut: () => Promise<void>;
@@ -490,7 +490,7 @@ export function createSession(page: Document, browser: Browser): Session {
   let wasMarked: Marked | undefined;
   /**
    * The messages of the open thread that only the user marks from now on, by their IDs: those that they marked, and
-   * those that they had seen before they got the thread again.
+   * those that had been in sight before they got the thread again.
    */
   const left = new Set<string>();
   /** The rules that the user is changing, by their paths. */
@@ -501,7 +501,7 @@ export function createSession(page: Document, browser: Browser): Session {
   const namedRules = new Set<string>();
 
   function put(next: Screen): void {
-    screen = next.name === "loggedIn" ? asSeen(next) : next;
+    screen = next.name === "loggedIn" ? asShown(next) : next;
     if (next.name === "loggedOut") {
       changes.clear();
       batches.clear();
@@ -529,7 +529,7 @@ export function createSession(page: Document, browser: Browser): Session {
   }
 
   /** Works out what the user sees, from what core gave and the changes since. */
-  function asSeen(next: LoggedIn): LoggedIn {
+  function asShown(next: LoggedIn): LoggedIn {
     const { given, asked, counted, lists, list, thread, searches, sought } = next;
     const now = list === SEARCH && sought ? searches.get(keyOf(sought)) : undefined;
     return {
@@ -569,15 +569,15 @@ export function createSession(page: Document, browser: Browser): Session {
         };
       }),
       opened: thread?.state === "shown" ? asOpened(thread) : undefined,
-      unread: new Set(
+      unseen: new Set(
         thread?.state === "shown"
-          ? unreadIn(thread)
-              // The others are about to be marked read, once they are in sight.
+          ? unseenIn(thread)
+              // The others are about to be marked seen, once they are in sight.
               .filter(
                 (one) =>
                   one.suspect ||
                   left.has(one.id) ||
-                  (marked !== "no" && thread.seen.messages.includes(one)),
+                  (marked !== "no" && thread.inSight.messages.includes(one)),
               )
               .map(({ id }) => id)
           : [],
@@ -606,20 +606,20 @@ export function createSession(page: Document, browser: Browser): Session {
     return { threads, more: false };
   }
 
-  /** Those of these messages of the open thread that are unread now. */
-  function unreadIn(shown: ShownThread, messages = shown.read.messages): Message[] {
+  /** Those of these messages of the open thread that are unseen now. */
+  function unseenIn(shown: ShownThread, messages = shown.read.messages): Message[] {
     const came = shown.read.messages.filter(({ direction }) => direction === "in");
-    const unread = changes.unread(
+    const unseen = changes.unseen(
       shown,
       came.flatMap(({ id }) => shown.marks.get(id) ?? []),
     );
-    return messages.filter(({ id }) => unread.has(id));
+    return messages.filter(({ id }) => unseen.has(id));
   }
 
-  /** The open thread as it is now, but with only the messages that the user has seen. */
+  /** The open thread as it is now, but with only the messages that have been in sight. */
   function asOpened(shown: ShownThread): Thread {
     const now = changes.thread(shown, shown.read.thread, shown.asked);
-    const { lastAt, arrived } = shown.seen.thread;
+    const { lastAt, arrived } = shown.inSight.thread;
     return { ...now, lastAt, arrived };
   }
 
@@ -898,7 +898,7 @@ export function createSession(page: Document, browser: Browser): Session {
           starting: "loading",
           hasStartingDot: false,
           opened: undefined,
-          unread: new Set(),
+          unseen: new Set(),
         };
         if (show(mail)) {
           await arrive();
@@ -1264,12 +1264,12 @@ export function createSession(page: Document, browser: Browser): Session {
     }
   }
 
-  /** Gets the open thread again, or the rules. That isn't opening it, so it marks only what the user hasn't seen. */
+  /** Gets the open thread again, or the rules. That isn't opening it, so it marks only what hasn't been in sight. */
   async function again(): Promise<void> {
     const shown = opened();
     if (shown && marked !== "no") {
       wasMarked = marked;
-      for (const { id } of shown.seen.messages) {
+      for (const { id } of shown.inSight.messages) {
         left.add(id);
       }
     }
@@ -1413,12 +1413,12 @@ export function createSession(page: Document, browser: Browser): Session {
       }
       const before = opened();
       const read = before ? withNew(before.read, given) : given;
-      const seen = before?.seen ?? read;
+      const inSight = before?.inSight ?? read;
       const thread: ShownThread = {
         ...at,
         state: "shown",
         read,
-        seen,
+        inSight,
         now: new Date(),
         asked,
         marks: withMarks(before?.marks, given, asked),
@@ -1429,7 +1429,7 @@ export function createSession(page: Document, browser: Browser): Session {
       };
       if (show({ thread })) {
         if (!before) {
-          markRead();
+          markOpened();
           // The thread says who is blocked once they are there, and doesn't wait for them.
           if (!checked.has(at.account) || !listening) {
             void getContacts();
@@ -1498,7 +1498,7 @@ export function createSession(page: Document, browser: Browser): Session {
           // Those on a page may all be there already.
           isMore = read.messages.length === one.read.messages.length;
           const marks = withMarks(one.marks, got, asked);
-          show({ read, seen: withOlder(one.seen, got), marks });
+          show({ read, inSight: withOlder(one.inSight, got), marks });
           if (marked === "some") {
             markSeen(notIn(one.read, got.messages));
           }
@@ -1511,13 +1511,13 @@ export function createSession(page: Document, browser: Browser): Session {
     }
   }
 
-  function saw(message: Message): void {
+  function cameInSight(message: Message): void {
     const shown = opened();
     if (screen.name !== "loggedIn" || !shown || shown.read.messages[0] !== message) {
       return;
     }
-    put({ ...screen, thread: { ...shown, seen: shown.read } });
-    markSeen(notIn(shown.seen, shown.read.messages));
+    put({ ...screen, thread: { ...shown, inSight: shown.read } });
+    markSeen(notIn(shown.inSight, shown.read.messages));
   }
 
   /**
@@ -1549,7 +1549,7 @@ export function createSession(page: Document, browser: Browser): Session {
           change.result = back.result;
         } else if (what.only) {
           const { messages } = what.only;
-          const thread = await core.mark(account, at.thread, messages, what.read === true);
+          const thread = await core.mark(account, at.thread, messages, what.seen === true);
           change.result = { id: at.thread, thread };
         } else if (!isEmpty(what)) {
           // The user knows of no more than core's answer to the change that this undoes.
@@ -1719,7 +1719,7 @@ export function createSession(page: Document, browser: Browser): Session {
       change,
       ...(undone && {
         undone,
-        // Only once the move is over is it known whether a rule marked the thread read.
+        // Only once the move is over is it known whether a rule marked the thread seen.
         ready: async () => {
           change.what = reversed(undone);
           redraw();
@@ -1934,7 +1934,7 @@ export function createSession(page: Document, browser: Browser): Session {
     await actOnAll({
       together: backs.map(({ back }) => back),
       undone: done,
-      // Only once that change is over does a new label have its ID, and is it known whether a rule marked a thread read.
+      // Only once that change is over does a new label have its ID, and is it known whether a rule marked a thread seen.
       ready: async () => {
         for (const { change, back } of backs) {
           back.what = reversed(change);
@@ -2038,16 +2038,16 @@ export function createSession(page: Document, browser: Browser): Session {
     });
   }
 
-  async function readAll(chosen: Chosen[]): Promise<void> {
-    const unread = chosen.filter(({ thread }) => thread.unread);
-    const read = unread.length > 0;
+  async function markAll(chosen: Chosen[]): Promise<void> {
+    const unseen = chosen.filter(({ thread }) => !thread.seen);
+    const seen = unseen.length > 0;
     await actOnAll({
-      together: (read ? unread : chosen).map(({ at, thread }) => ({
+      together: (seen ? unseen : chosen).map(({ at, thread }) => ({
         at,
-        what: { read },
+        what: { seen },
         shown: thread,
       })),
-      line: named(([one], number) => `Marked${number} ${one?.what.read ? "read" : "unread"}`),
+      line: named(([one], number) => `Marked${number} as ${one?.what.seen ? "seen" : "unseen"}`),
     });
   }
 
@@ -2281,11 +2281,11 @@ export function createSession(page: Document, browser: Browser): Session {
 
   async function addRule(account: string, starting: DefaultRule): Promise<void> {
     const all = rules.starting();
-    const seen = rules.of(account);
-    if (typeof all !== "object" || seen.state !== "shown") {
+    const known = rules.of(account);
+    if (typeof all !== "object" || known.state !== "shown") {
       return;
     }
-    const { lists } = seen.rules;
+    const { lists } = known.rules;
     const rule = newCopy(starting, lists);
     await doToRule(
       {
@@ -2316,11 +2316,11 @@ export function createSession(page: Document, browser: Browser): Session {
 
   /** Whether another device deleted the rule that the user is changing. */
   function isDeleted({ account, was }: Draft): boolean {
-    const seen = rules.of(account);
+    const known = rules.of(account);
     return (
       was !== undefined &&
-      seen.state === "shown" &&
-      !everyRule(seen.rules.lists).some(({ id }) => id === was.id)
+      known.state === "shown" &&
+      !everyRule(known.rules.lists).some(({ id }) => id === was.id)
     );
   }
 
@@ -2783,24 +2783,24 @@ export function createSession(page: Document, browser: Browser): Session {
   }
 
   /**
-   * Marks the thread that opened read. A suspect message that is unread stays so until the user asks for it, and then the
+   * Marks the thread that opened seen. A suspect message that is unseen stays so until the user asks for it, and then the
    * others are marked by themselves. In a tab that nobody can see, that waits until somebody does.
    */
-  function markRead(): void {
+  function markOpened(): void {
     const shown = opened();
     if (!shown || marked !== "no" || !visible()) {
       return;
     }
-    const { messages } = shown.seen;
+    const { messages } = shown.inSight;
     if (wasMarked !== undefined) {
       marked = wasMarked;
       markSeen(messages);
       return;
     }
-    const unread = unreadIn(shown, messages);
-    // If none came in, those that did are older than what core gave, so the user hasn't seen them.
+    const unseen = unseenIn(shown, messages);
+    // If none came in, those that did are older than what core gave, so they haven't been in sight.
     if (
-      unread.some(({ suspect }) => suspect) ||
+      unseen.some(({ suspect }) => suspect) ||
       !messages.some(({ direction }) => direction === "in")
     ) {
       marked = "some";
@@ -2808,16 +2808,16 @@ export function createSession(page: Document, browser: Browser): Session {
       return;
     }
     marked = "all";
-    if (unread.length > 0 || asOpened(shown).unread) {
-      void changeOpen(shown, { read: true });
+    if (unseen.length > 0 || !asOpened(shown).seen) {
+      void changeOpen(shown, { seen: true });
     }
   }
 
-  /** Marks read what the user has seen of the open thread, and nothing else, as they may have marked that unread. */
+  /** Marks seen what has been in sight of the open thread, and nothing else, as the user may have marked that unseen. */
   function markSeen(messages: Message[]): void {
     const shown = opened();
     if (shown) {
-      const those = unreadIn(shown, messages).filter(
+      const those = unseenIn(shown, messages).filter(
         ({ id, suspect }) => !suspect && !left.has(id),
       );
       void markMessages(shown, those, true);
@@ -2827,18 +2827,18 @@ export function createSession(page: Document, browser: Browser): Session {
   async function markMessages(
     shown: ShownThread,
     those: Message[],
-    read: boolean,
+    seen: boolean,
   ): Promise<string | undefined> {
     if (those.length === 0) {
       return undefined;
     }
     // Only core knows whether there are more on older pages.
-    const isMaybeMore = shown.read.next !== undefined && asOpened(shown).unread;
-    const unread = !read || isMaybeMore || unreadIn(shown).some((one) => !those.includes(one));
-    return changeOpen(shown, { read, only: { messages: those.map(({ id }) => id), unread } });
+    const isMaybeMore = shown.read.next !== undefined && !asOpened(shown).seen;
+    const unseen = !seen || isMaybeMore || unseenIn(shown).some((one) => !those.includes(one));
+    return changeOpen(shown, { seen, only: { messages: those.map(({ id }) => id), unseen } });
   }
 
-  async function mark(message: Message, read: boolean): Promise<void> {
+  async function mark(message: Message, seen: boolean): Promise<void> {
     const shown = opened();
     if (!shown) {
       return;
@@ -2846,9 +2846,9 @@ export function createSession(page: Document, browser: Browser): Session {
     const turn = turns.screen;
     left.add(message.id);
     dismiss();
-    const why = await markMessages(shown, [message], read);
+    const why = await markMessages(shown, [message], seen);
     if (why !== undefined && turn === turns.screen && screen.name === "loggedIn") {
-      const says = `Couldn’t mark a message as ${read ? "read" : "unread"}`;
+      const says = `Couldn’t mark a message as ${seen ? "seen" : "unseen"}`;
       put({ ...screen, problem: { says, subject: shown.read.thread.subject } });
     }
   }
@@ -2863,20 +2863,20 @@ export function createSession(page: Document, browser: Browser): Session {
   function trust(message: Message): void {
     const shown = opened();
     if (shown) {
-      void markMessages(shown, unreadIn(shown, [message]), true);
+      void markMessages(shown, unseenIn(shown, [message]), true);
     }
   }
 
-  async function markUnread(): Promise<void> {
+  async function markUnseen(): Promise<void> {
     const shown = opened();
     if (!shown) {
       return;
     }
     const turn = turns.screen;
-    const done = changeOpen(shown, { read: false });
+    const done = changeOpen(shown, { seen: false });
     goBack();
     if ((await done) !== undefined && turn === turns.screen && screen.name === "loggedIn") {
-      put({ ...screen, problem: { says: "Couldn’t mark that conversation as unread." } });
+      put({ ...screen, problem: { says: "Couldn’t mark that conversation as unseen." } });
     }
   }
 
@@ -2974,7 +2974,7 @@ export function createSession(page: Document, browser: Browser): Session {
   }
 
   browser.events.addEventListener("visibilitychange", () => {
-    markRead();
+    markOpened();
     if (visible()) {
       waitForUpdates();
       look();
@@ -3010,10 +3010,10 @@ export function createSession(page: Document, browser: Browser): Session {
     again,
     body,
     links,
-    saw,
+    cameInSight,
     trust,
     mark,
-    markUnread,
+    markUnseen,
     move: (at, thread, place) => move(at, thread, place),
     moveOpen,
     putOffOpen,
@@ -3022,7 +3022,7 @@ export function createSession(page: Document, browser: Browser): Session {
     moveAll,
     putOffAll,
     flagAll,
-    readAll,
+    markAll,
     labelAll,
     showNew,
     leave,
@@ -3090,10 +3090,10 @@ const everyRule = (lists: AccountRules["lists"]) => lists.flatMap(({ rules }) =>
 const saysDeleted = ({ name }: Rule) => `Deleted the rule “${name}”`;
 
 /** Whether a change says nothing. */
-const isEmpty = ({ putOn = [], takeOff = [], place, read, timer, clearTimer }: What) =>
+const isEmpty = ({ putOn = [], takeOff = [], place, seen, timer, clearTimer }: What) =>
   putOn.length + takeOff.length === 0 &&
   place === undefined &&
-  read === undefined &&
+  seen === undefined &&
   timer === undefined &&
   !clearTimer;
 
@@ -3165,9 +3165,9 @@ function saysStayed(answers: { change: Change; why: string | undefined }[]): str
         now.place === shown.place ? "stayed" : `went to ${placeName(now.place) ?? "another place"}`;
       key = `${to}, ${reason}`;
       say = (number) => `${number} ${key}`;
-    } else if (why === undefined && what.read === false) {
+    } else if (why === undefined && what.seen === false) {
       key = "only sent";
-      say = (number) => `${number} stayed read, as nobody has written back`;
+      say = (number) => `${number} stayed seen, as nobody has written back`;
     }
     numbers.set(key, (numbers.get(key) ?? 0) + 1);
     if (say) {
@@ -3245,18 +3245,18 @@ function firstPages({ given, asked }: Pick<LoggedIn, "given" | "asked">): Held {
   return { asked, pages: Object.fromEntries(given.map(({ id, inbox }) => [id, [inbox]])) };
 }
 
-/** What core says of whether each message is read, unless it was asked before what is there already. */
+/** What core says of whether each message is seen, unless it was asked before what is there already. */
 function withMarks(
   had: ReadonlyMap<string, Mark> = new Map(),
   { thread: { arrived }, messages }: ReadThread,
   asked: number,
 ): ReadonlyMap<string, Mark> {
   const marks = new Map(had);
-  for (const { id, read } of messages) {
+  for (const { id, seen } of messages) {
     const before = had.get(id);
     if (!before || before.asked < asked) {
       const first = Math.min(arrived, before?.arrived ?? arrived);
-      marks.set(id, { id, read, asked, arrived: first });
+      marks.set(id, { id, seen, asked, arrived: first });
     }
   }
   return marks;

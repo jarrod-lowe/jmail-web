@@ -54,14 +54,14 @@ afterEach(() => {
 });
 
 const day = (date: number) => `2026-12-${date}T00:00:00Z`;
-const bike = thread({ id: "bike", subject: "Bike", lastAt: day(30), unread: true });
+const bike = thread({ id: "bike", subject: "Bike", lastAt: day(30), seen: false });
 const roof = thread({ id: "roof", subject: "Roof quote", lastAt: day(29), place: "desk" });
 const shed = thread({
   id: "shed",
   subject: "Shed",
   lastAt: day(11),
   place: "archive",
-  unread: true,
+  seen: false,
 });
 const leak = thread({ id: "leak", subject: "Leak", lastAt: day(20), place: "think" });
 
@@ -173,7 +173,7 @@ async function choose(opener: string | RegExp, ...names: (string | RegExp)[]): P
 }
 const hemi = { kind: "email", value: "hemi@example.com", name: "Hemi Walker" };
 const aroha = { kind: "email", value: "aroha@example.com", name: "Aroha Lane" };
-const UNSET = ["From", "When: Any time", "Place: Any place", "Label", "Unread", "Flagged"];
+const UNSET = ["From", "When: Any time", "Place: Any place", "Label", "Unseen", "Flagged"];
 
 const row = () => screen.queryByRole("group", { name: "Filters" });
 const expanded = (name = "Filters") => button(name).getAttribute("aria-expanded");
@@ -185,10 +185,10 @@ test("the filters are behind a button in the box, and say what they are", async 
   await press("Filters");
   expect([filters(), expanded()]).toEqual([UNSET, "true"]);
   expect(button("Filters").getAttribute("aria-controls")).toBe(row()?.id);
-  expect(button("Unread").getAttribute("aria-pressed")).toBe("false");
+  expect(button("Unseen").getAttribute("aria-pressed")).toBe("false");
   expect(button("When: Any time").getAttribute("aria-haspopup")).toBe("dialog");
   // The envelope and the star are only to look at.
-  for (const name of ["Unread", "Flagged"]) {
+  for (const name of ["Unseen", "Flagged"]) {
     expect(button(name).firstElementChild?.tagName).toBe("svg");
   }
   await press("Filters");
@@ -235,19 +235,19 @@ test("while the row is closed, the button says how many kinds are set", async ()
 test("what is chosen before a search is kept for it, on any list and after a thread", async () => {
   const tab = await show("/everything");
   const states = [vi.spyOn(tab.history, "pushState"), vi.spyOn(tab.history, "replaceState")];
-  await press("Unread");
-  expect(document.activeElement).toBe(button("Unread"));
+  await press("Unseen");
+  expect(document.activeElement).toBe(button("Unseen"));
   await choose("Place: Any place", "Trash");
   expect([searches(), at(tab)]).toEqual([0, "/everything"]);
   await follow(/^Archive/);
   await follow(/Shed/);
   await leave();
-  expect(filters().slice(2)).toEqual(["Place: Trash", "Label", "Unread", "Flagged"]);
-  expect(button("Unread").getAttribute("aria-pressed")).toBe("true");
+  expect(filters().slice(2)).toEqual(["Place: Trash", "Label", "Unseen", "Flagged"]);
+  expect(button("Unseen").getAttribute("aria-pressed")).toBe("true");
   const told = JSON.stringify(states.flatMap(({ mock }) => mock.calls)) + tab.location.href;
-  expect(told + tab.sessionStorage.all()).not.toMatch(/trash|unread":/);
+  expect(told + tab.sessionStorage.all()).not.toMatch(/trash|unseen":/);
   await find();
-  expect([searches(), last()]).toEqual([1, { places: ["trash"], unread: true }]);
+  expect([searches(), last()]).toEqual([1, { places: ["trash"], unseen: true }]);
   // The search has them now, and the lists start with none.
   await follow(/^Everything/);
   expect(filters()).toEqual(UNSET);
@@ -257,8 +257,8 @@ test("with words in the box, or a sender, a filter searches at once from a list 
   world.elsewhere.set("home", [{ ...roof, people: [hemi] }]);
   const tab = await show("/everything");
   await type("leak");
-  await press("Unread");
-  expect([at(tab), world.searched, last()]).toEqual([WHERE, [["home", "leak"]], { unread: true }]);
+  await press("Unseen");
+  expect([at(tab), world.searched, last()]).toEqual([WHERE, [["home", "leak"]], { unseen: true }]);
   await press("Clear the search");
   await press("Flagged");
   expect(searches()).toBe(1);
@@ -275,7 +275,7 @@ test("Enter with filters alone says what else is needed, until the user changes 
   await show("/everything");
   await enter();
   expect(alerts()).toEqual([]);
-  await press("Unread");
+  await press("Unseen");
   await enter();
   expect([alerts(), searches(), document.activeElement]).toEqual([[WANTS], 0, box()]);
   await type("r");
@@ -301,25 +301,25 @@ test("the magnifying glass searches, and with nothing to search for it goes to t
   expect(world.searched).toEqual([["home", "roof"]]);
 });
 
-test("Unread and Flagged search at once, and keep the focus and the other filters", async () => {
+test("Unseen and Flagged search at once, and keep the focus and the other filters", async () => {
   await show("/everything");
   await find();
-  await press("Unread");
-  expect([searches(), last()]).toEqual([2, { unread: true }]);
-  expect(document.activeElement).toBe(button("Unread"));
-  expect(button("Unread").getAttribute("aria-pressed")).toBe("true");
+  await press("Unseen");
+  expect([searches(), last()]).toEqual([2, { unseen: true }]);
+  expect(document.activeElement).toBe(button("Unseen"));
+  expect(button("Unseen").getAttribute("aria-pressed")).toBe("true");
   await press("Flagged");
-  expect([searches(), last()]).toEqual([3, { unread: true, flagged: true }]);
-  await press("Unread");
+  expect([searches(), last()]).toEqual([3, { unseen: true, flagged: true }]);
+  await press("Unseen");
   expect([searches(), last()]).toEqual([4, { flagged: true }]);
 });
 
 test("filters stay while the user searches for other words, and the cross clears them", async () => {
   const tab = await show("/everything");
   await find();
-  await press("Unread");
+  await press("Unseen");
   await find("leak");
-  expect([world.searched.at(-1), last()]).toEqual([["home", "leak"], { unread: true }]);
+  expect([world.searched.at(-1), last()]).toEqual([["home", "leak"], { unseen: true }]);
   await press("Clear the search");
   expect([at(tab), box().value, document.activeElement]).toEqual(["/everything", "", box()]);
   await find();
@@ -422,10 +422,10 @@ test("a result that stops fitting a filter stays until the next search", async (
   world.finds.set("home", results(shed));
   await show("/everything");
   await find();
-  await press("Unread");
+  await press("Unseen");
   await follow(/Shed/);
   await leave();
-  expect([cards(), screen.queryByText("New"), searches()]).toEqual([["Shed"], null, 2]);
+  expect([cards(), document.querySelector(".envelope"), searches()]).toEqual([["Shed"], null, 2]);
 });
 
 test("From has the people in the results to tick, and takes a whole address", async () => {
@@ -565,19 +565,19 @@ test("on the results, filters without words or a sender wait for those", async (
   await find();
   await find("");
   expect([at(tab), searches(), cards().length]).toEqual([WHERE, 1, 3]);
-  await press("Unread");
+  await press("Unseen");
   expect([at(tab), searches(), cards().length]).toEqual([WHERE, 1, 3]);
-  expect(button("Unread").getAttribute("aria-pressed")).toBe("true");
+  expect(button("Unseen").getAttribute("aria-pressed")).toBe("true");
   await enter();
   expect(alerts()).toEqual([WANTS]);
   // Back to what shows, which is searched anew with its own filters.
   await type("roof");
-  await press("Unread");
+  await press("Unseen");
   expect([searches(), last(), filters()]).toEqual([2, undefined, UNSET]);
   await type("");
-  await press("Unread");
+  await press("Unseen");
   await find("leak");
-  expect([world.searched.at(-1), last()]).toEqual([["home", "leak"], { unread: true }]);
+  expect([world.searched.at(-1), last()]).toEqual([["home", "leak"], { unseen: true }]);
 });
 
 test("the time is counted back again when Refresh searches", async () => {
@@ -704,7 +704,7 @@ test("a label that core doesn't have any more is left out, with a line that says
   expect(document.querySelector(".left-out")?.textContent).toBe(
     "A label that you chose isn’t there any more, so a search leaves it out.",
   );
-  await press("Unread");
+  await press("Unseen");
   expect(world.searched).toHaveLength(7);
   expect(document.querySelector(".left-out")?.textContent).toBe("");
 });
@@ -723,7 +723,7 @@ test("if nothing fits, the filters can be cleared", async () => {
   await find();
   expect(screen.queryByRole("button", { name: "Clear the filters" })).toBeNull();
   world.finds.set("home", results());
-  await press("Unread");
+  await press("Unseen");
   expect(says()).toEqual(["No email matches this."]);
   await press("Clear the filters");
   expect([searches(), last(), filters(), box().value]).toEqual([3, undefined, UNSET, "roof"]);
@@ -746,14 +746,14 @@ test("the user can search further back, from where the search stopped", async ()
   world.finds.set("home", { ...results(roof, shed), completeBackTo: first });
   await show("/everything");
   await find();
-  await press("Unread");
+  await press("Unseen");
   expect(missing()[0]).toMatch(/^Before 15 December 2026|^Before December 1[56], 2026/);
   await wait(60_000);
   expect(searches()).toBe(2);
   const answer = later({ ...results(shed, leak), completeBackTo: second });
   await press("Search further back");
   await press("Searching further back…");
-  expect([searches(), last()]).toEqual([3, { unread: true, before: first }]);
+  expect([searches(), last()]).toEqual([3, { unseen: true, before: first }]);
   await answer();
   expect(cards()).toEqual(["Roof quote", "Shed", "Leak"]);
   expect(says()).toEqual(["3 conversations"]);
@@ -764,13 +764,13 @@ test("the user can search further back, from where the search stopped", async ()
   expect(cards()).toHaveLength(3);
   world.finds.set("home", results());
   await press("Try again");
-  expect([searches(), last()]).toEqual([5, { unread: true, before: second }]);
+  expect([searches(), last()]).toEqual([5, { unseen: true, before: second }]);
   expect([cards().length, missing(), alerts()]).toEqual([3, [], []]);
   expect(document.activeElement?.textContent).toContain("Leak");
   // A new search starts from the front.
   world.finds.set("home", results(roof));
   await press("Refresh");
-  expect([cards(), last()]).toEqual([["Roof quote"], { unread: true }]);
+  expect([cards(), last()]).toEqual([["Roof quote"], { unseen: true }]);
 });
 
 test("what comes from further back for an older search is dropped, and a limit says when", async () => {
@@ -804,10 +804,10 @@ test("Back and Forward go between filters without a search, and a reload brings 
   const states = [vi.spyOn(tab.history, "pushState"), vi.spyOn(tab.history, "replaceState")];
   await find();
   await choose("From", /^Hemi/);
-  await press("Unread");
+  await press("Unseen");
   expect(searches()).toBe(3);
   await after(tab.history.back);
-  expect([filters()[0], button("Unread").getAttribute("aria-pressed")]).toEqual([
+  expect([filters()[0], button("Unseen").getAttribute("aria-pressed")]).toEqual([
     "From: Hemi Walker",
     "false",
   ]);

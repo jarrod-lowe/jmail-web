@@ -39,7 +39,7 @@ export const SAVED = "jmail.login";
 
 let threads = 0;
 
-/** An invented thread, read, unless the test says otherwise. */
+/** An invented thread, seen, unless the test says otherwise. */
 export function thread(changes: Partial<Thread> = {}): Thread {
   threads += 1;
   return {
@@ -48,7 +48,7 @@ export function thread(changes: Partial<Thread> = {}): Thread {
     subject: `Made up ${threads}`,
     people: [{ kind: "email", value: "someone@example.com", name: "Someone" }],
     preview: "This is made up.",
-    unread: false,
+    seen: true,
     lastAt: "2026-12-30T00:15:00.123Z",
     count: 1,
     arrived: 1,
@@ -130,10 +130,10 @@ function pageOf<T extends { id: string }>(all: T[], before: string | null, most:
 export function account({
   id = "madeup1",
   name = "Made up",
-  unread = 0,
+  unseen = 0,
   threads: list = [] as Thread[],
   more = false,
-  total = Math.max(list.length, unread),
+  total = Math.max(list.length, unseen),
 } = {}): Account {
   return {
     id,
@@ -141,10 +141,11 @@ export function account({
     language: "en",
     timeZone: "Pacific/Auckland",
     dayStartsAt: 7,
-    counts: [{ list: "inbox", total, unread }],
-    totals: { inbox: { total, unread } },
+    counts: [{ list: "inbox", total, unseen }],
+    totals: { inbox: { total, unseen } },
     inbox: { threads: list, more, ...(more && { next: cursorOf(list.at(-1)) }) },
     labels: [],
+    types: [],
     liveChannel: `/madeup-live/changes/${id}`,
   };
 }
@@ -164,7 +165,7 @@ export const places: Place[] = [
 
 let messages = 0;
 
-/** An invented email that came in, read, with a body, unless the test says otherwise. */
+/** An invented email that came in, seen, with a body, unless the test says otherwise. */
 export function message(changes: Partial<Message> = {}): Message {
   messages += 1;
   return {
@@ -179,7 +180,7 @@ export function message(changes: Partial<Message> = {}): Message {
     ],
     participantCount: 2,
     deliveredTo: ["sam@example.com"],
-    read: true,
+    seen: true,
     senderVerified: "yes",
     senderKind: "person",
     suspect: false,
@@ -490,13 +491,13 @@ function liveUpdates(good: (token: unknown) => boolean) {
   return world;
 }
 
-const isUnread = ({ direction, read }: Message) => direction === "in" && !read;
+const isUnseen = ({ direction, seen }: Message) => direction === "in" && !seen;
 
-/** The messages of a thread once it is marked. Marking it read leaves alone the newest ones, which the client doesn't know. */
-function marking(all: Message[], read: boolean, unknown: number): Message[] {
+/** The messages of a thread once it is marked. Marking it seen leaves alone the newest ones, which the client doesn't know. */
+function marking(all: Message[], seen: boolean, unknown: number): Message[] {
   const came = all.filter(({ direction }) => direction === "in");
-  const those = read ? came.slice(Math.max(0, unknown)) : came.slice(0, 1);
-  return all.map((one) => (those.includes(one) ? { ...one, read } : one));
+  const those = seen ? came.slice(Math.max(0, unknown)) : came.slice(0, 1);
+  return all.map((one) => (those.includes(one) ? { ...one, seen } : one));
 }
 
 /** A label as core keeps it. */
@@ -554,8 +555,8 @@ export function services() {
     bodies: new Map<string, Body>(),
     /** The threads that aren't in Sweep, by the account. */
     elsewhere: new Map<string, Thread[]>(),
-    /** Whether a rule of the accounts marks a thread read when it is moved to Archive. */
-    archivedIsRead: false,
+    /** Whether a rule of the accounts marks a thread seen when it is moved to Archive. */
+    archivedIsSeen: false,
     /** The labels that people made, by the account. */
     labels: new Map<string, KeptLabel[]>(),
     /** Each change that core was asked for, as it came. */
@@ -743,9 +744,9 @@ export function services() {
 
   /** Of the lists but Sweep, whose count a test may give. */
   function countsOf(at: string): Count[] {
-    return ["now", "listen", "desk", "think", "day", "unread"].map((list) => {
+    return ["now", "listen", "desk", "think", "day", "unseen"].map((list) => {
       const has = listOf(at, list);
-      return { list, total: has.length, unread: has.filter(({ unread }) => unread).length };
+      return { list, total: has.length, unseen: has.filter(({ seen }) => !seen).length };
     });
   }
 
@@ -766,7 +767,7 @@ export function services() {
     if (which === undefined && method === "GET") {
       const labels = labelsOf(at).map((label) => {
         const has = listOf(at, label.id);
-        return { ...label, total: has.length, unread: has.filter(({ unread }) => unread).length };
+        return { ...label, total: has.length, unseen: has.filter(({ seen }) => !seen).length };
       });
       return json({ labels });
     }
@@ -788,7 +789,7 @@ export function services() {
     world.labels.set(at, [...all.filter((one) => one.id !== now.id), now]);
     return now.isDeleted
       ? new Response(null, { status: 204 })
-      : json({ id: now.id, name: now.name, total: 0, unread: 0 });
+      : json({ id: now.id, name: now.name, total: 0, unseen: 0 });
   }
 
   const startingLists = () => ({
@@ -932,7 +933,7 @@ export function services() {
   const threadsOf = (at: string) => [...sweepOf(at), ...(world.elsewhere.get(at) ?? [])];
 
   /** Marks single messages, as core does. */
-  function mark(at: string, { thread: id, messages: wanted, read }: MessagesChange): Response {
+  function mark(at: string, { thread: id, messages: wanted, seen }: MessagesChange): Response {
     const known = world.reads.get(id);
     const those = known?.messages.filter((one) => wanted.includes(one.id)) ?? [];
     if (!known || those.length < wanted.length) {
@@ -941,14 +942,14 @@ export function services() {
     if (those.some(({ direction }) => direction === "out")) {
       return json({ error: { kind: "invalid" } }, 400);
     }
-    const now = known.messages.map((one) => (those.includes(one) ? { ...one, read } : one));
+    const now = known.messages.map((one) => (those.includes(one) ? { ...one, seen } : one));
     const before = threadsOf(at).find((each) => each.id === id) ?? known.thread;
-    return json({ thread: put(at, { ...before, unread: now.some(isUnread) }, now) });
+    return json({ thread: put(at, { ...before, seen: !now.some(isUnseen) }, now) });
   }
 
   /** Changes a thread wherever it is, as core does. */
   function modify(at: string, change: ThreadChange) {
-    const { id, place, read, putOn = [], takeOff = [], arrived = -1, timer, clearTimer } = change;
+    const { id, place, seen, putOn = [], takeOff = [], arrived = -1, timer, clearTimer } = change;
     const known = world.reads.get(id);
     const before = threadsOf(at).find((each) => each.id === id) ?? known?.thread;
     if (!before) {
@@ -965,8 +966,8 @@ export function services() {
       return { id, thread: before, problem: "tooManyLabels" };
     }
     const marked =
-      known && read !== undefined && marking(known.messages, read, before.arrived - arrived);
-    const unread = marked ? marked.some(isUnread) : read === undefined ? before.unread : !read;
+      known && seen !== undefined && marking(known.messages, seen, before.arrived - arrived);
+    const isSeen = marked ? !marked.some(isUnseen) : (seen ?? before.seen);
     const { timer: had, ...rest } = before;
     const isCleared = clearTimer || (place !== undefined && place !== before.place);
     const set = timer
@@ -977,11 +978,11 @@ export function services() {
       ...(set && { timer: set }),
       labels,
       place: place ?? before.place,
-      unread,
+      seen: isSeen,
     };
-    if (world.archivedIsRead && place === "archive" && before.place !== place) {
-      const all = (marked || known?.messages)?.map((one) => ({ ...one, read: true }));
-      return { id, thread: put(at, { ...now, unread: false }, all) };
+    if (world.archivedIsSeen && place === "archive" && before.place !== place) {
+      const all = (marked || known?.messages)?.map((one) => ({ ...one, seen: true }));
+      return { id, thread: put(at, { ...now, seen: true }, all) };
     }
     return { id, thread: put(at, now, marked || known?.messages) };
   }
@@ -1001,9 +1002,9 @@ export function services() {
     const sweep = after
       .filter((one) => one.place === "inbox")
       .toSorted((a, b) => Date.parse(b.lastAt) - Date.parse(a.lastAt));
-    const unread = sweep.filter((each) => each.unread).length;
+    const unseen = sweep.filter((each) => !each.seen).length;
     world.accounts = world.accounts.map((one) =>
-      one.id === at ? account({ ...one, unread, threads: sweep, more: one.inbox.more }) : one,
+      one.id === at ? account({ ...one, unseen, threads: sweep, more: one.inbox.more }) : one,
     );
     return now;
   }

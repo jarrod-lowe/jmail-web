@@ -101,7 +101,7 @@ function Steps({
           <li key={nth} className={differs?.has(nth) ? "differs" : undefined}>
             <span className="nth">
               {nth + 1}
-              {differs?.has(nth) && <span className="unseen"> Differs </span>}
+              {differs?.has(nth) && <span className="spoken"> Differs </span>}
             </span>
             <span className="kind">{kind}</span>
             <StepSays parts={parts} />

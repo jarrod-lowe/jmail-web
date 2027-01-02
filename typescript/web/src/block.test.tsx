@@ -124,7 +124,7 @@ function fail(path: string): void {
 
 test("blocking somebody new adds them, and moves the thread to Spam", async () => {
   await open();
-  expect(acts()).toEqual(["Block", "Make a rule", "Mark unread"]);
+  expect(acts()).toEqual(["Block", "Make a rule", "Mark unseen"]);
   await press("Block");
   expect(title()).toBe("Block Lucky Prizes");
   expect(radios()).toEqual([`(x) ${WIN}`, `( ) ${EVERYONE}`]);
@@ -356,7 +356,7 @@ test("Unblock acts at once, and says that they are still a contact", async () =>
   world.labels.set("home", [{ id: BLOCKED, name: "Geblokkeerd" }]);
   keeps(contact("Lucky", [WIN], { labels: [BLOCKED] }));
   await open();
-  expect(acts()).toEqual(["Unblock", "Make a rule", "Mark unread"]);
+  expect(acts()).toEqual(["Unblock", "Make a rule", "Mark unseen"]);
   await press("Unblock");
   expect(kept()).toEqual([["Lucky", WIN, ""]]);
   expect(line()).toBe("Took “Geblokkeerd” off “Lucky”. They’re still in your contacts.");
@@ -424,7 +424,7 @@ test("their own contact without the label goes before a blocked domain", async (
 test("without the label there is no Block, but the address still opens the contact", async () => {
   world.labels.set("home", [{ id: "lb_own", name: "Blocked" }]);
   await open();
-  expect(acts()).toEqual(["Make a rule", "Mark unread"]);
+  expect(acts()).toEqual(["Make a rule", "Mark unseen"]);
   await press(WIN);
   expect(title()).toBe("Add to contacts");
 });
@@ -437,14 +437,14 @@ test("a message of the user's own has neither, and a suspect one has both", asyn
   cleanup();
   has({}, message({ participants: [from, sam], suspect: true }));
   await open();
-  expect(acts()).toEqual(["Block", "Make a rule", "Mark unread"]);
+  expect(acts()).toEqual(["Block", "Make a rule", "Mark unseen"]);
   expect(button(WIN)).toBeTruthy();
 });
 
 test("somebody without an email address can't be blocked", async () => {
   has({}, message({ participants: [{ ...from, kind: "phone", value: "555" }, sam] }));
   await open();
-  expect(acts()).toEqual(["Make a rule", "Mark unread"]);
+  expect(acts()).toEqual(["Make a rule", "Mark unseen"]);
   expect(screen.queryByRole("button", { name: "555" })).toBeNull();
 });
 
@@ -453,7 +453,7 @@ test("the thread doesn't wait for the contacts, and says nothing if they can't b
   await open();
   await after(() => undefined);
   expect(screen.getByRole("heading", { level: 1 }).textContent).toBe("You won");
-  expect(acts()).toEqual(["Make a rule", "Mark unread"]);
+  expect(acts()).toEqual(["Make a rule", "Mark unseen"]);
   expect(screen.queryByRole("button", { name: WIN })).toBeNull();
   expect(document.querySelector(".addresses")?.textContent).toContain(WIN);
   expect(alerts()).toEqual([]);

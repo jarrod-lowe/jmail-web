@@ -102,7 +102,7 @@ export class Limited extends Error {
 export interface Core {
   /** The accounts of whoever is logged in, each with its inbox, and the places that there are. */
   startup: () => Promise<Startup>;
-  /** A page of a list: a place, `all`, `unread`, `flagged` or the ID of a label. The newest threads, or with `before`, the `next` of a page, older ones. */
+  /** A page of a list: a place, `all`, `unseen`, `flagged` or the ID of a label. The newest threads, or with `before`, the `next` of a page, older ones. */
   list: (account: string, list: string, before?: string) => Promise<ThreadPage>;
   /** A thread, with what its newest messages say. With `before`, older ones in place of those. */
   thread: (account: string, thread: string, before?: string) => Promise<ReadThread>;
@@ -118,7 +118,7 @@ export interface Core {
    */
   modify: (account: string, changes: ThreadChange[]) => Promise<ModifiedThread[]>;
   /** Marks messages of a thread that came in, and gives the thread as it is then. */
-  mark: (account: string, thread: string, messages: string[], read: boolean) => Promise<Thread>;
+  mark: (account: string, thread: string, messages: string[], seen: boolean) => Promise<Thread>;
   /** The labels that people made, with how many threads each is on. */
   labels: (account: string) => Promise<Label[]>;
   createLabel: (account: string, name: string) => Promise<LabelName>;
@@ -330,15 +330,15 @@ export function openCore(api: string, token: Login["token"], get: typeof fetch):
       }
       return threads;
     },
-    mark: async (account, thread, messages, read) => {
+    mark: async (account, thread, messages, seen) => {
       const first = messages.slice(0, MOST_MARKS);
-      const wanted: MessagesChange = { thread, messages: first, read };
+      const wanted: MessagesChange = { thread, messages: first, seen };
       const { thread: now } = fields(await askOnce(`accounts/${account}/messages:modify`, wanted));
       if (!isThread(now) || now.id !== thread) {
         throw wrong();
       }
       const rest = messages.slice(MOST_MARKS);
-      return rest.length > 0 ? opened.mark(account, thread, rest, read) : now;
+      return rest.length > 0 ? opened.mark(account, thread, rest, seen) : now;
     },
     labels: async (account) => {
       const { labels } = fields(await ask(`accounts/${account}/labels`));
@@ -495,8 +495,8 @@ function isLabelName(value: unknown): value is LabelName {
 }
 
 function isLabel(value: unknown): value is Label {
-  const { total, unread } = fields(value);
-  return isLabelName(value) && typeof total === "number" && typeof unread === "number";
+  const { total, unseen } = fields(value);
+  return isLabelName(value) && typeof total === "number" && typeof unseen === "number";
 }
 
 function isContact(value: unknown): value is Contact {
@@ -632,8 +632,8 @@ function isKind(value: unknown): value is RuleParts["kinds"][number] {
 }
 
 function isCount(value: unknown): value is Account["counts"][number] {
-  const { list, total, unread } = fields(value);
-  return isText(list) && typeof total === "number" && typeof unread === "number";
+  const { list, total, unseen } = fields(value);
+  return isText(list) && typeof total === "number" && typeof unseen === "number";
 }
 
 function isPlace(value: unknown): value is Place {
@@ -647,13 +647,13 @@ function isPage(value: unknown): value is ThreadPage {
 }
 
 function isThread(value: unknown): value is Thread {
-  const { id, subject, people, preview, unread, lastAt, count, arrived, place, labels, timer } =
+  const { id, subject, people, preview, seen, lastAt, count, arrived, place, labels, timer } =
     fields(value);
   return (
     typeof id === "string" &&
     typeof subject === "string" &&
     typeof preview === "string" &&
-    typeof unread === "boolean" &&
+    typeof seen === "boolean" &&
     isTime(lastAt) &&
     typeof count === "number" &&
     typeof arrived === "number" &&
@@ -725,7 +725,7 @@ function isMessage(value: unknown): value is Message {
     isListOf(message["participants"], isParticipant) &&
     typeof message["participantCount"] === "number" &&
     isListOf(message["deliveredTo"], isText) &&
-    typeof message["read"] === "boolean" &&
+    typeof message["seen"] === "boolean" &&
     isText(message["senderVerified"]) &&
     typeof message["suspect"] === "boolean" &&
     typeof message["truncated"] === "boolean" &&

@@ -52,14 +52,14 @@
       ]
     },
     {
-      "about": "Marks the whole thread as read, or its newest message as unread, if no rule above did.",
+      "about": "Marks the whole thread as seen, or its newest message as unseen, if no rule above did.",
       "gives": [],
       "id": "setThread",
       "name": "Set thread",
       "needsAny": false,
       "takes": [
         { "key": "thread", "kind": "thread", "name": "thread", "needed": true },
-        { "key": "read", "kind": "yesNo", "name": "read", "needed": true }
+        { "key": "seen", "kind": "yesNo", "name": "seen", "needed": true }
       ]
     },
     {
@@ -75,14 +75,14 @@
       "takesOwn": { "kind": "value", "most": 10, "notNamed": ["thread", "at", "by"] }
     },
     {
-      "about": "Marks the message as read or unread, or says what kind of sender it is from or what it is about.",
+      "about": "Marks the message as seen or unseen, or says what kind of sender it is from or what it is about.",
       "gives": [],
       "id": "setMessage",
       "name": "Set message",
       "needsAny": true,
       "takes": [
         { "key": "message", "kind": "message", "name": "message", "needed": true },
-        { "key": "read", "kind": "yesNo", "name": "read", "needed": false },
+        { "key": "seen", "kind": "yesNo", "name": "seen", "needed": false },
         {
           "key": "senderKind",
           "kind": "choice",
@@ -429,10 +429,10 @@
         },
         { "about": "The labels on it.", "key": "labels", "kind": "labels", "name": "labels" },
         {
-          "about": "Whether anything in it is unread, not counting a message that just arrived.",
-          "key": "hasUnread",
+          "about": "Whether all of it is seen, not counting a message that just arrived.",
+          "key": "seen",
           "kind": "yesNo",
-          "name": "has unread"
+          "name": "seen"
         },
         {
           "about": "The one address that all its mail is from, not counting a message that just arrived. Missing if there are several, or if any of it is unproven.",

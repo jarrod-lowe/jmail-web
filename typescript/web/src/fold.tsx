@@ -6,7 +6,7 @@ import { Icon } from "./icons";
 import { CardLabels } from "./label";
 import { isFlagged, labelsOn, type OwnLabel } from "./labels";
 import { shownName } from "./names";
-import { Listing, Subject, useDismiss } from "./parts";
+import { Listing, Subject, Unseen, useDismiss } from "./parts";
 
 /** How many subjects a folded card has room for. */
 const MOST_SUBJECTS = 3;
@@ -47,12 +47,12 @@ export function Fold({
   // One address can come with several names.
   const names = [...new Set(threads.flatMap(({ people }) => people.map(shownName)))];
   const [first = "Unknown sender"] = names;
-  const isUnread = threads.some(({ unread }) => unread);
+  const isUnseen = threads.some(({ seen }) => !seen);
   const flagged = threads.filter(isFlagged).length;
   const ids = new Set(threads.flatMap((thread) => labelsOn(thread, labels).map(({ id }) => id)));
   const own = labels.filter(({ id }) => ids.has(id));
   const all = `all ${threads.length}`;
-  const look = isUnread ? "thread unread" : "thread";
+  const look = isUnseen ? "thread unseen" : "thread";
   // It is in a button, which can have only spans in it.
   const text = (
     <>
@@ -68,16 +68,16 @@ export function Fold({
             <span className="flagged">
               <Icon name="flag" />
             </span>
-            <span className="unseen">{flagged} flagged </span>
+            <span className="spoken">{flagged} flagged </span>
           </>
         )}
         {newest && <time dateTime={newest.lastAt}>{shortTime(newest.lastAt, now)}</time>}
         {!ticked && <Icon name={isOpen ? "up" : "down"} />}
       </span>
       <span className="subject">
-        {isUnread && (
+        {isUnseen && (
           <>
-            <span className="new">New</span>{" "}
+            <Unseen />{" "}
           </>
         )}
         {threads.length} threads
@@ -130,12 +130,12 @@ function Subjects({ threads }: { threads: Thread[] }) {
   const shown = threads.slice(0, MOST_SUBJECTS);
   return (
     <span className="subjects">
-      {shown.map(({ id, subject, unread }) => (
-        <span key={id} className={unread ? "unread" : undefined}>
-          {unread && <span className="unseen">New: </span>}
+      {shown.map(({ id, subject, seen }) => (
+        <span key={id} className={seen ? undefined : "unseen"}>
+          {!seen && <span className="spoken">Unseen: </span>}
           <Subject text={subject} />
           {/* So that a screen reader stops between them. */}
-          <span className="unseen">. </span>
+          <span className="spoken">. </span>
         </span>
       ))}
       {!isAll && <span>and {threads.length - MOST_SUBJECTS} more</span>}

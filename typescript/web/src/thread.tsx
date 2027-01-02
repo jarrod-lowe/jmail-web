@@ -21,7 +21,7 @@ import { isFlagged, labelsOn, type OwnLabel } from "./labels";
 import { type List, QUIET } from "./lists";
 import { Boxes, LineButton } from "./move";
 import { shownName, visible } from "./names";
-import { Button, Deed, Failed, Link, Listing, Mark, OlderButton, Subject } from "./parts";
+import { Button, Deed, Failed, Link, Listing, Mark, OlderButton, Subject, Unseen } from "./parts";
 import { Email } from "./pictures";
 import type { RulesSeen } from "./rules";
 import type { Older, OpenThread, Session } from "./session";
@@ -32,8 +32,8 @@ const MOST_PEOPLE = 3;
 
 type ShownThread = Extract<OpenThread, { state: "shown" }>;
 
-/** The user wants a message to be read, or unread. */
-type OnMark = (message: Message, read: boolean) => void;
+/** The user wants a message to be seen, or unseen. */
+type OnMark = (message: Message, seen: boolean) => void;
 
 /** What can be done with whoever sent a message, once the contacts of the account are known. */
 export interface Senders {
@@ -54,7 +54,7 @@ export function ThreadPage({
   list,
   name,
   now,
-  unread,
+  unseen,
   labels,
   rules,
   day,
@@ -67,10 +67,10 @@ export function ThreadPage({
   onAgain,
   onBody,
   onLinks,
-  onSaw,
+  onInSight,
   onOlder,
   onTrust,
-  onUnread,
+  onUnseen,
   onMark,
   onRule,
   senders,
@@ -87,8 +87,8 @@ export function ThreadPage({
   name: string;
   /** The thread as it is now, once core has given it. */
   now: Thread | undefined;
-  /** Its messages that are unread, by their IDs. */
-  unread: ReadonlySet<string>;
+  /** Its messages that are unseen, by their IDs. */
+  unseen: ReadonlySet<string>;
   /** The labels of its account. */
   labels: OwnLabel[];
   /** The rules of its account, once core has given them. */
@@ -107,11 +107,11 @@ export function ThreadPage({
   onAgain: () => void;
   onBody: Session["body"];
   onLinks: Session["links"];
-  onSaw: Session["saw"];
+  onInSight: Session["cameInSight"];
   /** The user wants older messages. */
   onOlder: () => void;
   onTrust: Session["trust"];
-  onUnread: () => void;
+  onUnseen: () => void;
   onMark: OnMark;
   /** The user wants to make a rule from a message. */
   onRule: (message: Message) => void;
@@ -149,8 +149,8 @@ export function ThreadPage({
             <fieldset aria-label="This conversation">
               {/* Core marks the newest message that came in, so without one there is nothing to mark. */}
               {open.read.messages.some(({ direction }) => direction === "in") && (
-                <Deed icon="mail" onPress={onUnread} name="Mark unread">
-                  Unread
+                <Deed icon="mail" onPress={onUnseen} name="Mark unseen">
+                  Unseen
                 </Deed>
               )}
               <Deed icon="flag" onPress={onFlag} name="Flagged" isOn={isOn}>
@@ -206,11 +206,11 @@ export function ThreadPage({
                 read={open.read}
                 match={open.match}
                 now={open.now}
-                unread={unread}
+                unseen={unseen}
                 notices={notices}
                 onBody={onBody}
                 onLinks={onLinks}
-                onSaw={onSaw}
+                onInSight={onInSight}
                 older={open.older}
                 onOlder={onOlder}
                 onTrust={onTrust}
@@ -233,7 +233,7 @@ export function ThreadPage({
 
 const stay = () => undefined;
 const toggleOf = (card: HTMLElement | null | undefined) => card?.querySelector("button");
-/** How much of a new message's first line has to be in sight before it counts as seen. */
+/** How much of a new message's first line has to show before it counts as in sight. */
 const LEGIBLE = 0.9;
 
 /** Says how many new messages are further down. Not who they are from, as one may be a forgery. */
@@ -251,11 +251,11 @@ function Messages({
   read: { messages, next },
   match,
   now,
-  unread,
+  unseen,
   notices,
   onBody,
   onLinks,
-  onSaw,
+  onInSight,
   older,
   onOlder,
   onTrust,
@@ -268,11 +268,11 @@ function Messages({
   read: ShownThread["read"];
   match: ShownThread["match"];
   now: Date;
-  unread: ReadonlySet<string>;
+  unseen: ReadonlySet<string>;
   notices: HTMLElement | null;
   onBody: Session["body"];
   onLinks: Session["links"];
-  onSaw: Session["saw"];
+  onInSight: Session["cameInSight"];
   older: Older;
   onOlder: () => void;
   onTrust: Session["trust"];
@@ -284,9 +284,9 @@ function Messages({
   const [newest] = messages;
   const isOpen = (message: Message) =>
     message.id === match ||
-    // What a search found comes first, so the newest opens beside it only if it is unread.
-    (message === newest && (match === undefined || !message.read)) ||
-    (message.direction === "in" && !message.read && message.content.body !== undefined);
+    // What a search found comes first, so the newest opens beside it only if it is unseen.
+    (message === newest && (match === undefined || !message.seen)) ||
+    (message.direction === "in" && !message.seen && message.content.body !== undefined);
   const list = messages.toReversed();
   // As it was at first.
   const [start] = useState(() =>
@@ -299,8 +299,8 @@ function Messages({
   const isNew = messages.length - above > count;
   // How many have been in sight, from the top of what there was at first, of how many. Those that just came count once
   // the browser has said whether they are in sight. `said` is how many were further down when the last ones came.
-  const [sight, setSight] = useState({ seen: count, of: count, said: 0 });
-  const below = sight.of - sight.seen;
+  const [sight, setSight] = useState({ reached: count, of: count, said: 0 });
+  const below = sight.of - sight.reached;
 
   const cards = useRef<(HTMLElement | null)[]>([]);
   // Again when an email has got its height, as the page may have been too short to go far enough. It stops once
@@ -333,11 +333,11 @@ function Messages({
         );
         const of = count + came.length;
         setSight((before) => {
-          const seen = Math.max(before.seen, count + last + 1);
-          return { seen, of, said: of > before.of ? of - seen : before.said };
+          const reached = Math.max(before.reached, count + last + 1);
+          return { reached, of, said: of > before.of ? of - reached : before.said };
         });
         if (last === came.length - 1) {
-          onSaw(newest);
+          onInSight(newest);
         }
       },
       { rootMargin: `9999999px 0px -${covered}px 0px`, threshold: LEGIBLE },
@@ -360,7 +360,7 @@ function Messages({
       document.removeEventListener("visibilitychange", watch);
       watcher.disconnect();
     };
-  }, [above, count, newest, onSaw]);
+  }, [above, count, newest, onInSight]);
 
   /** The message at the top, and how far down the page that was. */
   const highest = useRef<{ id: string; top: number }>(undefined);
@@ -382,7 +382,7 @@ function Messages({
   });
 
   const goBelow = () => {
-    const card = cards.current[above + sight.seen];
+    const card = cards.current[above + sight.reached];
     const { matches: still } = window.matchMedia("(prefers-reduced-motion: reduce)");
     card?.scrollIntoView({ behavior: still ? "auto" : "smooth" });
     toggleOf(card)?.focus({ preventScroll: true });
@@ -401,7 +401,7 @@ function Messages({
             account={account}
             message={message}
             now={now}
-            unread={unread.has(message.id)}
+            unseen={unseen.has(message.id)}
             startsOpen={isOpen(message)}
             onBody={onBody}
             onLinks={onLinks}
@@ -414,7 +414,7 @@ function Messages({
         ))}
       </div>
       {/* It is always there, as a screen reader says only what changes in it. The key puts the same words in again. */}
-      <output className="unseen">
+      <output className="spoken">
         {below > 0 && <span key={sight.of}>{saysBelow(sight.said)}</span>}
       </output>
       {below > 0 &&
@@ -436,7 +436,7 @@ function Card({
   account,
   message,
   now,
-  unread,
+  unseen,
   startsOpen,
   onBody,
   onLinks,
@@ -450,7 +450,7 @@ function Card({
   account: string;
   message: Message;
   now: Date;
-  unread: boolean;
+  unseen: boolean;
   startsOpen: boolean;
   onBody: Session["body"];
   onLinks: Session["links"];
@@ -479,17 +479,18 @@ function Card({
   const names = from.map(shownName);
   const name = message.direction === "out" ? "You" : (names[0] ?? "Unknown sender");
   return (
-    <article className={unread ? "message unread" : "message"} ref={ref} aria-labelledby={id}>
+    <article className={unseen ? "message unseen" : "message"} ref={ref} aria-labelledby={id}>
       <Mark name={name} />
       <h2>
         <button type="button" id={id} aria-expanded={open} onClick={() => setOpen(!open)}>
           <span className="names">
             <Listing texts={message.direction === "out" || names.length === 0 ? [name] : names} />
           </span>
-          {unread && (
-            <span className="dot">
-              <span className="unseen"> Unread </span>
-            </span>
+          {unseen && (
+            <>
+              {" "}
+              <Unseen />{" "}
+            </>
           )}
           <time dateTime={message.sortAt}>
             {(open ? fullTime : shortTime)(message.sortAt, now)}
@@ -505,8 +506,8 @@ function Card({
                 <Button onPress={() => onRule(message)} quiet>
                   Make a rule
                 </Button>
-                <Button onPress={() => onMark(message, unread)} quiet>
-                  {unread ? "Mark read" : "Mark unread"}
+                <Button onPress={() => onMark(message, unseen)} quiet>
+                  {unseen ? "Mark seen" : "Mark unseen"}
                 </Button>
               </div>
             )}

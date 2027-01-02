@@ -14,12 +14,12 @@ export interface Pace {
 const EVERY = 2_000;
 
 /**
- * `seen` says whether somebody can see what comes. Until then nothing is fetched, but it isn't forgotten. `calls` is how
+ * `visible` says whether somebody can see what comes. Until then nothing is fetched, but it isn't forgotten. `calls` is how
  * many calls to core one takes, one after the other.
  */
 export function createPace(
   fetch: () => Promise<void>,
-  seen: () => boolean,
+  visible: () => boolean,
   calls: () => number = () => 1,
 ): Pace {
   let wanted = false;
@@ -30,7 +30,7 @@ export function createPace(
 
   function next(): void {
     clearTimeout(timer);
-    if (!wanted || busy || !seen()) {
+    if (!wanted || busy || !visible()) {
       return;
     }
     const wait = began + EVERY * calls() - performance.now();

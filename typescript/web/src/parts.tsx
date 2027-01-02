@@ -183,7 +183,17 @@ export function Listing({ texts, more = 0 }: { texts: string[]; more?: number })
   );
 }
 
-/** How many threads there are. Its colour says whether any is unread. */
+/** The mark of what is unseen: an envelope, or the word for a screen reader. */
+export function Unseen() {
+  return (
+    <span className="envelope">
+      <Icon name="mail" />
+      <span className="spoken">Unseen</span>
+    </span>
+  );
+}
+
+/** How many threads there are. Its colour says whether any is unseen. */
 export function HowMany({ count }: { count: ReturnType<typeof sumOf> }) {
   if (!count) {
     return null;
@@ -192,17 +202,17 @@ export function HowMany({ count }: { count: ReturnType<typeof sumOf> }) {
   return (
     <>
       {" "}
-      <b className={count.unread > 0 ? "some" : undefined}>
+      <b className={count.unseen > 0 ? "some" : undefined}>
         {number}
-        <span className="unseen"> {words.join(" ")}</span>
+        <span className="spoken"> {words.join(" ")}</span>
       </b>
     </>
   );
 }
 
-export function howMany({ total, unread }: { total: number; unread: number }): string {
+export function howMany({ total, unseen }: { total: number; unseen: number }): string {
   const what = total === 1 ? "conversation" : "conversations";
-  const some = unread > 0 ? `, ${unread} unread` : "";
+  const some = unseen > 0 ? `, ${unseen} unseen` : "";
   return `${total > MOST ? `${MOST}+` : total} ${what}${some}`;
 }
 

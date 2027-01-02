@@ -631,30 +631,30 @@ test("a thread is never saved on the device, or in the browser's history", async
 
 const MODIFY = "/v1/accounts/madeup1/threads:modify";
 const LAST = "2026-12-30T00:15:00.123Z";
-const read = { id: "kiaora", read: true, arrived: 1 };
-const unread = { ...read, read: false };
+const seen = { id: "kiaora", seen: true, arrived: 1 };
+const unseen = { ...seen, seen: false };
 const kiaOra = (changes: Partial<Thread> = {}) =>
-  thread({ id: "kiaora", subject: "Kia ora", unread: true, lastAt: LAST, ...changes });
-/** The inbox as core has it, with Kia ora and another that is unread. */
+  thread({ id: "kiaora", subject: "Kia ora", seen: false, lastAt: LAST, ...changes });
+/** The inbox as core has it, with Kia ora and another that is unseen. */
 const inboxWith = (one: Thread) => {
-  const threads = [one, thread({ id: "other", subject: "Other", unread: true })];
-  return [account({ threads, unread: threads.filter((each) => each.unread).length })];
+  const threads = [one, thread({ id: "other", subject: "Other", seen: false })];
+  return [account({ threads, unseen: threads.filter((each) => !each.seen).length })];
 };
 /** What core answers to a change. */
 const answers = (changes: Partial<Thread>) => ({
   threads: [{ id: "kiaora", thread: kiaOra(changes) }],
 });
 const refusal = () => new Response(null, { status: 409 });
-const UNMARKED = "Couldn’t mark that conversation as unread.";
+const UNMARKED = "Couldn’t mark that conversation as unseen.";
 
 /** Presses the one at the top. The messages have some of their own. */
-const pressUnread = () =>
+const pressUnseen = () =>
   after(() =>
-    fireEvent.click(screen.getAllByRole("button", { name: "Mark unread" })[0] ?? document.body),
+    fireEvent.click(screen.getAllByRole("button", { name: "Mark unseen" })[0] ?? document.body),
   );
 
-/** The inbox with Kia ora unread. */
-async function showUnread(messages = reading().messages, address = `${ORIGIN}/`): Promise<Tab> {
+/** The inbox with Kia ora unseen. */
+async function showUnseen(messages = reading().messages, address = `${ORIGIN}/`): Promise<Tab> {
   logInOnDevice();
   world.accounts = inboxWith(kiaOra());
   world.reads.set("kiaora", { thread: kiaOra(), messages, more: false });
@@ -663,59 +663,59 @@ async function showUnread(messages = reading().messages, address = `${ORIGIN}/`)
   return tab;
 }
 
-/** Whether the inbox says that Kia ora is new, and how many are unread. */
-function listed(): [isNew: boolean, title: string | null] {
+/** Whether the inbox says that Kia ora is unseen, and how many are unseen. */
+function listed(): [isUnseen: boolean, title: string | null] {
   const link = screen.getByRole("link", { name: /Kia ora/ });
-  const bold = link.classList.contains("unread");
-  expect(within(link).queryByText("New") !== null).toBe(bold);
+  const bold = link.classList.contains("unseen");
+  expect(within(link).queryByText("Unseen") !== null).toBe(bold);
   return [bold, screen.getByRole("link", { name: /^Sweep/ }).textContent];
 }
-const NEW = [true, "Sweep 2 conversations, 2 unread"];
-const OLD = [false, "Sweep 2 conversations, 1 unread"];
+const NEW = [true, "Sweep 2 conversations, 2 unseen"];
+const OLD = [false, "Sweep 2 conversations, 1 unseen"];
 
-test("opening a thread marks it read, once, and the inbox follows with no other call", async () => {
-  const tab = await showUnread();
+test("opening a thread marks it seen, once, and the inbox follows with no other call", async () => {
+  const tab = await showUnseen();
   expect(listed()).toEqual(NEW);
   await follow(/Kia ora/);
-  expect(world.changes).toEqual([read]);
+  expect(world.changes).toEqual([seen]);
   await goBack(tab);
   expect(listed()).toEqual(OLD);
   await follow(/Kia ora/);
   await comeBack(tab);
-  expect(world.changes).toEqual([read]);
+  expect(world.changes).toEqual([seen]);
 });
 
-test("a thread that is read already isn't marked", async () => {
+test("a thread that is seen already isn't marked", async () => {
   await showInbox();
   await follow(/Kia ora/);
   expect(world.changes).toEqual([]);
 });
 
 test("a thread that didn't come isn't marked", async () => {
-  const tab = await showUnread();
+  const tab = await showUnseen();
   world.next.set(CALL, noNetwork);
   await follow(/Kia ora/);
   await comeBack(tab);
   expect(world.changes).toEqual([]);
   await press("Try again");
-  expect(world.changes).toEqual([read]);
+  expect(world.changes).toEqual([seen]);
 });
 
 test("a thread that opens in a tab nobody sees is marked when it is first looked at", async () => {
   const away = vi.spyOn(page, "visibilityState", "get").mockReturnValue("hidden");
-  const tab = await showUnread(undefined, ORIGIN + PATH);
+  const tab = await showUnseen(undefined, ORIGIN + PATH);
   expect(screen.getByText("Swim on Tuesday?")).toBeTruthy();
   await comeBack(tab);
   expect(world.changes).toEqual([]);
   away.mockRestore();
   await comeBack(tab);
   await comeBack(tab);
-  expect(world.changes).toEqual([read]);
+  expect(world.changes).toEqual([seen]);
 });
 
 test("a thread that was left before anybody looked isn't marked", async () => {
   const away = vi.spyOn(page, "visibilityState", "get").mockReturnValue("hidden");
-  const tab = await showUnread();
+  const tab = await showUnseen();
   await follow(/Kia ora/);
   await goBack(tab);
   away.mockRestore();
@@ -724,15 +724,15 @@ test("a thread that was left before anybody looked isn't marked", async () => {
   expect(listed()).toEqual(NEW);
 });
 
-test("a suspect message that is unread waits for the user", async () => {
-  const tab = await showUnread([
+test("a suspect message that is unseen waits for the user", async () => {
+  const tab = await showUnseen([
     message({ direction: "out" }),
-    message({ suspect: true, read: false }),
+    message({ suspect: true, seen: false }),
     message({ suspect: true, participants: [] }),
   ]);
   await follow(/Kia ora/);
   await comeBack(tab);
-  // The other is read already.
+  // The other is seen already.
   await press(/^Unknown sender/);
   const [older, newest] = screen.getAllByRole("button", { name: "Show it anyway" });
   await after(() => fireEvent.click(older ?? document.body));
@@ -742,27 +742,27 @@ test("a suspect message that is unread waits for the user", async () => {
   expect(world.marks).toHaveLength(1);
 });
 
-test("a suspect message that is read, or one from the account, holds nothing back", async () => {
-  await showUnread([
+test("a suspect message that is seen, or one from the account, holds nothing back", async () => {
+  await showUnseen([
     message({ direction: "out", suspect: true }),
     message(),
     message({ suspect: true }),
   ]);
   await follow(/Kia ora/);
-  expect(world.changes).toEqual([read]);
+  expect(world.changes).toEqual([seen]);
 });
 
 test("a thread isn't marked if the newest message to come in is too old to be among those that core gave", async () => {
-  const tab = await showUnread([message({ direction: "out" })]);
+  const tab = await showUnseen([message({ direction: "out" })]);
   await follow(/Kia ora/);
   await comeBack(tab);
   expect(world.changes).toEqual([]);
 });
 
 test("the messages that are open stay open, and nothing on the page moves, when it is marked", async () => {
-  const older = message({ read: false, content: { version: "1", body: { text: "Before" } } });
-  await showUnread([message({ read: false }), older]);
-  const answer = later(MODIFY, answers({ unread: false }));
+  const older = message({ seen: false, content: { version: "1", body: { text: "Before" } } });
+  await showUnseen([message({ seen: false }), older]);
+  const answer = later(MODIFY, answers({ seen: true }));
   await follow(/Kia ora/);
   expect(screen.getByText("Before")).toBeTruthy();
   const shown = document.body.innerHTML;
@@ -771,8 +771,8 @@ test("the messages that are open stay open, and nothing on the page moves, when 
 });
 
 test("a change shows before core has answered", async () => {
-  const tab = await showUnread();
-  const marked = later(MODIFY, answers({ unread: false }));
+  const tab = await showUnseen();
+  const marked = later(MODIFY, answers({ seen: true }));
   await follow(/Kia ora/);
   await goBack(tab);
   expect(listed()).toEqual(OLD);
@@ -781,7 +781,7 @@ test("a change shows before core has answered", async () => {
 });
 
 test("a mark that core refuses is put back, and nothing is said of it", async () => {
-  const tab = await showUnread();
+  const tab = await showUnseen();
   world.next.set(MODIFY, refusal);
   await follow(/Kia ora/);
   expect(screen.queryByRole("alert")).toBeNull();
@@ -791,9 +791,9 @@ test("a mark that core refuses is put back, and nothing is said of it", async ()
 });
 
 test("the inbox shows what core answers, and not what was asked for", async () => {
-  const tab = await showUnread();
-  // A newer message came in, so the thread is still unread.
-  const newest = answers({ unread: true, preview: "Or on Wednesday?" });
+  const tab = await showUnseen();
+  // A newer message came in, so the thread is still unseen.
+  const newest = answers({ seen: false, preview: "Or on Wednesday?" });
   world.next.set(MODIFY, () => Response.json(newest));
   await follow(/Kia ora/);
   await goBack(tab);
@@ -801,65 +801,65 @@ test("the inbox shows what core answers, and not what was asked for", async () =
   expect(screen.getByText("Or on Wednesday?")).toBeTruthy();
 });
 
-test("Mark unread returns to the inbox, where the thread is new, and leaves it alone", async () => {
-  const tab = await showUnread();
+test("Mark unseen returns to the inbox, where the thread is new, and leaves it alone", async () => {
+  const tab = await showUnseen();
   await follow(/Kia ora/);
-  await pressUnread();
+  await pressUnseen();
   expect(where(tab)).toBe("/");
   expect(listed()).toEqual(NEW);
   await comeBack(tab);
   expect(listed()).toEqual(NEW);
-  expect(world.changes).toEqual([read, unread]);
+  expect(world.changes).toEqual([seen, unseen]);
   await follow(/Kia ora/);
   await goBack(tab);
-  expect(world.changes).toEqual([read, unread, read]);
+  expect(world.changes).toEqual([seen, unseen, seen]);
   expect(listed()).toEqual(OLD);
 });
 
-test("Mark unread in a tab that opened at the thread, and then Back, marks it read again", async () => {
-  const tab = await showUnread(undefined, ORIGIN + PATH);
-  await pressUnread();
+test("Mark unseen in a tab that opened at the thread, and then Back, marks it seen again", async () => {
+  const tab = await showUnseen(undefined, ORIGIN + PATH);
+  await pressUnseen();
   expect(listed()).toEqual(NEW);
   await after(tab.history.back);
   expect(where(tab)).toBe(PATH);
-  expect(world.changes).toEqual([read, unread, read]);
+  expect(world.changes).toEqual([seen, unseen, seen]);
 });
 
-test("Mark unread at once goes to core after the mark that opening made", async () => {
-  await showUnread();
-  const marked = later(MODIFY, answers({ unread: false }));
+test("Mark unseen at once goes to core after the mark that opening made", async () => {
+  await showUnseen();
+  const marked = later(MODIFY, answers({ seen: true }));
   await follow(/Kia ora/);
-  await pressUnread();
-  expect(world.changes).toEqual([read]);
+  await pressUnseen();
+  expect(world.changes).toEqual([seen]);
   expect(listed()).toEqual(NEW);
-  const last = later(MODIFY, answers({ unread: true }));
+  const last = later(MODIFY, answers({ seen: false }));
   await marked();
-  expect(world.changes).toEqual([read, unread]);
+  expect(world.changes).toEqual([seen, unseen]);
   expect(listed()).toEqual(NEW);
   await last();
   expect(listed()).toEqual(NEW);
 });
 
-test("Mark unread is sent even if the mark before it failed", async () => {
-  await showUnread();
+test("Mark unseen is sent even if the mark before it failed", async () => {
+  await showUnseen();
   const refused = later(MODIFY, {}, 409);
   await follow(/Kia ora/);
-  await pressUnread();
+  await pressUnseen();
   await refused();
-  expect(world.changes).toEqual([read, unread]);
+  expect(world.changes).toEqual([seen, unseen]);
   expect(listed()).toEqual(NEW);
   expect(screen.queryByRole("alert")).toBeNull();
 });
 
-test("a thread opened again before core has answered is marked read, whatever core said of it", async () => {
-  const tab = await showUnread();
+test("a thread opened again before core has answered is marked seen, whatever core said of it", async () => {
+  const tab = await showUnseen();
   await follow(/Kia ora/);
-  const slow = later(MODIFY, answers({ unread: true }));
-  await pressUnread();
+  const slow = later(MODIFY, answers({ seen: false }));
+  await pressUnseen();
   // Core gives the thread as it was before the change.
   await follow(/Kia ora/);
   await slow();
-  expect(world.changes).toEqual([read, unread, read]);
+  expect(world.changes).toEqual([seen, unseen, seen]);
   await goBack(tab);
   expect(listed()).toEqual(OLD);
 });
@@ -867,11 +867,11 @@ test("a thread opened again before core has answered is marked read, whatever co
 test.each<[string, () => Response]>([
   ["refuses", refusal],
   ["has no such thread", () => Response.json({ threads: [{ id: "kiaora", problem: "notFound" }] })],
-])("Mark unread that core %s is put back, and the inbox says so", async (_name, given) => {
-  const tab = await showUnread();
+])("Mark unseen that core %s is put back, and the inbox says so", async (_name, given) => {
+  const tab = await showUnseen();
   await follow(/Kia ora/);
   world.next.set(MODIFY, given);
-  await pressUnread();
+  await pressUnseen();
   expect(listed()).toEqual(OLD);
   expect(screen.getByRole("alert").textContent).toBe(UNMARKED);
   // A check by itself doesn't take it away before anybody has read it.
@@ -882,24 +882,24 @@ test.each<[string, () => Response]>([
 });
 
 test("opening a thread takes the notice away", async () => {
-  const tab = await showUnread();
+  const tab = await showUnseen();
   await follow(/Kia ora/);
   world.next.set(MODIFY, refusal);
-  await pressUnread();
+  await pressUnseen();
   await follow(/Kia ora/);
   await goBack(tab);
   expect(screen.queryByRole("alert")).toBeNull();
 });
 
-test("a thread that no message came to can't be marked unread", async () => {
-  await showUnread([message({ direction: "out" })]);
+test("a thread that no message came to can't be marked unseen", async () => {
+  await showUnseen([message({ direction: "out" })]);
   await follow(/Kia ora/);
-  expect(screen.queryByRole("button", { name: "Mark unread" })).toBeNull();
+  expect(screen.queryByRole("button", { name: "Mark unseen" })).toBeNull();
 });
 
 test("a change that finds that the login has ended closes the mail", async () => {
   world.lifetime = 0;
-  await showUnread();
+  await showUnseen();
   // The thread itself comes with the token before.
   world.next.set(CALL, () => {
     world.next.set("/oauth2/token", () =>
@@ -912,10 +912,10 @@ test("a change that finds that the login has ended closes the mail", async () =>
 });
 
 test("a change that is answered after logging out shows nothing", async () => {
-  await showUnread();
+  await showUnseen();
   await follow(/Kia ora/);
-  const slow = later(MODIFY, answers({ unread: true }));
-  await pressUnread();
+  const slow = later(MODIFY, answers({ seen: false }));
+  await pressUnseen();
   await logOut();
   await slow();
   expect(title()).toBe("jmail");
@@ -931,7 +931,7 @@ const refreshes = [
 test.each(refreshes)(
   "%s that began before a change, and comes after core's answer, doesn't undo it",
   async (_name, refresh) => {
-    const tab = await showUnread();
+    const tab = await showUnseen();
     const inbox = later("/v1/startup", before());
     await refresh(tab);
     await follow(/Kia ora/);
@@ -945,10 +945,10 @@ test.each(refreshes)(
 test.each(refreshes)(
   "%s that comes while a change waits for its answer doesn't undo it",
   async (_name, refresh) => {
-    const tab = await showUnread();
+    const tab = await showUnseen();
     const inbox = later("/v1/startup", before());
     await refresh(tab);
-    const marked = later(MODIFY, answers({ unread: false }));
+    const marked = later(MODIFY, answers({ seen: true }));
     await follow(/Kia ora/);
     await goBack(tab);
     await inbox();
@@ -962,8 +962,8 @@ test.each(refreshes)(
 test.each(refreshes)(
   "%s that began while a change waited doesn't undo it",
   async (_name, refresh) => {
-    const tab = await showUnread();
-    const marked = later(MODIFY, answers({ unread: false }));
+    const tab = await showUnseen();
+    const marked = later(MODIFY, answers({ seen: true }));
     await follow(/Kia ora/);
     await goBack(tab);
     const inbox = later("/v1/startup", before());
@@ -977,11 +977,11 @@ test.each(refreshes)(
 );
 
 test("a refresh that has the change already doesn't count it twice", async () => {
-  const tab = await showUnread();
-  const marked = later(MODIFY, answers({ unread: false }));
+  const tab = await showUnseen();
+  const marked = later(MODIFY, answers({ seen: true }));
   await follow(/Kia ora/);
   await goBack(tab);
-  const inbox = later("/v1/startup", { accounts: inboxWith(kiaOra({ unread: false })), places });
+  const inbox = later("/v1/startup", { accounts: inboxWith(kiaOra({ seen: true })), places });
   await press("Refresh");
   await inbox();
   expect(listed()).toEqual(OLD);
@@ -990,17 +990,17 @@ test("a refresh that has the change already doesn't count it twice", async () =>
 });
 
 test("a refresh that began after core's answer is believed in full", async () => {
-  const tab = await showUnread();
+  const tab = await showUnseen();
   await follow(/Kia ora/);
   await goBack(tab);
-  // It was marked unread on another device.
+  // It was marked unseen on another device.
   world.accounts = inboxWith(kiaOra());
   await comeBack(tab);
   expect(listed()).toEqual(NEW);
 });
 
 test("a message that came in after core's answer shows, though the refresh began before it", async () => {
-  const tab = await showUnread();
+  const tab = await showUnseen();
   const withReply = kiaOra({ lastAt: "2026-12-30T00:20:00Z", preview: "Or on Wednesday?" });
   const inbox = later("/v1/startup", { accounts: inboxWith(withReply), places });
   await comeBack(tab);
@@ -1010,13 +1010,13 @@ test("a message that came in after core's answer shows, though the refresh began
   await inbox();
   expect(listed()[0]).toBe(NEW[0]);
   expect(screen.getByText("Or on Wednesday?")).toBeTruthy();
-  // The count comes with the next answer, as this one may or may not have the read mark.
+  // The count comes with the next answer, as this one may or may not have the seen mark.
   await press("Refresh");
   expect(listed()).toEqual(NEW);
 });
 
 test("a change that fails after a refresh leaves what the refresh brought", async () => {
-  const tab = await showUnread();
+  const tab = await showUnseen();
   const refused = later(MODIFY, {}, 409);
   await follow(/Kia ora/);
   await goBack(tab);
@@ -1029,7 +1029,7 @@ test("a change that fails after a refresh leaves what the refresh brought", asyn
 });
 
 test("a refresh that fails after a change leaves the change", async () => {
-  const tab = await showUnread();
+  const tab = await showUnseen();
   const inbox = later("/v1/startup", {}, 500);
   await press("Refresh");
   await follow(/Kia ora/);
@@ -1041,7 +1041,7 @@ test("a refresh that fails after a change leaves the change", async () => {
 });
 
 test("a change during a refresh leaves the refresh going", async () => {
-  const tab = await showUnread();
+  const tab = await showUnseen();
   const inbox = later("/v1/startup", before());
   await press("Refresh");
   await follow(/Kia ora/);

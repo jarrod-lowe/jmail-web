@@ -36,7 +36,17 @@ import {
   WAITING,
 } from "./lists";
 import { shownName, visible } from "./names";
-import { Failed, HowMany, howMany, Link, Listing, OlderButton, Subject, useDismiss } from "./parts";
+import {
+  Failed,
+  HowMany,
+  howMany,
+  Link,
+  Listing,
+  OlderButton,
+  Subject,
+  Unseen,
+  useDismiss,
+} from "./parts";
 import { PickLabels } from "./pick";
 import { nearIn, resultsIn } from "./search";
 import type { Chosen, Listed, Session } from "./session";
@@ -123,7 +133,7 @@ export function ListPage({
   /** What can be done with a batch of Sweep. */
   batches?: Pick<Session, "showNew" | "leave"> | undefined;
   /** What can be done with several threads. */
-  many: Pick<Session, "moveAll" | "putOffAll" | "flagAll" | "readAll" | "labelAll" | "tell">;
+  many: Pick<Session, "moveAll" | "putOffAll" | "flagAll" | "markAll" | "labelAll" | "tell">;
   onSearch: (wanted: Wanted) => void;
   /** The user is done with the search. */
   onClear: () => void;
@@ -383,7 +393,7 @@ export function ListPage({
   return (
     <Smooth>
       <main className={looks.filter(Boolean).join(" ")} ref={main}>
-        <h1 className="unseen" ref={heading} tabIndex={-1}>
+        <h1 className="spoken" ref={heading} tabIndex={-1}>
           {name}
         </h1>
         {isEverything && (
@@ -460,7 +470,7 @@ export function ListPage({
         )}
       </main>
       {/* It is always there, as a screen reader says only what changes in it. */}
-      <p className="unseen" aria-live="polite">
+      <p className="spoken" aria-live="polite">
         {isChoosing &&
           [`${chosen.length} chosen`, whyNotAll(chosen.length, all.length, isMore)]
             .filter(Boolean)
@@ -494,7 +504,7 @@ export function ListPage({
             }
           }}
           onFlag={() => void many.flagAll(chosen)}
-          onRead={() => void many.readAll(chosen)}
+          onSeen={() => void many.markAll(chosen)}
         />
       )}
       {puttingOff && zone && (
@@ -655,8 +665,8 @@ function Threads({
       return undefined;
     }
     const watcher = new IntersectionObserver(
-      (seen) => {
-        if (seen.some(({ isIntersecting }) => isIntersecting)) {
+      (entries) => {
+        if (entries.some(({ isIntersecting }) => isIntersecting)) {
           get();
         }
       },
@@ -796,7 +806,7 @@ function Row({
   isNear?: boolean | undefined;
 }) {
   const own = labelsOn(thread, labels);
-  const { subject, preview, count, unread, lastAt } = thread;
+  const { subject, preview, count, seen, lastAt } = thread;
   const names = thread.people.map(shownName);
   const [first = "Unknown sender"] = names;
   const path = threadPath(at);
@@ -810,7 +820,7 @@ function Row({
     ticked === "all" && "chosen",
   ];
   const called = visible(subject) ? subject : "(no subject)";
-  const look = unread ? "thread unread" : "thread";
+  const look = seen ? "thread" : "thread unseen";
   const box = useRef<HTMLLIElement>(null);
   useDismiss(box, front.moving === path, onClose);
   const text = (
@@ -822,7 +832,7 @@ function Row({
         {count > 1 && (
           <span className="count">
             <span aria-hidden="true">{count}</span>
-            <span className="unseen">{count} messages</span>
+            <span className="spoken">{count} messages</span>
           </span>
         )}
       </div>
@@ -832,15 +842,15 @@ function Row({
             <span className="flagged">
               <Icon name="flag" />
             </span>
-            <span className="unseen">Flagged </span>
+            <span className="spoken">Flagged </span>
           </>
         )}
         <time dateTime={lastAt}>{shortTime(lastAt, now)}</time>
       </span>
       <p className="subject">
-        {unread && (
+        {!seen && (
           <>
-            <span className="new">New</span>{" "}
+            <Unseen />{" "}
           </>
         )}
         <Subject text={subject} />

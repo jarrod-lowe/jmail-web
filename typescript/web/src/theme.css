@@ -116,9 +116,9 @@
   --chip-line-large: 2;
   --chip-dot: 0.375rem;
   --radius-chip: 0.25rem;
-  /* Of a message that is unread. */
+  /* On the menu, for starting rules. */
   --dot: 0.625rem;
-  /* As wide as "Mark unread". */
+  /* As wide as "Mark unseen". */
   --mark-button: 5.5rem;
   --icon-small: 1.0625rem;
   /* The box to search in. */

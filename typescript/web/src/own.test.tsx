@@ -279,7 +279,7 @@ test("a new label shows at once, is made when the dialog closes, and then goes o
   expect(world.labelChanges).toEqual([]);
   const made = later(`${HOME}/labels`, () => {
     world.labels.set("home", [HOUSE, MONEY, CAMPING, { id: "lb_garden", name: "Big garden" }]);
-    return Response.json({ id: "lb_garden", name: "Big garden", total: 0, unread: 0 });
+    return Response.json({ id: "lb_garden", name: "Big garden", total: 0, unseen: 0 });
   });
   await press("Done");
   expect(own()).toEqual(["Big garden", "House"]);
@@ -302,7 +302,7 @@ test("a new label whose undo comes before core has made it is taken off again", 
   await enter(FIND);
   const made = later(`${HOME}/labels`, () => {
     world.labels.set("home", [HOUSE, { id: "lb_garden", name: "Garden" }]);
-    return Response.json({ id: "lb_garden", name: "Garden", total: 0, unread: 0 });
+    return Response.json({ id: "lb_garden", name: "Garden", total: 0, unseen: 0 });
   });
   await press("Done");
   await press("Undo");

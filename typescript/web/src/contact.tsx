@@ -433,7 +433,7 @@ export function EditContact({
       </div>
       <Wrong>{wrong.all}</Wrong>
       {/* It is always there, as a screen reader says only what changes in it. */}
-      <output className="unseen">{said}</output>
+      <output className="spoken">{said}</output>
       <div className="end">
         {id !== undefined && !isSaving && (
           <Button
