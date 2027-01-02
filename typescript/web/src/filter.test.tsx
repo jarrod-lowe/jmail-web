@@ -425,7 +425,7 @@ test("a result that stops fitting a filter stays until the next search", async (
   await press("Unseen");
   await follow(/Shed/);
   await leave();
-  expect([cards(), screen.queryByText("New"), searches()]).toEqual([["Shed"], null, 2]);
+  expect([cards(), document.querySelector(".envelope"), searches()]).toEqual([["Shed"], null, 2]);
 });
 
 test("From has the people in the results to tick, and takes a whole address", async () => {
