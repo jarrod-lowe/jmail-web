@@ -18,6 +18,8 @@ const LINES = {
   menu: "M4 6.5h16M4 12h16M4 17.5h16",
   move: "M4 5h16v14H4zM9.5 5v14M14.7 5v14",
   now: "M4 13.5V20h16v-6.5M4 13.500L6.500 5h11L20 13.500M4 13.500h5l1 2.500h4l1-2.500h5",
+  // What a type of message that you write for yourself can ask for, such as a note.
+  pen: "M4 20l1-4.500L16.500 4l3.500 3.500L8.500 19zM14 6.500l3.500 3.500",
   plus: "M12 5v14M5 12h14",
   refresh: "M19.5 12a7.500 7.500 0 11-2.300-5.400L20 9.300M20 4.500v4.800h-4.800",
   search: "M10.500 4a6.500 6.500 0 100 13 6.500 6.500 0 000-13M15.300 15.300L20.500 20.500",
