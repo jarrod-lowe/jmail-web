@@ -193,7 +193,7 @@
     --space-end: 6.875rem;
     --move-column: 3.25rem;
     --box: min(3.875rem, (100vw - 5rem) / 6);
-    /* There is room for a day under "A day". */
+    /* There is room for a day under "Later". */
     --box-foot: 3.875rem;
     --box-text: var(--tiny);
     --box-last: 1.25;
