@@ -46,6 +46,7 @@ import {
   Unsure,
   Wrong,
 } from "./core";
+import { dayOf, longDay, momentOf, soonest, type Zone } from "./days";
 import {
   changesOf,
   contentOf,
@@ -56,7 +57,6 @@ import {
   refused as withRefusals,
   type Start,
 } from "./draft";
-import { dayOf, longDay, momentOf, soonest, type Zone } from "./days";
 import { searchesIn, threadEntry, threadFrom } from "./entry";
 import { accountsFor, isSearchable, keyOf, queryOf, type Wanted } from "./filters";
 import {
@@ -2220,7 +2220,10 @@ export function createSession(page: Document, browser: Browser): Session {
     }
     if ("why" in answer) {
       const isLost = isDeleted(draft);
-      drafts.set(path, withRefusals(draft, answer.why, answer.mistakes));
+      drafts.set(path, {
+        ...withRefusals(draft, answer.why, answer.mistakes),
+        sent: answer.sent,
+      });
       if (isLost) {
         drafts.delete(path);
       }
@@ -2249,7 +2252,7 @@ export function createSession(page: Document, browser: Browser): Session {
       const { name = was.name } = wanted;
       return no ?? { id: was.id, name, undo: () => unsave(account, was, wanted) };
     }
-    const answer = await rules.make(account, { ...contentOf(draft), when }, place);
+    const answer = await rules.make(account, { ...contentOf(draft), when }, place, draft.sent);
     if ("why" in answer) {
       return answer;
     }

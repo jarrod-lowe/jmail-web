@@ -26,6 +26,8 @@ export interface Draft {
   place?: Place;
   /** The thread with the email that the user started it from. */
   thread?: string | undefined;
+  /** What was sent of a new one, if nobody knows whether core made it. */
+  sent?: Rule[] | undefined;
   name: string;
   description: string;
   steps: DraftStep[];
