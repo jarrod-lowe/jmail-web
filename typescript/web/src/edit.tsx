@@ -625,8 +625,8 @@ function Arg({
           if (chosen === "text" || chosen === "number") {
             setEither(chosen);
           }
-          // What is written in a step is never one of these, as it has an entry of its own.
-          onValue(typeof chosen === "string" ? "" : chosen);
+          // Where the user can write, a string only says what sort is written. Elsewhere it is one of the set choices.
+          onValue(typed && typeof chosen === "string" ? "" : chosen);
         }}
       />
       {isOwn && write}

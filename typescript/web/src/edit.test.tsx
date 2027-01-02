@@ -486,3 +486,14 @@ test("as many steps as there can be are all there is", async () => {
   expect(screen.getByText("A rule can have up to 20 steps.")).toBeTruthy();
   expect(within(document.body).queryAllByRole("button", { name: /^\d+ Run/ })).toHaveLength(20);
 });
+
+test("an argument with set choices keeps the one that is chosen", async () => {
+  const message = { ref: "trigger.message" };
+  has([rule("school", { steps: [{ do: "setMessage", args: { message, senderKind: "person" } }] })]);
+  await edit();
+  await press(/^1 Do/);
+  await pick("sender kind", "bulk");
+  expect(chosen("sender kind")).toBe("bulk");
+  await press("Save");
+  expect(kept()?.steps).toEqual([{ do: "setMessage", args: { message, senderKind: "bulk" } }]);
+});
