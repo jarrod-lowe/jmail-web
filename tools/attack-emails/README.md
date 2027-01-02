@@ -8,6 +8,7 @@ computer.
 rdk-managed/pipeline/typescript.sh build web
 node tools/attack-emails/run.cjs
 node tools/attack-emails/pictures.cjs
+node tools/attack-emails/keys.cjs
 ```
 
 They need Playwright with its Chromium, and `openssl`. The pipeline doesn't run them.
@@ -19,3 +20,6 @@ nothing else, and the request may not say where it comes from.
 
 **`pictures.cjs`** proves what the user sees, with a made-up newsletter: which pictures show and when, that a PDF opens in a
 tab of its own, and that another file is saved while the app stays. Give it a folder, and it puts screenshots there.
+
+**`keys.cjs`** has no attacks. It proves that the [keyboard shortcuts](../../docs/PLAN.md#web-16-keyboard-shortcuts) work in a
+real browser, also after a click in an email. Give it a folder, and it puts pictures of the list of shortcuts there.

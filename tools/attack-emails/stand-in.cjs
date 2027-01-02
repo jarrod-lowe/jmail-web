@@ -42,7 +42,7 @@ const message = (id, body, more = {}) => ({
   files: [], fileCount: 0, content: { version: "1", ...(body && { body }) }, ...more,
 });
 
-const places = ["inbox", "now", "archive", "trash", "spam"].map((id) => ({ id, canMoveTo: true }));
+const places = ["inbox", "now", "listen", "desk", "think", "day", "archive", "trash", "spam"].map((id) => ({ id, canMoveTo: true }));
 const account = (threads = [], more = false) => ({
   id: "home", name: "Home", language: "en", timeZone: "Pacific/Auckland", dayStartsAt: 7, counts: [{ list: "inbox", total: threads.length, unseen: 0 }], inbox: { threads, more }, labels: [],
   liveChannel: "/madeup-live/changes/home",
@@ -94,6 +94,20 @@ function contact(all, method, id, wanted) {
   all.sort((a, b) => (titleOf(a) < titleOf(b) ? -1 : 1));
   return [200, now];
 }
+
+/** Changes threads as they are asked to, and answers with them. */
+const modify = (reads, asked) => ({
+  threads: asked.map(({ id, place, seen, putOn = [], takeOff = [], timer }) => {
+    const { thread } = reads[id];
+    const labels = [...thread.labels.filter((one) => !takeOff.includes(one.id)), ...putOn.map((one) => ({ id: one, by: "you", at: thread.lastAt }))];
+    Object.assign(thread, { labels, seen: seen ?? thread.seen, place: place ?? thread.place }, timer && { timer: { ...timer, by: "you" } });
+    return { id, thread };
+  }),
+});
+/** The threads of a list, of those that can be read. */
+const listOf = (reads, list) =>
+  Object.values(reads).map(({ thread }) => thread).filter(({ place, seen, labels }) =>
+    place === list || list === "all" || (list === "unseen" && !seen) || labels.some(({ id }) => id === list));
 
 /**
  * `mail` has `accounts`, `reads` (threads by ID), `bodies` (by message ID) and perhaps `rules` and `contacts` (by account) and `starting` (rules). `files` has what core keeps, by the ID of
@@ -166,6 +180,12 @@ async function start({ mail, files = {}, web = {}, slow = 0, channel, change = (
         });
         return undefined;
       }
+      if (kind === "threads:modify") {
+        let text = "";
+        request.on("data", (part) => (text += part)).on("end", () => json(modify(mail.reads, JSON.parse(text).threads)));
+        return undefined;
+      }
+      if (kind === "threads" && !id) return json({ threads: listOf(mail.reads, at.searchParams.get("list")), more: false });
       return json(kind === "threads" ? mail.reads[id] : mail.bodies?.[id]);
     }
     if (at.origin === FILES) {
