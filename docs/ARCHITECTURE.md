@@ -172,6 +172,11 @@ on core's API, which needs no login. `web` is this client's name there. Any othe
   scrolls.
 - **A value whose name a rule chose shows under that name,** such as `what` in `timer.what`. Only core says where there can be
   such values, and which names they can't have.
+- **Values that a rule names are of core's kind `value`,** which is written as a text, a number, yes or no, or an ID. Core says in
+  `takesOwn` how many a step can have and which names are kept, and in `givesOwn` which module gives them. How long a name can be,
+  and of what, is only in its API document. The names to choose from are worked out from the account's rules, in `src/draft.ts`.
+- **While a name is being written it can be one that is there already.** The draft then has it with a space at its end, which
+  can't be saved, so that neither value is lost.
 - **An ID is never shown.** For a label that isn't there, or anything that core gives no name for, the page says so.
 
 ### Contacts
