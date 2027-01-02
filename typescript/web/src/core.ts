@@ -24,6 +24,8 @@ export type RuleParts = components["schemas"]["RuleParts"];
 export type NewRule = components["schemas"]["NewRule"];
 export type RuleChange = components["schemas"]["RuleChange"];
 export type RulePosition = components["schemas"]["RulePosition"];
+/** What a search found, the best first. */
+export type SearchResults = components["schemas"]["SearchResults"];
 /** A place that a thread can be in. */
 export type Place = Pick<components["schemas"]["Place"], "id" | "canMoveTo">;
 
@@ -62,6 +64,16 @@ export class Wrong extends Error {
   }
 }
 
+/** The user has done this as often as they may for now. */
+export class Limited extends Error {
+  /** When they can again, if core said so. */
+  readonly until: Date | undefined;
+  constructor(message: string, until?: Date) {
+    super(message);
+    this.until = until;
+  }
+}
+
 /** What the app asks core for. */
 export interface Core {
   /** The accounts of whoever is logged in, each with its inbox, and the places that there are. */
@@ -70,6 +82,8 @@ export interface Core {
   list: (account: string, list: string, before?: string) => Promise<ThreadPage>;
   /** A thread, with what its newest messages say. With `before`, older ones in place of those. */
   thread: (account: string, thread: string, before?: string) => Promise<ReadThread>;
+  /** The threads that fit a text, the best first. It is asked once only, as each search costs. */
+  search: (account: string, text: string) => Promise<SearchResults>;
   /** What one message says. */
   body: (account: string, message: Message) => Promise<Body>;
   /** Links to files of a message, in the same order. There is none for a file that is gone. */
@@ -98,6 +112,9 @@ export interface Core {
   /** Deletes a rule for good, and gives it as it was, or nothing if it was gone already. */
   deleteRule: (account: string, rule: string) => Promise<Rule | undefined>;
 }
+
+/** How long a text to search for can be. Core counts characters, and `length` counts an emoji as two or more. */
+export const LONGEST_SEARCH = 1_000;
 
 const WAIT = 15_000;
 /** How many files core gives links to in one call. */
@@ -173,6 +190,9 @@ export function openCore(api: string, token: Login["token"], get: typeof fetch):
     if (response.status === 409) {
       throw await conflict(response);
     }
+    if (response.status === 429) {
+      throw await tooOften(response);
+    }
     if (response.status >= 500) {
       throw new Unsure(`core gave a ${response.status}`);
     }
@@ -212,6 +232,13 @@ export function openCore(api: string, token: Login["token"], get: typeof fetch):
         throw wrong();
       }
       return read;
+    },
+    search: async (account, text) => {
+      const found = await ask(`accounts/${account}/search`, { text });
+      if (!isSearchResults(found)) {
+        throw wrong();
+      }
+      return found;
     },
     body: async (account, { id, content }) => {
       const body = await ask(`accounts/${account}/messages/${id}/content/${content.version}`);
@@ -344,6 +371,16 @@ async function conflict(response: Response): Promise<Error> {
     return at.includes("/name") ? new NameTaken(says) : new Error(says);
   }
   return new Busy(says);
+}
+
+/** What a 429 means. AWS gives one too, if the whole API has too many requests, and that isn't the user's own limit. */
+async function tooOften(response: Response): Promise<Error> {
+  const says = "core gave a 429";
+  if ((await refusal(response)).kind !== "rateLimited") {
+    return new Error(says);
+  }
+  const seconds = Number.parseInt(response.headers.get("Retry-After") ?? "", 10);
+  return new Limited(says, seconds > 0 ? new Date(Date.now() + seconds * 1_000) : undefined);
 }
 
 function wrong(): Error {
@@ -485,6 +522,16 @@ function isThread(value: unknown): value is Thread {
     isListOf(labels, isOn) &&
     isListOf(people, isPerson)
   );
+}
+
+function isSearchResults(value: unknown): value is SearchResults {
+  const { results, searchedByMeaning } = fields(value);
+  return isListOf(results, isResult) && typeof searchedByMeaning === "boolean";
+}
+
+function isResult(value: unknown): value is SearchResults["results"][number] {
+  const { thread, messages, foundBy } = fields(value);
+  return isThread(thread) && isListOf(messages, isText) && isListOf(foundBy, isText);
 }
 
 /** A label that is on a thread. */
