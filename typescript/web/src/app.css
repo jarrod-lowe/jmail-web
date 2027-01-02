@@ -644,7 +644,7 @@ search {
   white-space: nowrap;
 }
 
-.places button svg {
+:is(.parts, .places) svg {
   width: var(--icon-small);
   height: var(--icon-small);
 }
@@ -2303,7 +2303,8 @@ dialog input::placeholder {
   .parts a,
   .places > :is(a, button) {
     flex: 1 1 auto;
-    padding: 0 var(--space-small);
+    gap: var(--space-hair);
+    padding: 0 var(--space-tiny);
     font-size: var(--small);
     justify-content: center;
   }
@@ -2386,6 +2387,14 @@ dialog input::placeholder {
   /* There are six, and "Unread" is the longest. */
   .chooser .boxes button {
     font-size: var(--tiny);
+  }
+}
+
+/* The narrowest phones have room for the words of the parts, but not for their icons too. */
+@media (max-width: 22rem) {
+  .parts svg,
+  .places a svg {
+    display: none;
   }
 }
 

@@ -1,5 +1,6 @@
 /** The lines of each icon, in a box of 24 by 24. They take the colour of the words beside them. */
 const LINES = {
+  all: "M12 4l8.500 4.500L12 13 3.500 8.500zM3.500 12.500L12 17l8.500-4.500M3.500 16.500L12 21l8.500-4.500",
   archive: "M3.5 5h17v4h-17zM5 9v11h14V9M10 13h4",
   back: "M15 5l-7 7 7 7",
   close: "M5 5l14 14M19 5L5 19",
@@ -8,6 +9,8 @@ const LINES = {
   filter:
     "M4 8h9M19 8h1M4 16h1M11 16h9M13 8a3 3 0 106 0 3 3 0 00-6 0M5 16a3 3 0 106 0 3 3 0 00-6 0",
   flag: "M12 3.500l2.600 5.400 5.900.8-4.300 4.100 1 5.900L12 16.900l-5.200 2.800 1-5.900L3.500 9.700l5.900-.8z",
+  // A broom, as the app calls this place Sweep.
+  inbox: "M12 3v8M8.500 11h7l3 9.500h-13zM10 15.500l-.5 5M14 15.500l.5 5",
   listen:
     "M4 15v-3a8 8 0 0116 0v3M4 14h3v6H5.5A1.500 1.500 0 014 18.500zM20 14h-3v6h1.500a1.500 1.500 0 001.500-1.500z",
   mail: "M3.500 6h17v12.500h-17zM3.500 7l8.500 6.500L20.500 7",

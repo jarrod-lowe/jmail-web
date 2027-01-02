@@ -187,8 +187,10 @@ test("the filters are behind a button in the box, and say what they are", async 
   expect(button("Filters").getAttribute("aria-controls")).toBe(row()?.id);
   expect(button("Unread").getAttribute("aria-pressed")).toBe("false");
   expect(button("When: Any time").getAttribute("aria-haspopup")).toBe("dialog");
-  // The star is only to look at.
-  expect(button("Flagged").firstElementChild?.tagName).toBe("svg");
+  // The envelope and the star are only to look at.
+  for (const name of ["Unread", "Flagged"]) {
+    expect(button(name).firstElementChild?.tagName).toBe("svg");
+  }
   await press("Filters");
   expect([row(), searches()]).toEqual([null, 0]);
   await find();
@@ -397,6 +399,10 @@ test("all places can be chosen, Trash and Spam too, and results there show", asy
     "Trash",
     "Spam",
   ]);
+  const icons = screen
+    .getAllByRole("checkbox")
+    .map((one) => one.parentElement?.querySelector("svg")?.innerHTML);
+  expect([icons.includes(undefined), new Set(icons).size]).toEqual([false, 8]);
   await tick("Trash");
   await done();
   expect([cards(), wheres()]).toEqual([

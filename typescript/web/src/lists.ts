@@ -7,6 +7,8 @@ export interface List {
   path: string;
   /** The app says how many threads it has. The others only grow. */
   counted?: true;
+  /** The name of its icon, if that isn't its `id`. */
+  icon?: string;
 }
 
 /** How many threads a list has, by its ID, as core gives it. */
@@ -31,14 +33,20 @@ const NOW: List = { id: "now", name: "Now", path: "/now", counted: true };
 const LISTEN: List = { id: "listen", name: "Listen", path: "/waiting/listen", counted: true };
 const DESK: List = { id: "desk", name: "Desk", path: "/waiting/desk", counted: true };
 const THINK: List = { id: "think", name: "Think", path: "/waiting/think", counted: true };
-const UNREAD: List = {
+export const UNREAD: List = {
   id: "unread",
   name: "Unread",
   path: "/everything/unread",
   counted: true,
+  icon: "mail",
 };
 /** The flag is a label of core's own. */
-export const FLAGGED: List = { id: "flagged", name: "Flagged", path: "/everything/flagged" };
+export const FLAGGED: List = {
+  id: "flagged",
+  name: "Flagged",
+  path: "/everything/flagged",
+  icon: "flag",
+};
 export const ALL: List = { id: "all", name: "Everything", path: "/everything" };
 
 /**

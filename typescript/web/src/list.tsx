@@ -367,6 +367,7 @@ export function ListPage({
                 current={one === list ? "page" : undefined}
                 onPress={() => onGo(one.path)}
               >
+                <Icon name={one.icon ?? one.id} />
                 {/* The tab has its name already. */}
                 {one.name === tab.name ? "All" : one.name}
                 <HowMany count={sumOf(counts, [one])} />

@@ -149,6 +149,9 @@ owner's phone.
 - **Tabs:** Sweep, Now, Waiting (Listen, Desk, Think) and Everything (All, Unread, Archive, Trash, Spam).
 - **The first place is called Sweep** (the owner, 2026-12-31). "Inbox", which the app said until then, was only a stand-in.
   Core's ID for it is still `inbox`.
+- **Each place has its icon wherever the user picks one** (the owner, 2027-01-02): in the row of places, the parts of
+  Waiting and Everything, and the filters. Sweep's is a broom. The tabs and the cards have words only, and so do the parts
+  on the narrowest phones, which don't have room for both.
 - **One "Move" button on each card** opens the row of places, as in the
   [mock-up](../mockups/three-stages/index.html). Archive is just one of them. The same row is at the bottom of an open
   thread. It shows the thread's own place greyed, marked "Here".

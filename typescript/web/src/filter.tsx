@@ -20,7 +20,7 @@ import {
   type When,
 } from "./filters";
 import { Icon } from "./icons";
-import { FLAGGED, placeName } from "./lists";
+import { FLAGGED, type List, placeName, UNREAD } from "./lists";
 import { visible } from "./names";
 import { Button } from "./parts";
 import type { Listed } from "./session";
@@ -76,14 +76,14 @@ export function FilterRow({
       <Icon name="down" />
     </button>
   );
-  const toggle = (what: "unread" | "flagged", name: string) => (
+  const toggle = (what: "unread" | "flagged", { name, icon = "" }: List) => (
     <button
       type="button"
       data-filter={what}
       aria-pressed={filters[what]}
       onClick={() => change(what, { [what]: !filters[what] })}
     >
-      {what === "flagged" && <Icon name="flag" />}
+      <Icon name={icon} />
       {name}
       {filters[what] && <Icon name="close" />}
     </button>
@@ -95,8 +95,8 @@ export function FilterRow({
       {opener("when", "When", "Any time", saysWhen(filters.when))}
       {opener("places", "Place", "Any place", saysPlaces(filters.places))}
       {opener("labels", "Label", "Label", saysLabelled(names))}
-      {toggle("unread", "Unread")}
-      {toggle("flagged", FLAGGED.name)}
+      {toggle("unread", UNREAD)}
+      {toggle("flagged", FLAGGED)}
       {Open && (
         <Open
           filters={filters}
@@ -360,6 +360,7 @@ function PlacesDialog({ filters: { places }, choices, onDone }: Chooses) {
               isFirst={nth === 0}
               onTick={() => setChosen(toggled(chosen, id))}
             >
+              <Icon name={id} />
               <span>{placeName(id)}</span>
             </Tick>
           ))}
