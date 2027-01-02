@@ -11,6 +11,7 @@ import { type ThreadAddress, threadPath } from "./address";
 import { ChooseBar, useChoosing, whyNotAll } from "./choose";
 import type { Thread } from "./core";
 import { shortTime } from "./dates";
+import { FoundStart, SearchBox } from "./find";
 import { Fold } from "./fold";
 import { foldsWith, foldTogether } from "./folds";
 import { Front, type FrontNeeds, looksOf, type Ticked } from "./front";
@@ -23,6 +24,7 @@ import {
   isLabelList,
   type List,
   placeName,
+  SEARCH,
   sumOf,
   tabOf,
   WAITING,
@@ -30,6 +32,7 @@ import {
 import { shownName, visible } from "./names";
 import { Failed, HowMany, howMany, Link, Listing, OlderButton, Subject, useDismiss } from "./parts";
 import { PickLabels } from "./pick";
+import { nearIn } from "./search";
 import type { Chosen, Listed, Session } from "./session";
 import { type Side, Smooth } from "./smooth";
 import { BatchEnd, BatchStart, SweepDone } from "./sweep";
@@ -75,8 +78,12 @@ export function ListPage({
   left,
   menu,
   waiting = WAITING.lists[0],
+  sought = "",
   many,
   batches,
+  onSearch,
+  onClear,
+  onSearchAgain,
   onManage,
   onGo,
   onMove,
@@ -99,10 +106,17 @@ export function ListPage({
   menu?: ReactNode;
   /** The part of Waiting that its tab leads to. */
   waiting?: List;
+  /** What was searched for, if the list is what that found. */
+  sought?: string | undefined;
   /** What can be done with a batch of Sweep. */
   batches?: Pick<Session, "showNew" | "leave"> | undefined;
   /** What can be done with several threads. */
   many: Pick<Session, "moveAll" | "flagAll" | "readAll" | "labelAll" | "tell">;
+  onSearch: (text: string) => void;
+  /** The user is done with the search. */
+  onClear: () => void;
+  /** The user wants an account searched that gave nothing. */
+  onSearchAgain: (account: string) => void;
   /** The user wants to change the labels themselves, of an account. */
   onManage: (account: string) => void;
   onGo: (path: string) => void;
@@ -218,6 +232,7 @@ export function ListPage({
 
   const tab = tabOf(list);
   const isEverything = tab === EVERYTHING;
+  const isSearch = list === SEARCH;
   const row = {
     now,
     moving,
@@ -262,6 +277,7 @@ export function ListPage({
   // With several accounts, nobody would ever get past the first.
   const more = {
     onOlder,
+    onSearchAgain,
     isAlone: having.length === 1,
     onArchive: canMoveTo.has(ARCHIVE.id)
       ? (those: Chosen[]) => {
@@ -281,7 +297,8 @@ export function ListPage({
   };
   const isSwept = having.every(({ batch }) => batch && batch.size === 0 && !batch.waits);
   const counts = accounts.flatMap((account) => account.counts);
-  const isHere = having.some(({ page }) => page);
+  // Each account says by itself what became of a search in it.
+  const isHere = isSearch || having.some(({ page }) => page);
   const name = listName(
     list,
     having.flatMap(({ labels }) => labels),
@@ -295,13 +312,29 @@ export function ListPage({
     end();
     void many.moveAll(chosen, place);
   };
-  const looks = ["page", isEverything && "everything", side && `from-${side}`];
+  const looks = [
+    "page",
+    isEverything && "everything",
+    isSearch && "results",
+    side && `from-${side}`,
+  ];
   return (
     <Smooth>
       <main className={looks.filter(Boolean).join(" ")} ref={main}>
         <h1 className="unseen" ref={heading} tabIndex={-1}>
           {name}
         </h1>
+        {isEverything && (
+          <SearchBox
+            text={sought}
+            isResults={isSearch}
+            onSearch={onSearch}
+            onClear={() => {
+              end();
+              onClear();
+            }}
+          />
+        )}
         {tab && tab.lists.length > 1 && (
           <nav className={tab === WAITING ? "parts" : "places"} aria-label={tab.name}>
             {tab.lists.map((one) => (
@@ -319,7 +352,7 @@ export function ListPage({
             {isEverything && menu}
           </nav>
         )}
-        {failed && isHere && (
+        {failed && isHere && !isSearch && (
           <p className="notice" role="alert">
             Couldn’t refresh. This is the list as it was.
           </p>
@@ -449,6 +482,7 @@ interface RowNeeds extends FrontNeeds {
 /** What each account needs besides. */
 interface MoreNeeds {
   onOlder: (account: string) => void;
+  onSearchAgain: (account: string) => void;
   /** It is the only account, so older threads come when the user is near the end. */
   isAlone: boolean;
   /** These are for a batch of Sweep. */
@@ -486,6 +520,7 @@ function Named({
 function Threads({
   account,
   onOlder,
+  onSearchAgain,
   isAlone,
   onArchive,
   onLeave,
@@ -495,7 +530,8 @@ function Threads({
   onMoveCard,
   ...row
 }: RowNeeds & MoreNeeds & { account: Listed }) {
-  const { id, page, older, labels, batch } = account;
+  const { id, page, older, labels, batch, found } = account;
+  const near = found && nearIn(found);
   // An account that is new here comes with the next answer.
   const { threads, more } = page ?? { threads: [], more: false };
   const list = useRef<HTMLUListElement>(null);
@@ -531,7 +567,10 @@ function Threads({
   }, [older]);
   return (
     <>
-      {threads.length === 0 && !more && !batch?.waits && (
+      {found && (
+        <FoundStart found={found} here={threads.length} onAgain={() => onSearchAgain(id)} />
+      )}
+      {threads.length === 0 && !more && !batch?.waits && !found && (
         <p className="aside">There’s nothing here.</p>
       )}
       {batch && <BatchStart account={id} batch={batch} onShowNew={() => onShowNew(id)} />}
@@ -539,7 +578,14 @@ function Threads({
         <ul ref={list}>
           {cardsOf(account).map((card) => {
             const rows = card.threads.map(({ at, thread }) => (
-              <Row key={thread.id} at={at} thread={thread} labels={labels} {...row} />
+              <Row
+                key={thread.id}
+                at={at}
+                thread={thread}
+                labels={labels}
+                isNear={near?.has(thread.id)}
+                {...row}
+              />
             ));
             const paths = card.threads.map(({ at }) => threadPath(at));
             return card.isFold ? (
@@ -600,6 +646,7 @@ function Row({
   at,
   thread,
   labels,
+  isNear = false,
   now,
   saysWhere,
   chosen,
@@ -613,6 +660,8 @@ function Row({
   thread: Thread;
   /** Those of its account. */
   labels: OwnLabel[];
+  /** A search found it only by what it means. */
+  isNear?: boolean | undefined;
 }) {
   const own = labelsOn(thread, labels);
   const { subject, preview, count, unread, lastAt } = thread;
@@ -667,9 +716,15 @@ function Row({
           <bdi>{preview}</bdi>
         </p>
       )}
-      {(place !== undefined || own.length > 0) && (
+      {(place !== undefined || own.length > 0 || isNear) && (
         <p className="where">
           {place !== undefined && <span>In {place}</span>}
+          {isNear && (
+            <span>
+              {place !== undefined && <span aria-hidden="true">· </span>}
+              Close in meaning
+            </span>
+          )}
           <CardLabels labels={own} />
         </p>
       )}

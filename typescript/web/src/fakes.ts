@@ -9,6 +9,7 @@ import type {
   ReadThread,
   Rule,
   RuleParts,
+  SearchResults,
   Thread,
   ThreadChange,
 } from "./core";
@@ -105,6 +106,8 @@ export function account({
     id,
     name,
     language: "en",
+    timeZone: "Pacific/Auckland",
+    dayStartsAt: 7,
     counts: [{ list: "inbox", total, unread }],
     totals: { inbox: { total, unread } },
     inbox: { threads: list, more, ...(more && { next: cursorOf(list.at(-1)) }) },
@@ -458,6 +461,23 @@ interface KeptLabel extends LabelName {
   isDeleted?: boolean;
 }
 
+/** What core answers to a search, if the test doesn't say. */
+export const results = (...those: Thread[]): SearchResults => ({
+  results: those.map((one) => result(one)),
+  searchedByMeaning: true,
+});
+
+/** A thread that was found by its words, unless the test says otherwise. */
+export const result = (
+  one: Thread,
+  changes: Partial<SearchResults["results"][number]> = {},
+): SearchResults["results"][number] => ({
+  thread: one,
+  messages: [`of${one.id}`],
+  foundBy: ["words", "meaning"],
+  ...changes,
+});
+
 interface Call {
   address: string;
   method: string;
@@ -497,6 +517,10 @@ export function services() {
     labels: new Map<string, KeptLabel[]>(),
     /** Each change that core was asked for, as it came. */
     changes: [] as ThreadChange[],
+    /** What was searched for, in which account. */
+    searched: [] as [string, unknown][],
+    /** What a search finds, by the account. */
+    finds: new Map<string, SearchResults>(),
     /** The same of single messages. */
     marks: [] as MessagesChange[],
     /** The same of what was asked of the labels: how, of which one, and with what name. */
@@ -540,6 +564,10 @@ export function services() {
       if (marks) {
         world.marks.push(marks);
       }
+      const [, searcher] = /^\/v1\/accounts\/(\w+)\/search$/.exec(path) ?? [];
+      if (searcher !== undefined) {
+        world.searched.push([searcher, wantedOf["text"]]);
+      }
       if (path === "/v1/rule-parts") {
         world.partsAsked.push([new URL(address, ORIGIN).search, init]);
       }
@@ -557,6 +585,9 @@ export function services() {
         return signedIn
           ? json({ threads: asked.map((change) => modify(changed, change)) })
           : json({}, 401);
+      }
+      if (searcher !== undefined) {
+        return signedIn ? json(world.finds.get(searcher) ?? results()) : json({}, 401);
       }
       if (marked !== undefined && marks) {
         return signedIn ? mark(marked, marks) : json({}, 401);

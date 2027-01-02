@@ -13,6 +13,7 @@ export function MailBand({
   refreshing,
   updating,
   onGo,
+  onSearch,
   onRefresh,
   onLogOut,
 }: {
@@ -27,6 +28,8 @@ export function MailBand({
   /** What is new shows by itself. */
   updating: boolean;
   onGo: (path: string) => void;
+  /** The user wants to type what to search for. */
+  onSearch: () => void;
   onRefresh: () => void;
   onLogOut: () => void;
 }) {
@@ -58,6 +61,9 @@ export function MailBand({
         <p className="alone" aria-live="polite">
           {!updating && "Not updating by itself just now"}
         </p>
+        <button type="button" aria-label="Search" title="Search" onClick={onSearch}>
+          <Icon name="search" />
+        </button>
         <button type="button" aria-label={refresh} title={refresh} onClick={onRefresh}>
           <Icon name="refresh" />
         </button>

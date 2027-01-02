@@ -39,7 +39,10 @@ const UNREAD: List = {
 };
 /** The flag is a label of core's own. */
 export const FLAGGED: List = { id: "flagged", name: "Flagged", path: "/everything/flagged" };
-const ALL: List = { id: "all", name: "Everything", path: "/everything" };
+export const ALL: List = { id: "all", name: "Everything", path: "/everything" };
+
+/** What a search found. It has no button among the parts of Everything, and its address doesn't say what was searched for. */
+export const SEARCH: List = { id: "search", name: "Search", path: "/everything/search" };
 
 export const WAITING: Tab = { name: "Waiting", lists: [LISTEN, DESK, THINK] };
 export const EVERYTHING: Tab = {
@@ -59,7 +62,7 @@ export const ROW: readonly List[] = [NOW, LISTEN, DESK, THINK, ARCHIVE];
 /** Where only the quiet buttons of an open thread can send it. */
 export const QUIET: readonly List[] = [TRASH, SPAM];
 
-const LISTS = TABS.flatMap(({ lists }) => lists);
+const LISTS = [...TABS.flatMap(({ lists }) => lists), SEARCH];
 
 /** Adds up the counts of these lists. Nothing if there are no threads, or the app doesn't count them. */
 export function sumOf(counts: Count[], lists: readonly List[]): Omit<Count, "list"> | undefined {
@@ -94,7 +97,9 @@ function labelListAt(path: unknown): List | undefined {
 
 /** The tab that a list is in. */
 export function tabOf(list: List): Tab | undefined {
-  return isLabelList(list) ? EVERYTHING : TABS.find(({ lists }) => lists.includes(list));
+  return isLabelList(list) || list === SEARCH
+    ? EVERYTHING
+    : TABS.find(({ lists }) => lists.includes(list));
 }
 
 /** What the app calls a place. Core may have places that the app doesn't know. */
@@ -104,9 +109,9 @@ export function placeName(place: string): string | undefined {
 
 /** These aren't places, so a thread can be in them as well. Trash and spam are left out of them all. */
 const isWorkedOut = (id: string) =>
-  id === ALL.id || id === UNREAD.id || id === FLAGGED.id || isOwnLabel(id);
+  [ALL, UNREAD, FLAGGED, SEARCH].some((list) => list.id === id) || isOwnLabel(id);
 
-/** Whether core would have a thread in a list. */
+/** Whether core would have a thread in a list. Of a search that says only whether a result may stay. */
 export function belongs(
   { place, unread, labels }: { place: string; unread: boolean; labels: { id: string }[] },
   list: string,
@@ -117,5 +122,9 @@ export function belongs(
   if (place === TRASH.id || place === SPAM.id) {
     return false;
   }
-  return list === ALL.id || (list === UNREAD.id ? unread : labels.some(({ id }) => id === list));
+  return (
+    list === ALL.id ||
+    list === SEARCH.id ||
+    (list === UNREAD.id ? unread : labels.some(({ id }) => id === list))
+  );
 }

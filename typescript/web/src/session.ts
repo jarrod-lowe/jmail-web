@@ -19,6 +19,7 @@ import {
   Busy,
   type Core,
   type LabelName,
+  Limited,
   type Message,
   NoAccount,
   NotThere,
@@ -32,6 +33,7 @@ import {
   Unsure,
   Wrong,
 } from "./core";
+import { isSearchable, searchEntry, searchIn, threadEntry, threadFrom } from "./entry";
 import {
   alreadyHave,
   isFlagged,
@@ -45,12 +47,14 @@ import {
   saysLabelsOf,
 } from "./labels";
 import {
+  ALL,
   type Count,
   FLAGGED,
   isLabelList,
   type List,
   listAt,
   placeName,
+  SEARCH,
   SWEEP,
   WAITING,
 } from "./lists";
@@ -58,6 +62,7 @@ import { type Live, openLive } from "./live";
 import { type Browser, type Login, LoginEnded, openLogin } from "./login";
 import { createPace } from "./pace";
 import { openRules, type RuleNames, type RulesSeen, type Spot, type Way } from "./rules";
+import type { Found, Search } from "./search";
 import { loadSettings } from "./settings";
 import { rulesOn } from "./which";
 
@@ -76,6 +81,8 @@ export interface Listed {
   rules: RulesSeen;
   /** What to say of the threads if the list is Sweep, as only a few of them show at a time. */
   batch?: BatchNow | undefined;
+  /** What became of the search in this account, if the list is that of a search. */
+  found?: Found | undefined;
 }
 
 /** What becomes of asking core for older ones, if they aren't there. */
@@ -104,6 +111,12 @@ export interface LoggedIn {
   list: List;
   /** The part of Waiting that was looked at last. */
   waiting: List;
+  /** What was searched for since the login, by the text. It is kept so that going back to one doesn't search again. */
+  searches: ReadonlyMap<string, Search>;
+  /** The text of the one that shows, or that was looked at last. */
+  sought: string | undefined;
+  /** That search, if the list is its results. */
+  search: Search | undefined;
   accounts: Listed[];
   /** When this screen began, as the times of the threads depend on it. */
   now: Date;
@@ -167,7 +180,8 @@ export type OpenThread = ThreadAddress &
     /**
      * `now` is when it came, as the times of its messages depend on it, and `asked` when it was asked for. `seen` is
      * `read` as it was when the user last saw its newest message. What came in since may be further down. `marks` has
-     * whether each message is read, by its ID, as in `read` a message stays as it first came.
+     * whether each message is read, by its ID, as in `read` a message stays as it first came. `match` is the message that
+     * a search found, by its ID, if the thread was opened from there and has it.
      */
     | {
         state: "shown";
@@ -176,6 +190,7 @@ export type OpenThread = ThreadAddress &
         now: Date;
         asked: number;
         marks: ReadonlyMap<string, Mark>;
+        match?: string | undefined;
         older?: Older;
       }
   );
@@ -200,6 +215,10 @@ export interface Session {
   open: () => Promise<void>;
   /** Gets the list that shows again, and all the counts. What there is still shows. */
   refresh: () => Promise<void>;
+  /** Searches all mail, and shows what that finds. Nothing else but `refresh` and `searchAgain` ever searches. */
+  search: (text: string) => void;
+  /** Searches an account again for what shows, as it gave nothing. */
+  searchAgain: (account: string) => Promise<void>;
   /** Gets older threads of an account, for the list that shows. */
   older: (account: string) => Promise<void>;
   /** Gets older messages of the open thread. */
@@ -272,6 +291,10 @@ export interface Session {
 
 /** How long the page may hear nothing of changes before it says so. Most breaks are over sooner. */
 const PATIENCE = 60_000;
+/** Where the tab keeps the mark of what this login searched for. */
+const MARK = "jmail.search";
+/** Of an account that came since the search. */
+const NOT_SEARCHED: Found = { trouble: { why: "failed" } };
 const LOGIN_FAILED = "Logging in didn't work. Try again.";
 
 /** Why a move didn't happen, by what core or the app calls it. */
@@ -340,6 +363,7 @@ export function createSession(page: Document, browser: Browser): Session {
       batches.clear();
       labels.clear();
       rules.clear();
+      forgetSearches();
       // The next person here has no use for the address of a thread.
       browser.history.replaceState(null, "", "/");
     }
@@ -358,9 +382,11 @@ export function createSession(page: Document, browser: Browser): Session {
 
   /** Works out what the user sees, from what core gave and the changes since. */
   function asSeen(next: LoggedIn): LoggedIn {
-    const { given, asked, counted, lists, list, thread } = next;
+    const { given, asked, counted, lists, list, thread, searches, sought } = next;
+    const now = list === SEARCH && sought !== undefined ? searches.get(sought) : undefined;
     return {
       ...next,
+      search: now,
       ruleNames: rules.names(),
       accounts: given.map(({ id, name, counts, inbox, labels: named }) => {
         // An account that is new has no earlier counts.
@@ -370,15 +396,17 @@ export function createSession(page: Document, browser: Browser): Session {
         const pages = held?.pages[id];
         const numbers = changes.counts(id, base ? base.counts : counts, came);
         const all = pages && joined(pages, held.asked);
-        const now = all && changes.list(id, list.id, all);
+        const those = all && changes.list(id, list.id, all);
+        const found = now && (now.found[id] ?? NOT_SEARCHED);
         return {
           id,
           name,
           counts: numbers,
           labels: labels.of(id, named, asked),
-          ...(now && all && list === SWEEP
-            ? sweepNow(id, now.threads, all, numbers)
-            : { page: now }),
+          ...(those && all && list === SWEEP
+            ? sweepNow(id, those.threads, all, numbers)
+            : { page: found ? resultsNow(id, found) : those }),
+          found,
           older: next.older[id],
           rules: rules.of(id),
         };
@@ -405,6 +433,16 @@ export function createSession(page: Document, browser: Browser): Session {
     const total = counts.find(({ list }) => list === SWEEP.id)?.total ?? threads.length;
     const now = batches.settle(account, { threads, given, total }, !isUndoing);
     return { page: { threads: now.threads, more: false }, batch: now.batch };
+  }
+
+  /** The threads that a search found, as they are now, in core's order. */
+  function resultsNow(account: string, { given }: Found): Listed["page"] {
+    if (!given) {
+      return undefined;
+    }
+    const threads = given.results.map(({ thread }) => thread);
+    const now = changes.among(account, SEARCH.id, { threads, asked: given.asked });
+    return { threads: now, more: false };
   }
 
   /** Those of these messages of the open thread that are unread now. */
@@ -678,6 +716,9 @@ export function createSession(page: Document, browser: Browser): Session {
           older: {},
           list: SWEEP,
           waiting: WAITING.lists[0],
+          searches: new Map(),
+          sought: undefined,
+          search: undefined,
           accounts: [],
           updating: true,
           problem: undefined,
@@ -703,6 +744,87 @@ export function createSession(page: Document, browser: Browser): Session {
     }
   }
 
+  /** The mark of this login in this tab, which makes it the only one that can use what it left in the tab's history. */
+  function ownMark(): string {
+    const own = browser.sessionStorage.getItem(MARK) ?? crypto.randomUUID();
+    browser.sessionStorage.setItem(MARK, own);
+    return own;
+  }
+  const forgetSearches = () => browser.sessionStorage.removeItem(MARK);
+  /** What the entry of the browser's history that shows now says was searched for. */
+  const soughtHere = () =>
+    browser.location.pathname === SEARCH.path
+      ? searchIn(browser.history.state, browser.sessionStorage.getItem(MARK))
+      : undefined;
+
+  function search(given: string): void {
+    const text = given.trim();
+    if (screen.name !== "loggedIn" || !isSearchable(text)) {
+      return;
+    }
+    if (soughtHere() === text) {
+      void refreshNow();
+      return;
+    }
+    const searches = new Map(screen.searches);
+    // The user asks for it anew, also if it is there from before.
+    searches.delete(text);
+    browser.history.pushState(searchEntry(text, ownMark()), "", SEARCH.path);
+    put({ ...screen, searches, problem: undefined });
+    void arrive();
+  }
+
+  async function searchAgain(account: string): Promise<void> {
+    if (screen.name === "loggedIn" && jmail && screen.search) {
+      await lookFor(jmail.core, screen.search.text, [account]);
+    }
+  }
+
+  /**
+   * Searches these accounts, each by itself, so that one that fails doesn't hide what the others gave. One that has no answer
+   * yet isn't asked again meanwhile, and none is asked again by itself, as each search costs.
+   */
+  async function lookFor(core: Core, text: string, accounts: string[]): Promise<void> {
+    const turn = turns.screen;
+    const foundIn = (account: string) =>
+      screen.name === "loggedIn" ? screen.searches.get(text)?.found[account] : undefined;
+    const keep = (account: string, found: Found) => {
+      const had = screen.name === "loggedIn" ? screen.searches.get(text) : undefined;
+      if (screen.name === "loggedIn" && had) {
+        const now = { ...had, found: { ...had.found, [account]: found } };
+        put({
+          ...screen,
+          searches: new Map(screen.searches).set(text, now),
+          ...(screen.search === had && { now: new Date() }),
+        });
+      }
+    };
+    await Promise.all(
+      accounts.map(async (account) => {
+        const had = foundIn(account);
+        if (had?.asking !== undefined) {
+          return;
+        }
+        const kept: Found = had?.given ? { given: had.given } : {};
+        const asked = changes.tick();
+        keep(account, { ...kept, asking: asked });
+        let found: Found;
+        try {
+          found = { given: { ...(await core.search(account, text)), asked } };
+        } catch (error) {
+          endIfRefused(error, turn);
+          const trouble: Found["trouble"] =
+            error instanceof Limited ? { why: "limited", until: error.until } : { why: "failed" };
+          found = { ...kept, trouble };
+        }
+        // The user may have logged out, or asked for the same anew.
+        if (turn === turns.screen && foundIn(account)?.asking === asked) {
+          keep(account, found);
+        }
+      }),
+    );
+  }
+
   /** For the button. */
   async function refreshNow(): Promise<void> {
     if (screen.name === "loggedIn" && !screen.refreshing) {
@@ -712,14 +834,15 @@ export function createSession(page: Document, browser: Browser): Session {
 
   /**
    * Gets the list that shows again. This is the only way to do so, whatever the reason, and `pace` says when. The page
-   * says that it is refreshing, unless nobody asked for it.
+   * says that it is refreshing, unless nobody asked for it. Then it leaves the results of a search alone.
    */
   async function refresh(quietly = false): Promise<void> {
     if (screen.name !== "loggedIn" || !jmail) {
       return;
     }
     const { core } = jmail;
-    const { list, thread } = screen;
+    const { list, thread, given, search: shown } = screen;
+    const isBehind = thread !== undefined || screen.rules !== undefined;
     const wasThere = isThere(list);
     const { show, fail } = beginPart("again");
     const getSweep = async () => {
@@ -741,7 +864,15 @@ export function createSession(page: Document, browser: Browser): Session {
       await Promise.all([
         getSweep(),
         // Sweep came with the accounts, or its first page did. Behind an open thread, a list is got when the user comes back to it.
-        !thread && list !== SWEEP && wasThere && getList(core, list),
+        !thread && list !== SWEEP && list !== SEARCH && wasThere && getList(core, list),
+        !quietly &&
+          !isBehind &&
+          shown &&
+          lookFor(
+            core,
+            shown.text,
+            given.map(({ id }) => id),
+          ),
         counting && getOnLabels(),
       ]);
       show(fresh());
@@ -848,8 +979,14 @@ export function createSession(page: Document, browser: Browser): Session {
       return;
     }
     const { core } = jmail;
+    const sought = soughtHere();
+    if (browser.location.pathname === SEARCH.path && sought === undefined) {
+      // Somebody typed the address, or it is from before a log out. Nothing says what to search for.
+      browser.history.replaceState(null, "", ALL.path);
+    }
     const { pathname } = browser.location;
     const at = threadAt(pathname);
+    const cameFrom = at ? threadFrom(browser.history.state) : {};
     const { show, fail } = beginPart("address");
     marked = "no";
     wasMarked = before;
@@ -865,10 +1002,25 @@ export function createSession(page: Document, browser: Browser): Session {
       await getRules();
       return;
     }
-    const list = listAt(at ? browser.history.state : pathname) ?? SWEEP;
+    const list = (at ? cameFrom.list : listAt(pathname)) ?? SWEEP;
     const waiting = WAITING.lists.includes(list) ? list : screen.waiting;
     if (list.id !== screen.list.id) {
       leaveList(screen);
+    }
+    if (sought !== undefined) {
+      const accounts = screen.given.map(({ id }) => id);
+      const had = screen.searches.get(sought);
+      const now = had ?? {
+        text: sought,
+        nth: changes.tick(),
+        found: Object.fromEntries(accounts.map((id) => [id, {}])),
+      };
+      const searches = new Map(screen.searches).set(sought, now);
+      show({ thread: undefined, rules: undefined, list, waiting, sought, searches });
+      if (!had) {
+        await lookFor(core, sought, accounts);
+      }
+      return;
     }
     if (!at) {
       show({ thread: undefined, rules: undefined, list, waiting });
@@ -890,7 +1042,7 @@ export function createSession(page: Document, browser: Browser): Session {
       waiting,
       problem: undefined,
     });
-    await threadPace.now(() => getThread(core, at));
+    await threadPace.now(() => getThread(core, at, cameFrom.message));
   }
 
   /**
@@ -920,8 +1072,11 @@ export function createSession(page: Document, browser: Browser): Session {
     }
   }
 
-  /** Gets the thread that is open. If it shows already, only what is new changes, and a failure changes nothing. */
-  async function getThread(core: Core, at: ThreadAddress): Promise<void> {
+  /**
+   * Gets the thread that is open. If it shows already, only what is new changes, and a failure changes nothing. `message` is
+   * the one to open it at.
+   */
+  async function getThread(core: Core, at: ThreadAddress, message?: string): Promise<void> {
     const { show, fail } = beginPart("address");
     const asked = changes.tick();
     try {
@@ -929,6 +1084,9 @@ export function createSession(page: Document, browser: Browser): Session {
       // If all of them are new, there may be others between them and those that show.
       while (given.next !== undefined && isApart(opened()?.read, given)) {
         given = withOlder(given, await core.thread(at.account, at.thread, given.next));
+      }
+      if (message !== undefined) {
+        given = await downTo(core, at, given, message);
       }
       const before = opened();
       const read = before ? withNew(before.read, given) : given;
@@ -941,6 +1099,9 @@ export function createSession(page: Document, browser: Browser): Session {
         now: new Date(),
         asked,
         marks: withMarks(before?.marks, given, asked),
+        match:
+          before?.match ??
+          (message !== undefined && hasMessage(given, message) ? message : undefined),
         older: before?.older,
       };
       if (show({ thread })) {
@@ -1845,22 +2006,33 @@ export function createSession(page: Document, browser: Browser): Session {
   function go(path: string): void {
     const isNew = path !== browser.location.pathname;
     if (screen.name === "loggedIn") {
-      const { list, thread } = screen;
       if (isNew) {
-        // In the browser's history a thread's page remembers the list before it, and that of a rule the thread before it.
-        const fromList = !thread && threadAt(path) ? list.path : null;
-        const from = thread && rulesAt(path)?.at ? threadPath(thread) : fromList;
-        browser.history.pushState(from, "", path);
+        browser.history.pushState(entryFor(path, screen), "", path);
       }
       put({ ...screen, problem: undefined });
     }
     void arrive();
   }
 
+  /** What the browser's history is to remember of a page that the user goes to. entry.ts says what that can be. */
+  function entryFor(path: string, { list, thread, search: shown, sought }: LoggedIn): unknown {
+    if (path === SEARCH.path) {
+      return sought === undefined ? null : searchEntry(sought, ownMark());
+    }
+    if (thread) {
+      return rulesAt(path)?.at ? threadPath(thread) : null;
+    }
+    const at = threadAt(path);
+    const result = shown?.found[at?.account ?? ""]?.given?.results.find(
+      (one) => one.thread.id === at?.thread,
+    );
+    return at ? threadEntry(list, result?.messages[0]) : null;
+  }
+
   function goBack(): void {
     const state: unknown = browser.history.state;
     // To go on to the thread would leave its page with another way back than its list.
-    if (listAt(state) || threadAt(String(state))) {
+    if (threadFrom(state).list || threadAt(String(state))) {
       browser.history.back();
     } else {
       browser.history.pushState(null, "", SWEEP.path);
@@ -1905,6 +2077,7 @@ export function createSession(page: Document, browser: Browser): Session {
 
   async function logOut(): Promise<void> {
     const show = begin();
+    forgetSearches();
     // First, as this may leave for another page, and Back would return here.
     browser.history.replaceState(null, "", "/");
     show({ name: "loading" });
@@ -1935,7 +2108,13 @@ export function createSession(page: Document, browser: Browser): Session {
   browser.events.addEventListener("focus", look);
   // The network is back. A connection from before it went may be dead without a word.
   browser.events.addEventListener("online", () => jmail?.live.restart());
-  browser.events.addEventListener("popstate", () => void arrive());
+  browser.events.addEventListener("popstate", () => {
+    if (screen.name === "loggedOut") {
+      // What is behind this page was the user's who logged out.
+      browser.history.replaceState(null, "", "/");
+    }
+    void arrive();
+  });
 
   return {
     screen: () => screen,
@@ -1945,6 +2124,8 @@ export function createSession(page: Document, browser: Browser): Session {
     },
     open,
     refresh: refreshNow,
+    search,
+    searchAgain,
     older,
     olderMessages,
     go,
@@ -2089,6 +2270,30 @@ function notIn(had: Pick<ReadThread, "messages">, messages: Message[]): Message[
   const ids = new Set(had.messages.map(({ id }) => id));
   return messages.filter(({ id }) => !ids.has(id));
 }
+
+/** A thread with as many older messages as it takes to have this one, or all that there are. */
+async function downTo(
+  core: Core,
+  at: ThreadAddress,
+  given: ReadThread,
+  message: string,
+): Promise<ReadThread> {
+  let read = given;
+  try {
+    while (read.next !== undefined && !hasMessage(read, message)) {
+      read = withOlder(read, await core.thread(at.account, at.thread, read.next));
+    }
+  } catch (error) {
+    if (refused(error)) {
+      throw error;
+    }
+    // Then it opens as any other does.
+  }
+  return read;
+}
+
+const hasMessage = ({ messages }: ReadThread, message: string) =>
+  messages.some(({ id }) => id === message);
 
 /** Whether a thread shows, and none of these messages do. */
 const isApart = (shown: ReadThread | undefined, { messages }: ReadThread) =>

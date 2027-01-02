@@ -28,6 +28,8 @@ import { Above, DoneByRules } from "./which";
 
 const MOST_PEOPLE = 3;
 
+type ShownThread = Extract<OpenThread, { state: "shown" }>;
+
 /** The user wants a message to be read, or unread. */
 type OnMark = (message: Message, read: boolean) => void;
 
@@ -180,6 +182,7 @@ export function ThreadPage({
                 topRef={topRef}
                 account={open.account}
                 read={open.read}
+                match={open.match}
                 now={open.now}
                 unread={unread}
                 notices={notices}
@@ -214,7 +217,7 @@ const saysBelow = (many: number) =>
   many === 1 ? "New message below" : `${many} new messages below`;
 
 /**
- * The oldest is on top, and the page starts at the first one that is open. What comes in later is added at the bottom,
+ * The oldest is on top, and the page starts at the first one that is open, or at the one that a search found. What comes in later is added at the bottom,
  * and never moves the page. A notice says so until it has been in sight. Older ones come above, and what was at the top
  * stays where it was on the screen.
  */
@@ -222,6 +225,7 @@ function Messages({
   topRef,
   account,
   read: { messages, next },
+  match,
   now,
   unread,
   notices,
@@ -235,7 +239,8 @@ function Messages({
 }: {
   topRef: RefObject<number>;
   account: string;
-  read: Extract<OpenThread, { state: "shown" }>["read"];
+  read: ShownThread["read"];
+  match: ShownThread["match"];
   now: Date;
   unread: ReadonlySet<string>;
   notices: HTMLElement | null;
@@ -249,11 +254,15 @@ function Messages({
 }) {
   const [newest] = messages;
   const isOpen = (message: Message) =>
-    message === newest ||
+    message.id === match ||
+    // What a search found comes first, so the newest opens beside it only if it is unread.
+    (message === newest && (match === undefined || !message.read)) ||
     (message.direction === "in" && !message.read && message.content.body !== undefined);
   const list = messages.toReversed();
   // As it was at first.
-  const [start] = useState(() => list.findIndex(isOpen));
+  const [start] = useState(() =>
+    list.findIndex(match === undefined ? isOpen : ({ id }) => id === match),
+  );
   const [count] = useState(messages.length);
   const [oldest] = useState(messages.at(-1)?.id);
   /** How many older ones came above those. */

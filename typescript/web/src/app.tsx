@@ -7,12 +7,14 @@ import {
   useState,
   useSyncExternalStore,
 } from "react";
+import { flushSync } from "react-dom";
 import { rulesPath, threadPath } from "./address";
 import { MailBand } from "./band";
+import { enterBox } from "./find";
 import { keepLeft, ListPage } from "./list";
 import { LabelsMenu } from "./label";
 import { listName } from "./labels";
-import { EVERYTHING, isLabelList, tabOf } from "./lists";
+import { ALL, EVERYTHING, isLabelList, tabOf } from "./lists";
 import { ManageLabels } from "./manage";
 import { DoneLine, ProblemLine } from "./move";
 import { Actions, Band, Button, Says } from "./parts";
@@ -89,7 +91,9 @@ function Mail({
   const { accounts, thread, rules, list, places, done, refreshing, opened, unread, onLabels } =
     screen;
   const { id: listId } = list;
-  const left = useMemo(() => leftOf(listId), [leftOf, listId]);
+  /** Each search is a list of its own, which starts from its top. */
+  const listKey = screen.search ? `${listId}/${screen.search.nth}` : listId;
+  const left = useMemo(() => leftOf(listKey), [leftOf, listKey]);
   const all = accounts.flatMap(({ labels }) => labels);
   const ofThread = accounts.find(({ id }) => id === thread?.account);
   /** The dialog over a page of the app. It goes with the page, and doesn't come back with it. */
@@ -139,6 +143,11 @@ function Mail({
       void session.again();
     }
   };
+  /** A phone shows its keyboard only if the box gets the focus during the press itself, so the page can't wait. */
+  const goToBox = () => {
+    flushSync(() => session.go(ALL.path));
+    enterBox();
+  };
   const undo = () => {
     if (done?.at) {
       left.set({ path: threadPath(done.at), wanted: isList });
@@ -157,6 +166,11 @@ function Mail({
         refreshing={refreshing}
         updating={screen.updating}
         onGo={session.go}
+        onSearch={() => {
+          if (!enterBox()) {
+            goToBox();
+          }
+        }}
         onRefresh={refresh}
         onLogOut={onLogOut}
       />
@@ -209,7 +223,7 @@ function Mail({
         />
       ) : (
         <ListPage
-          key={list.id}
+          key={listKey}
           list={list}
           side={came.side}
           accounts={accounts}
@@ -231,6 +245,16 @@ function Mail({
             />
           }
           waiting={screen.waiting}
+          sought={screen.search?.text}
+          onSearch={session.search}
+          onClear={() => {
+            if (list === ALL) {
+              enterBox();
+            } else {
+              goToBox();
+            }
+          }}
+          onSearchAgain={(account) => void session.searchAgain(account)}
           many={session}
           batches={session}
           onManage={manage}
