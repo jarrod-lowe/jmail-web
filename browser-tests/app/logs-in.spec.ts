@@ -1,4 +1,4 @@
-// This logs in to the app in a real browser, and then opens, marks and moves a made-up email, as a user would.
+// This logs in to the app in a real browser, and then finds, opens, marks and moves a made-up email, as a user would.
 //
 // rdk answers in the place of Cognito's login pages, and gives the app the real token of core's test login `web`. So
 // the app's own login and core's real API are tested, and Cognito's pages and passkeys are not. Never print the token,
@@ -31,6 +31,32 @@ async function changed(page: Page, words: string): Promise<void> {
   expect(answer.status()).toBe(200);
 }
 
+/**
+ * Searches for the email, and checks that the page shows what core answers. Core may have stored the email before it had an
+ * index to search, and then it finds nothing. So that is right too, as long as the page says so.
+ */
+async function search(page: Page): Promise<void> {
+  const box = page.getByRole("searchbox", { name: "Search all mail" });
+  await box.fill(SUBJECT);
+  const answer = page.waitForResponse(
+    (response) => response.request().method() === "POST" && response.url().endsWith("/search"),
+  );
+  await box.press("Enter");
+  const reply = await answer;
+  expect(reply.status()).toBe(200);
+  const found: unknown = await reply.json();
+  if (JSON.stringify(found).includes('"results":[]')) {
+    await expect(page.getByText("No email matches this")).toBeVisible();
+    return;
+  }
+  // Nothing else is in the account.
+  await expect(emailIn(page)).toHaveCount(1);
+  await emailIn(page).getByRole("link").click();
+  await expect(page.getByRole("heading", { name: SUBJECT })).toBeVisible();
+  await page.getByRole("link", { name: "Search", exact: true }).click();
+  await expect(box).toHaveValue(SUBJECT);
+}
+
 test("someone logs in, and reads and moves an email", async ({ page, login, problems }) => {
   test.setTimeout(90_000);
   await page.goto("/");
@@ -42,6 +68,10 @@ test("someone logs in, and reads and moves an email", async ({ page, login, prob
   await tabs.getByRole("link", { name: "Everything" }).click();
   const email = emailIn(page);
   await expect(email).toHaveCount(1);
+
+  await search(page);
+  await tabs.getByRole("link", { name: "Everything" }).click();
+  await expect(page.getByRole("heading", { level: 1, name: "Everything" })).toBeAttached();
 
   await email.getByRole("link").click();
   await expect(page.getByRole("heading", { name: SUBJECT })).toBeVisible();
