@@ -269,6 +269,10 @@ export function Says({ told: { says, subject } }: { told: Told }) {
   );
 }
 
+/** Whether a dialog or the menu lies over the page. */
+export const isCovered = () =>
+  document.querySelector('dialog[open], header [aria-expanded="true"]') !== null;
+
 /** Closes what a button in `box` opened, on Escape or a press anywhere else. Escape puts the focus on the button. */
 export function useDismiss(
   box: RefObject<HTMLElement | null>,

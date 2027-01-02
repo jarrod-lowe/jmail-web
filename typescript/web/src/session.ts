@@ -114,6 +114,7 @@ import {
 import { backTo, type Found, type Given, resultsIn, type Search, type Trouble } from "./search";
 import { loadSettings } from "./settings";
 import { newCopy, type Spot, spotFor } from "./starting";
+import { openKeysSwitch } from "./keys-switch";
 import { openStartingDot } from "./starting-dot";
 import { rulesOn } from "./which";
 
@@ -205,6 +206,8 @@ export interface LoggedIn {
   startingVersion: string | undefined;
   /** There are starting rules that this browser hasn't shown yet, and that an account could have. */
   hasStartingDot: boolean;
+  /** The keyboard shortcuts are on. */
+  hasKeys: boolean;
   /** The open thread as it is now, once core has given it. */
   opened: Thread | undefined;
   /** Its messages that show as unseen, by their IDs. A new one that isn't in sight yet mostly doesn't. */
@@ -381,6 +384,8 @@ export interface Session {
   deleteContact: (account: string, contact: Contact) => Promise<void>;
   /** Says what the user asked for and didn't happen. */
   tell: (says: string) => void;
+  /** Turns the keyboard shortcuts on or off, in this browser. */
+  turnKeys: (isOn: boolean) => void;
   /** Takes back what the user did last. */
   undo: () => Promise<void>;
   /** The time to undo that is over. */
@@ -452,6 +457,7 @@ export function createSession(page: Document, browser: Browser): Session {
   );
   const entries = searchesIn(() => browser.sessionStorage);
   const startingDot = openStartingDot(browser.localStorage);
+  const keys = openKeysSwitch(browser.localStorage);
   /** The last change to the labels of each account, as they go to core one after the other. */
   const queue = new Map<string, Promise<unknown>>();
   /** Whether the page shows how many threads each label is on. */
@@ -507,6 +513,7 @@ export function createSession(page: Document, browser: Browser): Session {
       drafts: new Map([...drafts].filter(([, draft]) => !isDeleted(draft))),
       starting: rules.starting(),
       hasStartingDot: startingDot.shows(),
+      hasKeys: keys.isOn(),
       accounts: given.map(({ id, name, counts, inbox, labels: named, timeZone, dayStartsAt }) => {
         // An account that is new has no earlier counts.
         const base = counted.given.find((one) => one.id === id);
@@ -865,6 +872,7 @@ export function createSession(page: Document, browser: Browser): Session {
           drafts: new Map(),
           starting: "loading",
           hasStartingDot: false,
+          hasKeys: keys.isOn(),
           opened: undefined,
           unseen: new Set(),
         };
@@ -2784,6 +2792,10 @@ export function createSession(page: Document, browser: Browser): Session {
     saveContact,
     deleteContact,
     tell,
+    turnKeys: (isOn) => {
+      keys.turn(isOn);
+      redraw();
+    },
     undo,
     forget,
     dismiss,

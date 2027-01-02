@@ -195,3 +195,30 @@ function whole(height: number) {
 function tall(height: number) {
   return { height, chasing: true };
 }
+
+test("a key that is pressed in the email is heard on the page, until the email goes", () => {
+  const frame = show("<p>Hi</p>");
+  const heard = vi.fn<(event: KeyboardEvent) => void>((event) => {
+    if (event.key === "j") {
+      event.preventDefault();
+    }
+  });
+  frame.ownerDocument.body.addEventListener("keydown", heard);
+  const body = page?.body;
+  if (!body) {
+    throw new Error("the frame is empty");
+  }
+  // False says that the browser is to do nothing more with it.
+  expect(fireEvent.keyDown(body, { key: "j", code: "KeyJ", shiftKey: true })).toBe(false);
+  expect(fireEvent.keyDown(body, { key: "ArrowDown", code: "ArrowDown" })).toBe(true);
+  expect(
+    heard.mock.calls.map(([{ key, code, shiftKey, target }]) => [key, code, shiftKey, target]),
+  ).toEqual([
+    ["j", "KeyJ", true, frame],
+    ["ArrowDown", "ArrowDown", false, frame],
+  ]);
+  cleanup();
+  fireEvent.keyDown(body, { key: "j", code: "KeyJ" });
+  expect(heard).toHaveBeenCalledTimes(2);
+  document.body.removeEventListener("keydown", heard);
+});

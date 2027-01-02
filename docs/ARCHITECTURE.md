@@ -415,6 +415,25 @@ npm_config_before=2026-09-01 npm_config_ignore_scripts=true npx --yes -p openapi
   - Motion would add about 50 KB to the 108 KB of code that the browser downloads. The part that takes a leaving card out of the
     list adds a `<style>`, which the page's limits stop.
 
+### Keys
+
+[The keyboard shortcuts](PLAN.md#web-16-keyboard-shortcuts) are in `src/keys.ts`, in one table that also makes the list that the
+user sees.
+
+- **Each page says what the keys do there,** with what its own buttons call. A key never has a way of its own to change
+  something.
+- **The library is [tinykeys](https://www.npmjs.com/package/tinykeys)** (the owner, 2027-01-02), at exactly 4.0.1. It is about
+  1 KB, compressed, and needs no other packages. One person maintains it, and its last release was in September 2026. Not chosen:
+  - **GitHub's hotkey,** which can't listen in an email's frame.
+  - **TanStack Hotkeys,** which is far larger, and had its first full release in December 2026.
+- **All that can follow `G` is in one entry of the table.** With one each, tinykeys would go on waiting for the others for a second,
+  and take the next key for one of them.
+- **A key that is pressed in an email is heard only in its frame.** So the app listens there too, and passes the key on to the
+  page. The sandbox stays as it is, and no script of the email can run.
+- **That works in Chromium, and may not in Safari.** [WebKit bug 218086](https://bugs.webkit.org/show_bug.cgi?id=218086) says that
+  Safari doesn't call a page's own listeners in a frame without `allow-scripts`. We couldn't find out whether that is
+  mended.
+
 ### Showing an email
 
 Core gives [HTML that is safe by itself](https://github.com/jarrod-lowe/jmail-core/blob/main/docs/design/architecture/EMAIL.md#parsing).

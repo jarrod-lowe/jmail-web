@@ -15,8 +15,10 @@ export function MailBand({
   updating,
   hasStartingDot,
   onGo,
+  hasKeys,
   onSearch,
   onRefresh,
+  onKeys,
   onLogOut,
 }: {
   /** The list that shows, or that the open thread is from. Nothing if the page isn't about mail. */
@@ -33,10 +35,14 @@ export function MailBand({
   updating: boolean;
   /** There are starting rules to look at. */
   hasStartingDot: boolean;
+  /** The keyboard shortcuts are on. */
+  hasKeys: boolean;
   onGo: (path: string) => void;
   /** The user wants to type what to search for. */
   onSearch: () => void;
   onRefresh: () => void;
+  /** The user wants to see the keyboard shortcuts. */
+  onKeys: () => void;
   onLogOut: () => void;
 }) {
   const refresh = refreshing ? "Refreshing…" : "Refresh";
@@ -84,7 +90,9 @@ export function MailBand({
           isRules={list === undefined && page !== CONTACTS}
           isContacts={page === CONTACTS}
           hasDot={hasStartingDot}
+          hasKeys={hasKeys}
           onGo={onGo}
+          onKeys={onKeys}
           onLogOut={onLogOut}
         />
       </div>
@@ -96,7 +104,9 @@ function Menu({
   isRules,
   isContacts,
   hasDot,
+  hasKeys,
   onGo,
+  onKeys,
   onLogOut,
 }: {
   /** The page of the rules shows. */
@@ -105,7 +115,9 @@ function Menu({
   isContacts: boolean;
   /** There are starting rules to look at. */
   hasDot: boolean;
+  hasKeys: boolean;
   onGo: (path: string) => void;
+  onKeys: () => void;
   onLogOut: () => void;
 }) {
   const [isOpen, setOpen] = useState(false);
@@ -161,6 +173,19 @@ function Menu({
           >
             Contacts
           </Link>
+          {/* Without a keyboard it is of no use, unless they are off: this is the only way to turn them on. */}
+          <button
+            type="button"
+            className={hasKeys ? "keyed" : undefined}
+            onClick={() => {
+              // The dialog gives the focus back to what has it now, and this goes.
+              box.current?.querySelector<HTMLElement>("[aria-expanded]")?.focus();
+              close();
+              onKeys();
+            }}
+          >
+            Keyboard shortcuts
+          </button>
           <button type="button" onClick={onLogOut}>
             Log out
           </button>
