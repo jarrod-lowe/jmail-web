@@ -261,3 +261,12 @@ export function useDismiss(
     };
   }, [box, isOpen, close, opener]);
 }
+
+/** It is always there, as a screen reader says only what changes in it. */
+export function Problem({ says }: { says: string | undefined }) {
+  return (
+    <p className="wrong" role="alert">
+      {says}
+    </p>
+  );
+}

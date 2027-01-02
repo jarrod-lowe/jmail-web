@@ -1,6 +1,6 @@
 import { type ReactNode, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Icon } from "./icons";
-import { ROW } from "./lists";
+import { DAY, ROW } from "./lists";
 import { Button, Says } from "./parts";
 import type { Done, Told } from "./session";
 
@@ -10,27 +10,32 @@ const TIME_TO_UNDO = 10_000;
 /** The row of places. Every one is always there, so that none is ever in another's spot. */
 export function Boxes({
   here,
+  day,
   canMoveTo,
   isOff = false,
   onMove,
 }: {
   /** The place that the thread is in. */
   here: string | undefined;
+  /** In short, the day that it waits for. */
+  day?: string | undefined;
   canMoveTo: ReadonlySet<string>;
   /** It only shows, while a finger uncovers it. */
   isOff?: boolean;
+  /** For a day, the user has still to say which. */
   onMove: (place: string) => void;
 }) {
   return (
-    <fieldset className="boxes" aria-label="Move to" inert={isOff}>
+    <fieldset className="boxes to" aria-label="Move to" inert={isOff}>
       {ROW.map(({ id, name }) => {
-        const can = id !== here && canMoveTo.has(id);
+        // In a thread that waits for a day, the button changes that.
+        const can = (id !== here || id === DAY.id) && canMoveTo.has(id);
         return (
           // It can still get the focus, so that a screen reader finds where the thread is.
           <button key={id} type="button" aria-disabled={!can} onClick={() => can && onMove(id)}>
             <Icon name={id} />
             <span>{name}</span>
-            {id === here && <small>Here</small>}
+            {id === here && <small>{(id === DAY.id && day) || "Here"}</small>}
           </button>
         );
       })}

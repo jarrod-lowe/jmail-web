@@ -222,6 +222,25 @@ searched for.
   guess until then. Older threads of a sender in this batch come in a later one, as a card of their own.
 - **Which cards are unfolded is kept in memory,** with where the user left the list, and is for one batch.
 
+### Threads that wait for a day
+
+[What the user sees](PLAN.md#web-17-put-a-thread-off-until-a-day) was agreed on 2027-01-02. Core's place for them is `day`.
+
+- **Putting one off is a move to `day` with a timer,** `{at, values: {next: {id: "now"}}}`. Core's starting rules read `next`
+  when the time comes, and move the thread there. The app does nothing then.
+- **Any move clears the timer in core,** unless it sets one, and `src/changes.ts` shows the same at once. So what takes a move
+  back sends the old timer's `at` and `values` again. Core takes a time that has passed, so a late Undo works.
+- **Core refuses a move to `day` without a timer,** also of a thread that is there. So Undo of the first day that such a thread
+  got sends `clearTimer` and no place.
+- **"Coming back" is fetched whole,** each time, as core has the thread with the latest message first and the soonest can be on
+  any page. `src/session.ts` puts them in order, and leaving the list keeps all its pages.
+- **`src/days.ts` is the only code that turns days into moments and back.** It uses the account's `timeZone` and
+  `dayStartsAt`, and never the device's zone. If the clocks skip that hour, the day starts an hour later.
+- **The library for that is [@internationalized/date](https://www.npmjs.com/package/@internationalized/date)** (the owner,
+  2027-01-02), from Adobe. It is about 4 KB. The browser's own `Temporal` would do, but Safari has it only since December 2026.
+- **There is no library for the calendar** (the owner, 2027-01-02). react-day-picker adds 21 KB and has one publisher, and the
+  browser's own date field does what is needed.
+
 ### Older mail
 
 Core gives a list, and the messages of a thread, 50 at a time, and says where the next page starts. [What the user
@@ -233,7 +252,7 @@ sees](PLAN.md#step-3-older-mail-and-counts) was agreed on 2026-12-31.
   as there were, so what the user scrolled to doesn't go.
 - **A thread that is on two pages shows once,** as the later page has it.
 - **A page can be empty and still not be the last.** Then the app goes on to the next.
-- **Leaving a list for another leaves only its first page.** Opening a thread and going back leaves them all.
+- **Leaving a list for another leaves only its first page,** except for [Coming back](#threads-that-wait-for-a-day). Opening a thread and going back leaves them all.
 - **The older messages of an open thread are put above it.** If so many came in while it was open that core's first page has
   none of those that show, the app gets the pages between too.
 

@@ -13,6 +13,7 @@ const opened = vi.fn<(path: string) => void>();
 const moved = vi.fn<(at: object, thread: object, place: string) => void>();
 const many = {
   moveAll: async () => undefined,
+  putOffAll: async () => undefined,
   flagAll: async () => undefined,
   readAll: async () => undefined,
   labelAll: async () => undefined,
@@ -51,6 +52,7 @@ const page = (threads: Thread[], batch?: BatchNow) => (
         name: "Home",
         counts: [],
         labels: [],
+        zone: { timeZone: "Pacific/Auckland", dayStartsAt: 7 },
         page: { threads, more: false },
         older: undefined,
         batch,
@@ -60,7 +62,7 @@ const page = (threads: Thread[], batch?: BatchNow) => (
     now={new Date()}
     refreshing={false}
     failed={false}
-    canMoveTo={new Set(["now", "listen", "desk", "think", "archive"])}
+    canMoveTo={new Set(["now", "listen", "desk", "think", "day", "archive"])}
     left={left}
     many={many}
     filtering={{ isOpen: false, held: NO_FILTERS, onToggle: nothing, onHold: nothing }}

@@ -1,4 +1,5 @@
 import {
+  Fragment,
   type ReactNode,
   useCallback,
   useEffect,
@@ -11,6 +12,8 @@ import { type ThreadAddress, threadPath } from "./address";
 import { ChooseBar, useChoosing, whyNotAll } from "./choose";
 import type { Thread } from "./core";
 import { shortTime } from "./dates";
+import { dayOn, PickDay } from "./day";
+import { dayOf, inDays, longDay, type Zone } from "./days";
 import { accountsFor, isSearchable, isSet, NO_FILTERS, type Wanted, withoutGone } from "./filters";
 import { ClearFilters, type Filtering, FoundEnd, FoundStart, SearchBox } from "./find";
 import { Fold } from "./fold";
@@ -21,6 +24,7 @@ import { CardLabels } from "./label";
 import { isFlagged, labelsOn, listName, type OwnLabel } from "./labels";
 import {
   ARCHIVE,
+  DAY,
   EVERYTHING,
   isLabelList,
   type List,
@@ -118,7 +122,7 @@ export function ListPage({
   /** What can be done with a batch of Sweep. */
   batches?: Pick<Session, "showNew" | "leave"> | undefined;
   /** What can be done with several threads. */
-  many: Pick<Session, "moveAll" | "flagAll" | "readAll" | "labelAll" | "tell">;
+  many: Pick<Session, "moveAll" | "putOffAll" | "flagAll" | "readAll" | "labelAll" | "tell">;
   onSearch: (wanted: Wanted) => void;
   /** The user is done with the search. */
   onClear: () => void;
@@ -158,6 +162,8 @@ export function ListPage({
   if (isLabelling && !isChoosing) {
     setLabelling(false);
   }
+  /** The threads that the user wants to put off, while they choose the day, and the card that it was asked on. */
+  const [puttingOff, setPuttingOff] = useState<{ threads: Chosen[]; path?: string }>();
   const sliding = useSwipe(main, moving, setMoving, isChoosing);
 
   /** The thread that the user was at, or if it is gone, the one that is in its spot now. */
@@ -241,6 +247,21 @@ export function ListPage({
     wasChoosing.current = isChoosing;
   }, [isChoosing, refocus]);
 
+  const askDay = (path: string, threads: Chosen[]) => {
+    leaveAt(path, false, new Set());
+    close();
+    setPuttingOff({ threads, path });
+  };
+  const putOff = (day: string) => {
+    if (puttingOff) {
+      const { threads, path = left.get().path ?? "" } = puttingOff;
+      leaveAt(path, true, new Set(threads.map(({ at }) => threadPath(at))));
+      setPuttingOff(undefined);
+      end();
+      void many.putOffAll(threads, day);
+    }
+  };
+
   const tab = tabOf(list);
   const isEverything = tab === EVERYTHING;
   const isSearch = list === SEARCH;
@@ -265,6 +286,10 @@ export function ListPage({
     },
     onMove: (at: ThreadAddress, thread: Thread, place: string) => {
       const path = threadPath(at);
+      if (place === DAY.id) {
+        askDay(path, [{ at, thread }]);
+        return;
+      }
       leaveAt(path, true, new Set([path]));
       close();
       onMove(at, thread, place);
@@ -280,6 +305,10 @@ export function ListPage({
       setUnfolded(next);
     },
     onMoveCard: ({ path, threads }: Card, place: string) => {
+      if (place === DAY.id) {
+        askDay(path, threads);
+        return;
+      }
       leaveAt(path, true, new Set(threads.map(({ at }) => threadPath(at))));
       close();
       void many.moveAll(threads, place);
@@ -319,7 +348,14 @@ export function ListPage({
   const [first] = chosen;
   const isOfOne = chosen.every(({ at }) => at.account === first?.at.account);
   const labelled = having.find(({ id }) => id === first?.at.account);
+  const [zone, ...otherZones] = having
+    .filter(({ id }) => puttingOff?.threads.some(({ at }) => at.account === id))
+    .map((one) => one.zone);
   const moveAll = (place: string) => {
+    if (place === DAY.id) {
+      setPuttingOff({ threads: chosen });
+      return;
+    }
     leaveAt(left.get().path ?? "", true, chosenPaths);
     end();
     void many.moveAll(chosen, place);
@@ -403,7 +439,13 @@ export function ListPage({
           !isSwept &&
           (having.length === 1
             ? having.map((account) => (
-                <Threads key={account.id} account={account} {...row} {...more} />
+                <Threads
+                  key={account.id}
+                  account={account}
+                  isInDays={list === DAY}
+                  {...row}
+                  {...more}
+                />
               ))
             : having.map((account) => (
                 <Named key={account.id} account={account} list={list} {...row} {...more} />
@@ -433,6 +475,15 @@ export function ListPage({
           chosen={chosen}
           all={all.length}
           more={isMore}
+          day={
+            isOfOne
+              ? dayOn(
+                  chosen.map(({ thread }) => thread),
+                  labelled?.zone,
+                  now,
+                )
+              : undefined
+          }
           canMoveTo={canMoveTo}
           onAll={choosing.chooseAll}
           onEnd={end}
@@ -448,6 +499,18 @@ export function ListPage({
           }}
           onFlag={() => void many.flagAll(chosen)}
           onRead={() => void many.readAll(chosen)}
+        />
+      )}
+      {puttingOff && zone && (
+        <PickDay
+          threads={puttingOff.threads.map(({ thread }) => thread)}
+          zones={[zone, ...otherZones]}
+          onPick={putOff}
+          onClose={() => {
+            // The row that it was asked in has gone.
+            left.set({ wanted: puttingOff.path !== undefined });
+            setPuttingOff(undefined);
+          }}
         />
       )}
       {isLabelling && labelled && (
@@ -554,13 +617,14 @@ function Named({
         <bdi>{account.name}</bdi>
         {count && <small> {howMany(count)}</small>}
       </h2>
-      <Threads account={account} {...row} />
+      <Threads account={account} isInDays={list === DAY} {...row} />
     </section>
   );
 }
 
 function Threads({
   account,
+  isInDays,
   onOlder,
   onSearchAgain,
   onSearchBack,
@@ -572,8 +636,13 @@ function Threads({
   onUnfold,
   onMoveCard,
   ...row
-}: RowNeeds & MoreNeeds & { account: Listed }) {
-  const { id, page, older, labels, batch, found } = account;
+}: RowNeeds &
+  MoreNeeds & {
+    account: Listed;
+    /** Whether they are in groups by the day that they wait for. */
+    isInDays: boolean;
+  }) {
+  const { id, zone, page, older, labels, batch, found } = account;
   const near = found && nearIn(found);
   // An account that is new here comes with the next answer.
   const { threads, more } = page ?? { threads: [], more: false };
@@ -600,6 +669,40 @@ function Threads({
     watcher.observe(button.current);
     return () => watcher.disconnect();
   }, [waits, get]);
+  const cardOf = (card: Card) => {
+    const rows = card.threads.map(({ at, thread }) => (
+      <Row
+        key={thread.id}
+        at={at}
+        thread={thread}
+        zone={zone}
+        labels={labels}
+        isNear={near?.has(thread.id)}
+        {...row}
+      />
+    ));
+    const paths = card.threads.map(({ at }) => threadPath(at));
+    return card.isFold ? (
+      <Fold
+        key={card.path}
+        {...row}
+        path={card.path}
+        threads={card.threads.map(({ thread }) => thread)}
+        labels={labels}
+        isOpen={unfolded.has(card.path)}
+        ticked={tickedOf(paths, row.chosen)}
+        onOpen={() => onUnfold(card.path)}
+        onChoose={() => row.onChoose(card.path, paths)}
+        onMove={(place) => onMoveCard(card, place)}
+      >
+        {rows}
+      </Fold>
+    ) : (
+      rows[0]
+    );
+  };
+  // Several accounts have a heading each already.
+  const Heading = isAlone ? "h2" : "h3";
   const isComing = older === "loading" || (found?.back !== undefined && "asking" in found.back);
   // The focus goes on to the first that came, and doesn't stay on the button after them. If none came, the button may be
   // gone, and it goes to the last there is.
@@ -621,41 +724,16 @@ function Threads({
         <p className="aside">There’s nothing here.</p>
       )}
       {batch && <BatchStart account={id} batch={batch} onShowNew={() => onShowNew(id)} />}
-      {threads.length > 0 && (
-        <ul ref={list}>
-          {cardsOf(account).map((card) => {
-            const rows = card.threads.map(({ at, thread }) => (
-              <Row
-                key={thread.id}
-                at={at}
-                thread={thread}
-                labels={labels}
-                isNear={near?.has(thread.id)}
-                {...row}
-              />
-            ));
-            const paths = card.threads.map(({ at }) => threadPath(at));
-            return card.isFold ? (
-              <Fold
-                key={card.path}
-                {...row}
-                path={card.path}
-                threads={card.threads.map(({ thread }) => thread)}
-                labels={labels}
-                isOpen={unfolded.has(card.path)}
-                ticked={tickedOf(paths, row.chosen)}
-                onOpen={() => onUnfold(card.path)}
-                onChoose={() => row.onChoose(card.path, paths)}
-                onMove={(place) => onMoveCard(card, place)}
-              >
-                {rows}
-              </Fold>
-            ) : (
-              rows[0]
-            );
-          })}
-        </ul>
-      )}
+      {isInDays &&
+        inDays(threads, row.now, zone).map(({ day, threads: those }) => (
+          <Fragment key={day ?? ""}>
+            <Heading className="day">
+              {day === undefined ? "No day" : headingOf(day, row.now, zone)}
+            </Heading>
+            <ul>{cardsOf({ ...account, page: { threads: those, more: false } }).map(cardOf)}</ul>
+          </Fragment>
+        ))}
+      {!isInDays && threads.length > 0 && <ul ref={list}>{cardsOf(account).map(cardOf)}</ul>}
       {batch && !row.chosen && (
         <BatchEnd
           batch={batch}
@@ -691,6 +769,9 @@ function Threads({
   );
 }
 
+const headingOf = (day: string, now: Date, zone: Zone) =>
+  day === dayOf(now, zone) ? "Today" : longDay(day, now, zone);
+
 /** How much of a card is chosen, or nothing if the user isn't choosing. */
 function tickedOf(paths: string[], chosen: ReadonlySet<string> | undefined): Ticked | undefined {
   const number = paths.filter((path) => chosen?.has(path)).length;
@@ -701,6 +782,7 @@ function tickedOf(paths: string[], chosen: ReadonlySet<string> | undefined): Tic
 function Row({
   at,
   thread,
+  zone,
   labels,
   isNear = false,
   now,
@@ -714,6 +796,7 @@ function Row({
 }: RowNeeds & {
   at: ThreadAddress;
   thread: Thread;
+  zone: Zone;
   /** Those of its account. */
   labels: OwnLabel[];
   /** A search found it only by what it means. */
@@ -725,6 +808,8 @@ function Row({
   const [first = "Unknown sender"] = names;
   const path = threadPath(at);
   const place = saysWhere ? placeName(thread.place) : undefined;
+  const day = dayOn([thread], zone, now);
+  const where = thread.place === DAY.id ? `${place} ${day ?? "on no day"}` : `In ${place}`;
   const ticked = tickedOf([path], chosen);
   const looks = [
     "row",
@@ -774,7 +859,7 @@ function Row({
       )}
       {(place !== undefined || own.length > 0 || isNear) && (
         <p className="where">
-          {place !== undefined && <span>In {place}</span>}
+          {place !== undefined && <span>{where}</span>}
           {isNear && (
             <span>
               {place !== undefined && <span aria-hidden="true">· </span>}
@@ -796,6 +881,7 @@ function Row({
         moves={`Move: ${called}`}
         ticked={ticked}
         here={thread.place}
+        day={day}
         onChoose={() => onChoose(path, [path])}
         onMove={(to) => onMove(at, thread, to)}
       >

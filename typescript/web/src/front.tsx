@@ -40,6 +40,7 @@ export function Front({
   moves,
   ticked,
   here,
+  day,
   moving,
   sliding,
   canMoveTo,
@@ -59,6 +60,8 @@ export function Front({
   ticked: Ticked | undefined;
   /** The place that it is in. */
   here: string | undefined;
+  /** In short, the day that it waits for. */
+  day?: string | undefined;
   onChoose: () => void;
   onMove: (place: string) => void;
   /** What it says. */
@@ -99,7 +102,7 @@ export function Front({
         </button>
       </div>
       {(isMoving || sliding?.path === path) && (
-        <Boxes here={here} canMoveTo={canMoveTo} isOff={!isMoving} onMove={onMove} />
+        <Boxes here={here} day={day} canMoveTo={canMoveTo} isOff={!isMoving} onMove={onMove} />
       )}
     </>
   );
