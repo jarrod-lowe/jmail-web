@@ -10,6 +10,7 @@ import {
 import { flushSync } from "react-dom";
 import { rulesPath, threadPath } from "./address";
 import { MailBand } from "./band";
+import { NO_FILTERS } from "./filters";
 import { enterBox } from "./find";
 import { keepLeft, ListPage } from "./list";
 import { LabelsMenu } from "./label";
@@ -117,6 +118,9 @@ function Mail({
   const managed = accounts.find(({ id }) => shown?.what === "manage" && id === shown.account);
   /** That the user opened or closed the list of labels, while the list `on` showed. */
   const [menu, setMenu] = useState<{ isOpen: boolean; on: string }>();
+  /** The filters of the search box. They go with the login, as this page does. */
+  const [isFiltering, setFiltering] = useState(false);
+  const [held, setHeld] = useState(NO_FILTERS);
   const isBeside = useSyncExternalStore(watchWidth, isWide);
   // Over the threads it closes when the user goes to another list. Beside them there is room, so it stays as it is.
   const isMenuOpen =
@@ -249,6 +253,12 @@ function Mail({
           waiting={screen.waiting}
           sought={screen.search?.wanted}
           places={places.map(({ id }) => id)}
+          filtering={{
+            isOpen: isFiltering,
+            held,
+            onToggle: () => setFiltering(!isFiltering),
+            onHold: setHeld,
+          }}
           onSearch={session.search}
           onClear={() => {
             if (list === ALL) {

@@ -431,37 +431,39 @@ ul {
   box-shadow: var(--lift);
 }
 
-/* The box to search in. Its words are large enough that a phone doesn't zoom in on them. */
+/* The box to search in, with its buttons. Its words are large enough that a phone doesn't zoom in on them. */
 .find {
-  position: relative;
-  --inside: calc(var(--space) + var(--icon) + var(--space-row));
+  display: flex;
+  align-items: center;
+  height: var(--find);
+  border: var(--edge-strong) solid var(--edge);
+  border-radius: var(--radius);
+  background: var(--card);
 }
 
-.find > svg {
-  position: absolute;
-  inset-block: 0;
-  inset-inline-start: var(--space);
-  margin-block: auto;
-  color: var(--quiet-ink);
-  pointer-events: none;
+.find:has(input:focus-visible) {
+  outline: var(--ring) solid var(--focus);
+  outline-offset: var(--ring-gap);
 }
 
 .find input {
-  width: 100%;
-  height: var(--find);
+  flex: 1;
+  min-width: 0;
+  height: 100%;
   margin: 0;
-  padding: 0 var(--inside);
-  border: var(--edge-strong) solid var(--edge);
-  border-radius: var(--radius);
+  padding: 0;
+  border: 0;
   appearance: none;
-  background: var(--card);
+  background: none;
   color: inherit;
   font: inherit;
   font-size: var(--subject);
+  text-overflow: ellipsis;
 }
 
+/* The whole box has it. */
 .find input:focus-visible {
-  border-radius: var(--radius);
+  outline: 0;
 }
 
 .find input::placeholder {
@@ -474,18 +476,37 @@ ul {
   display: none;
 }
 
+/* Each is as large as a finger needs, and looks smaller. */
 .find button {
-  position: absolute;
-  inset-block: 0;
-  inset-inline-end: var(--ring-gap);
-  display: grid;
-  place-items: center;
-  width: var(--touch);
-  margin-block: auto;
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-tiny);
+  min-width: var(--touch);
   padding: 0;
-  border-radius: var(--radius-inner);
-  background: none;
+  border: var(--space-hair) solid transparent;
+  border-radius: var(--radius);
+  background: none padding-box;
   color: inherit;
+}
+
+.find button[type="submit"] {
+  color: var(--quiet-ink);
+}
+
+.find .opener {
+  padding: 0 var(--space-tiny);
+  font-size: var(--small);
+}
+
+.find .opener[aria-expanded="true"] {
+  background-color: var(--quiet-fill);
+}
+
+.find .opener.set {
+  background-color: var(--button);
+  color: var(--button-ink);
 }
 
 search {
@@ -2191,6 +2212,11 @@ dialog input::placeholder {
 
 /* The tabs go under the name, and the cards nearly to the edges. */
 @media (max-width: 47.5rem) {
+  /* The words of a search need the room. */
+  .find .opener span {
+    display: none;
+  }
+
   header:has(nav) .bar {
     grid-template-columns: 1fr auto;
     grid-template-rows: 1fr 1fr;

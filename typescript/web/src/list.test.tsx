@@ -2,6 +2,7 @@ import { cleanup, fireEvent, render, screen, within } from "@testing-library/rea
 import { afterEach, expect, test, vi } from "vitest";
 import type { Account } from "./core";
 import { account, on, thread } from "./fakes";
+import { NO_FILTERS } from "./filters";
 import { keepLeft, ListPage } from "./list";
 import { listAt, SWEEP } from "./lists";
 import type { Older } from "./session";
@@ -49,6 +50,7 @@ function show(
       canMoveTo={canMoveTo}
       left={keepLeft()("inbox")}
       many={many}
+      filtering={{ isOpen: false, held: NO_FILTERS, onToggle: nothing, onHold: nothing }}
       onSearch={nothing}
       onClear={nothing}
       onSearchAgain={nothing}

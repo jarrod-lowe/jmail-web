@@ -71,6 +71,7 @@ async function expectFound(page: Page, isNothing: boolean): Promise<void> {
 
 /** Searches again, in all places where an earlier run may have left the email. */
 async function filter(page: Page): Promise<void> {
+  await page.getByRole("button", { name: "Filters", exact: true }).click();
   await page.getByRole("button", { name: "Place: Any place" }).click();
   const dialog = page.getByRole("dialog", { name: "Place" });
   const places = ["Sweep", "Now", "Listen", "Desk", "Think", "Archive"];
