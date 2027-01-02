@@ -138,7 +138,13 @@ on core's API, which needs no login. `web` is this client's name there. Any othe
   that it doesn't know. The mistake goes once the user changes that step.
 - **A new rule is a draft too,** one for each account. Its place is kept as the IDs of the rules around it, so it stays right when
   another device changes the list. The app makes its ID from its name, in `src/starting.ts`. If another rule has that, or core
-  keeps it for itself, the app tries the next by itself. `newRule` of the session can begin one that has something in it already.
+  keeps it for itself, the app tries the next by itself.
+- **A rule from an email starts with what core would say of that email,** which `src/facts.ts` works out as core's `message` module
+  does. So `from` and `domains` are there only if the sender is proven, and is the only one. Core gives the app no domains, so
+  only the part after the @ is offered, which core always lists. The names, and how each is compared, come from core. The app itself
+  knows the event, the module, "Join thread" and the keys of those values.
+- **`/rules/<account>/+` opens the page at the new rule.** If there is none, as after a reload, it is only the page.
+- **The draft keeps the ID of the email's thread,** so that the editor can offer it. Core never gets to know that it was from there.
 - **Core keeps nothing of a deleted rule,** so "Undo" makes it again, beside the rules that were around it. Core takes only the
   newest version of the starting rule that it was a copy of. So if that has changed, it comes back with its own steps, as a copy
   of the newest. If the undo fails, it can be pressed again.

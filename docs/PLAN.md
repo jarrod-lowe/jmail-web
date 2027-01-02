@@ -349,7 +349,7 @@ Agreed with the owner on 2027-01-02, from sketches. Four PRs, which change only 
 | --- | --- | --- |
 | 1 | Change a rule | Built |
 | 2 | Make a rule, with a **+** in the list | Built |
-| 3 | Start a rule from an email | Not built yet |
+| 3 | Start a rule from an email | Built |
 | 4 | Set and read the values that a rule names itself, for a timer | Not built yet |
 
 Changing a rule:
@@ -381,13 +381,19 @@ Making a rule:
 - **"Undo" deletes it again,** unless what it says was changed since.
 - **A new rule is on once it is saved,** and acts only on what happens from then on.
 
-Starting a rule from an email, which isn't built yet:
+Starting a rule from an email:
 
-- **"Make a rule" is on each message that came in.** It lists what the message has: who it is from, the domains, who it is to, the
-  subject and the kind of sender. Nothing is ticked, and each tick becomes an `if`. If it isn't proven who sent the message, it
-  offers what the message claims.
+- **"Make a rule" is on each message that came in.** It lists what the message has: who it is from, the domain, each address that
+  it is to, the subject and the kind of sender. Nothing is ticked, and each tick becomes an `if`. If it isn't proven who sent the
+  message, it offers what the message claims.
 - **The editor then opens with an empty "Do",** under the sender's name. The rule goes just below the last one that has a "Join
-  thread" step, as a rule above that can't label or move the thread.
+  thread" step, as a rule above that can't label or move the thread. If there is none, it goes last.
+- **An unsaved new rule isn't replaced.** "Make a rule" then says that there is one, with a way to it. One that nothing was written
+  in gives way.
+- **Such a rule can have "This conversation"** wherever it takes a certain thread. Once it is saved, it says "one certain thread",
+  as nothing says what that thread is about.
+- **Of the rules that join a message to a thread, the first wins.** The app doesn't work out what rules mean (the owner), so it says
+  nothing of that. The user can move the rule.
 
 #### Web 14: Sweep in batches
 
