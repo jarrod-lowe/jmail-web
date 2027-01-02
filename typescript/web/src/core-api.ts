@@ -1,6 +1,5 @@
-// Made by openapi-typescript 7.13.0 from api/openapi.yaml in jmail-core, at commit
-// 9158a56d7ca4b7f22e99ca1b76e4abe0133e7db3. Then changed by hand, as that says "read" and "unread" for what is "seen"
-// and "unseen" now. It is to be made again once core has those names.
+// Made by openapi-typescript 7.13.0 from api/openapi.yaml in jmail-core, before the commit that says "seen" and
+// "unseen" there, so it is to be made again once that is merged.
 // docs/ARCHITECTURE.md says how to make it again.
 
 /**
@@ -531,7 +530,9 @@ export interface paths {
      *     A 400 says everything that is wrong with the rule: `name` is the place, such as `/steps/2/args/place`, and `why` is a
      *     code. A rule that is off is checked too.
      *
-     *     With `from`, the rule is a copy of that default rule. Its `id` can be another one, as that may be taken.
+     *     With `from`, the rule is a copy of that default rule. Its `id` can be another one, as that may be taken. If it names a
+     *     label that comes with the default rules, and the account has never had that, the label is made with the rule. One that
+     *     was deleted isn't brought back.
      *
      *     For 24 hours, a repeat with the same `Idempotency-Key` adds no other rule, and gives the one that was made, as it is
      *     then. If that was deleted since, it gets a 404. After an error in the 500s, or no answer, the rule may have been made:
@@ -539,7 +540,7 @@ export interface paths {
      *
      *     A 409 that names `/id` means that another rule has that ID, and one that names `Idempotency-Key` that the key was used
      *     for another request. A 409 with the kind `conflict` and no `fields` means that other changes kept getting in the way,
-     *     and nothing was changed: try again. A 409 with the kind `overQuota` means that the account has 200 rules, and can't have
+     *     and nothing was changed: try again. A 409 with the kind `overQuota` means that the account has 200 rules, or 200 labels when the rule needs a new one, and can't have
      *     more. An account that isn't the caller's gets a 404.
      */
     post: operations["createRule"];
@@ -589,13 +590,54 @@ export interface paths {
      *     nothing.
      *
      *     To take a new version of a default rule, send its steps with `from`. To keep the steps as they are, and only record that
-     *     they were compared with that version, send `from` alone.
+     *     they were compared with that version, send `from` alone. With `from` or `steps`, a rule that is a copy can bring a label,
+     *     as in createRule, and a 409 with the kind `overQuota` means that there is no room for it.
      *
      *     It changes only what happens from then on. A rule that isn't there gets a 404, and so does one of `afterEverything`, and
      *     an account that isn't the caller's. A 409 means that other changes kept getting in the way, and nothing was changed:
      *     try again.
      */
     patch: operations["changeRule"];
+    trace?: never;
+  };
+  "/v1/accounts/{acct}/messages": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        /**
+         * @description The ID of the account that the call is for
+         * @example madeup1
+         */
+        acct: components["parameters"]["Account"];
+      };
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Saves a message that somebody wrote
+     * @description For a type whose form has the `finish` `save`, such as a note. Nobody outside the account gets the message, and it is never
+     *     unseen. `fields` has what was filled in, and nothing for a field that is empty.
+     *
+     *     The account's rules for the event `message.saved` choose the thread, and the one in `wantedThread` is only what the
+     *     message asks for. The answer has the thread that it is in. If the thread that it asks for is gone, it is saved in another.
+     *
+     *     A repeat with the same `Idempotency-Key` saves no other message, and gives the one that was saved, with its thread as it is
+     *     then. If that is gone since, it gets a 404. After an error in the 500s, or no answer, the message may have been saved: send
+     *     it again with the same key.
+     *
+     *     A 400 names each thing that is wrong, and `why` says what: `/type` is `notThere`, or has `noForm`, or is `notYet` possible.
+     *     A field, such as `/fields/text`, is `missing`, `tooLong`, `malformed`, or `notInForm`, as is a `format` that the form
+     *     doesn't take. A 409 that names `Idempotency-Key` means that the key was used for another request. A 409 with no `fields`
+     *     means that other changes kept getting in the way, and nothing was saved: try again. An account that isn't the caller's gets
+     *     a 404.
+     */
+    post: operations["createMessage"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
     trace?: never;
   };
   "/v1/accounts/{acct}/contacts": {
@@ -1105,6 +1147,13 @@ export interface components {
        *             "id": "lb_mfrggzdfmztwq2lknnwg23tpob",
        *             "name": "Travel"
        *           }
+       *         ],
+       *         "types": [
+       *           {
+       *             "type": "madeup",
+       *             "create": false,
+       *             "why": "notYet"
+       *           }
        *         ]
        *       }
        *     ]
@@ -1251,6 +1300,119 @@ export interface components {
        *     ]
        */
       addressKinds?: string[];
+      compose?: components["schemas"]["Form"];
+    };
+    /**
+     * @description The form for creating a message of the type. It is left out for a type that nobody can create. All its words are in the
+     *     words: the type's `create` starts a message, and its `finish` saves or sends it
+     */
+    Form: {
+      /**
+       * @description What finishing it does. With `save` core saves it, and nobody outside the account gets it. With `send` the type
+       *     sends it. There may be new ones, and then don't offer to create one
+       * @example save
+       */
+      finish: string;
+      /**
+       * @description Whether it can have files
+       * @example false
+       */
+      attachments: boolean;
+      /**
+       * @description What a person fills in, in the order to show them. One of them is `text`
+       * @example [
+       *       {
+       *         "field": "text",
+       *         "kind": "text",
+       *         "required": true,
+       *         "maxLength": 10000,
+       *         "formats": [
+       *           "text/plain"
+       *         ]
+       *       }
+       *     ]
+       */
+      fields: components["schemas"]["FormField"][];
+      /**
+       * @description What each kind of address in the fields looks like, by kind: a format of JSON Schema, such as `idn-email` or `uri`. For
+       *     one that you don't know, take any text. The kind's name is the type's phrase `addressKind.<kind>`
+       * @example {
+       *       "madeup": "idn-email"
+       *     }
+       */
+      addressFormats: {
+        [key: string]: components["schemas"]["AddressFormat"];
+      };
+    };
+    /**
+     * @description A format of JSON Schema. There may be any
+     * @example idn-email
+     */
+    AddressFormat: string;
+    /** @description One thing that a person fills in. Its name is the type's phrase `field.<field>`, or else core's own one of that name */
+    FormField: {
+      /**
+       * @description What it is, such as `to`, `cc`, `bcc`, `subject` or `text`. There may be new ones, to show by their `kind`
+       * @example text
+       */
+      field: string;
+      /**
+       * @description What to show: a `line`, a longer `text`, or a list of `addresses`. There may be new ones. If a field that you can't
+       *     show is `required`, don't offer to create one
+       * @example text
+       */
+      kind: string;
+      /**
+       * @description Whether it has to be filled in
+       * @example true
+       */
+      required: boolean;
+      /**
+       * Format: int64
+       * @description The most characters. Always there for a line and a text
+       * @example 10000
+       */
+      maxLength?: number;
+      /**
+       * @description The media types that the text can have, the one that the type likes best first. It is always there for a text, with
+       *     `text/plain` among them
+       * @example [
+       *       "text/plain"
+       *     ]
+       */
+      formats?: string[];
+      /**
+       * @description The kinds of address to take. Always there for addresses
+       * @example [
+       *       "madeup"
+       *     ]
+       */
+      addressKinds?: string[];
+      /**
+       * Format: int64
+       * @description The most addresses. Always there for addresses
+       * @example 50
+       */
+      maxItems?: number;
+    };
+    /** @description Whether a message of a type can be created in an account */
+    AccountType: {
+      /**
+       * @description Its name, as in `types` of startup
+       * @example madeup
+       */
+      type: string;
+      /**
+       * @description Whether it can
+       * @example false
+       */
+      create: boolean;
+      /**
+       * @description A code for why not, such as `notYet`, which core can't do yet. Core's phrase `why.<code>` says it. There may be new ones.
+       *     It is left out if `create` is true
+       * @example notYet
+       */
+      why?: string;
     };
     /** @description What a client needs to know of the words before it asks for them */
     WordsVersion: {
@@ -1280,7 +1442,8 @@ export interface components {
       version: components["schemas"]["WordsStamp"];
       /**
        * @description Core's own phrases. The name of each says what it is for: `label.inbox` is the list `inbox`, and `error.notFound`
-       *     is the kind of error `notFound`
+       *     is the kind of error `notFound`. `field.subject` is the field `subject` of a form, and `why.notYet` is why a type
+       *     can't be created
        * @example {
        *       "label.inbox": "Sweep"
        *     }
@@ -1290,7 +1453,7 @@ export interface components {
       };
       /**
        * @description The phrases of each type, by its name. `name` is what the type is called, and `count` is how many messages there
-       *     are, with the plural `count`
+       *     are, with the plural `count`. Those of a form are described with `compose` in startup
        * @example {
        *       "madeup": {
        *         "name": "Made up",
@@ -1373,6 +1536,17 @@ export interface components {
        * @example /madeup-live/changes/madeup1
        */
       liveChannel: string;
+      /**
+       * @description The types that have a form, with `compose` in `types` of startup, and whether one can be created here
+       * @example [
+       *       {
+       *         "type": "madeup",
+       *         "create": false,
+       *         "why": "notYet"
+       *       }
+       *     ]
+       */
+      types: components["schemas"]["AccountType"][];
     };
     /**
      * @description The label's ID, which never changes
@@ -1439,7 +1613,7 @@ export interface components {
      */
     RuleId: string;
     /**
-     * @description The event that the rule runs on. They are `message.arrives`, `time.comes` and `thread.moved`
+     * @description The event that the rule runs on. They are `message.arrives`, `message.saved`, `time.comes` and `thread.moved`
      * @example message.arrives
      */
     RuleTrigger: string;
@@ -2426,6 +2600,15 @@ export interface components {
        * @enum {boolean}
        */
       incomplete?: true;
+      /**
+       * @description Whether the best 50 messages are in the order that a second model gave them. If it is false, that model was slow or
+       *     down. The same threads are here, in an order that is often not as good, and the same search may do better later.
+       *
+       *     It is left out if no model was to order them: if the text has a code, an address or something in double quotes, if there
+       *     was no text, and if fewer than two messages were found
+       * @example true
+       */
+      reranked?: boolean;
     };
     /** @description A thread that a search found */
     SearchResult: {
@@ -2483,8 +2666,8 @@ export interface components {
       senderKind: components["schemas"]["SenderKind"];
       about?: components["schemas"]["MessageAbout"];
       /**
-       * @description Whether the thread is seen
-       * @example true
+       * @description Whether the thread is seen. It is unseen if any message that came in to it is
+       * @example false
        */
       seen: boolean;
       /**
@@ -2665,7 +2848,7 @@ export interface components {
        */
       deliveredTo: string[];
       /**
-       * @description Whether it is seen
+       * @description Whether it is seen. What the account sent always is
        * @example false
        */
       seen: boolean;
@@ -2867,6 +3050,7 @@ export interface components {
       ownRows: components["schemas"]["Outcome"];
       ownFilesListed: components["schemas"]["Outcome"];
       ownIndexSearched: components["schemas"]["Outcome"];
+      otherFileAdded: components["schemas"]["Outcome"];
       otherFileRead: components["schemas"]["Outcome"];
       otherFilesListed: components["schemas"]["Outcome"];
       otherIndexSearched: components["schemas"]["Outcome"];
@@ -3041,6 +3225,52 @@ export interface components {
        */
       seen: boolean;
     };
+    /** @description A message that a person wrote */
+    NewMessage: {
+      /**
+       * @description Its type, as in `types` of startup
+       * @example madeupNote
+       */
+      type: string;
+      /**
+       * @description The thread that it is for. It starts one of its own without this
+       * @example mfrggzdfmztwq2lknnwg23tpob
+       */
+      wantedThread?: string;
+      fields: components["schemas"]["WrittenFields"];
+    };
+    /** @description What the person filled in, by the `field` of each one in the type's form */
+    WrittenFields: {
+      /**
+       * @description One line
+       * @example A title
+       */
+      subject?: string;
+      text?: components["schemas"]["WrittenText"];
+    };
+    /** @description A text in one of the formats that the form takes */
+    WrittenText: {
+      /**
+       * @description Its media type
+       * @example text/plain
+       * @enum {string}
+       */
+      format: "text/plain" | "text/html";
+      /**
+       * @description The text
+       * @example Ring the plumber
+       */
+      value: string;
+    };
+    /** @description The message that was saved, and where */
+    SavedMessage: {
+      /**
+       * @description Its ID
+       * @example mfrggzdfmztwq2lknnwg23tpob
+       */
+      messageId: string;
+      thread: components["schemas"]["ListedThread"];
+    };
     /** @description The thread that the messages are in */
     ModifiedMessages: {
       thread: components["schemas"]["ListedThread"];
@@ -3205,6 +3435,7 @@ export interface components {
        *     ]
        */
       variables?: components["schemas"]["Variable"][];
+      compose?: components["schemas"]["Compose"];
       /**
        * @description What a person reads, by language: a tag of BCP 47 in its canonical form, with a language, and maybe a script and a
        *     region. `en` has to be there, with every phrase. Another language may leave some out.
@@ -3218,6 +3449,90 @@ export interface components {
       words: {
         [key: string]: components["schemas"]["Phrases"];
       };
+    };
+    /** @description That a person can create a message of the type, and what the form for it has. Left out for a type that can't be created */
+    Compose: {
+      /**
+       * @description What finishing it does: core saves it, or the type sends it. Nobody outside the account gets one that is saved
+       * @example save
+       * @enum {string}
+       */
+      finish: "save" | "send";
+      /**
+       * @description Whether it can have files. Left out means no
+       * @example false
+       */
+      attachments?: boolean;
+      /**
+       * @description What a person fills in, in order. No two have the same `field`, and `text` is always there
+       * @example [
+       *       {
+       *         "field": "text",
+       *         "kind": "text",
+       *         "required": true,
+       *         "formats": [
+       *           "text/plain"
+       *         ]
+       *       }
+       *     ]
+       */
+      fields: components["schemas"]["ComposeField"][];
+      /**
+       * @description What each kind of address in the fields looks like, by kind: a format of JSON Schema, such as `idn-email` or `uri`
+       * @example {
+       *       "madeup": "idn-email"
+       *     }
+       */
+      addressFormats?: {
+        [key: string]: components["schemas"]["AddressFormat"];
+      };
+    };
+    /** @description One thing that a person fills in */
+    ComposeField: {
+      /**
+       * @description What it is to core
+       * @example text
+       * @enum {string}
+       */
+      field: "to" | "cc" | "bcc" | "subject" | "text";
+      /**
+       * @description What a person fills in: one line, a longer text, or a list of addresses. Each field has one kind that fits
+       * @example text
+       * @enum {string}
+       */
+      kind: "line" | "text" | "addresses";
+      /**
+       * @description Whether it has to be filled in. Left out means no
+       * @example true
+       */
+      required?: boolean;
+      /**
+       * Format: int64
+       * @description The most characters, for a line or a text. Left out means as many as core takes: 1,000 for a line, and 50,000 for
+       *     a text
+       * @example 10000
+       */
+      maxLength?: number;
+      /**
+       * @description The media types that a text can have, the one that the type likes best first. `text/plain` is always there
+       * @example [
+       *       "text/plain"
+       *     ]
+       */
+      formats?: ("text/plain" | "text/html")[];
+      /**
+       * @description The kinds of address that it takes, which are among the type's
+       * @example [
+       *       "madeup"
+       *     ]
+       */
+      addressKinds?: string[];
+      /**
+       * Format: int64
+       * @description The most addresses. Left out means as many as core takes, which is 1,000
+       * @example 50
+       */
+      maxItems?: number;
     };
     /** @description A value that a message of the type can have */
     Variable: {
@@ -3244,7 +3559,9 @@ export interface components {
      * @description A type's words in one language. Each type has `name`, which is what it is called, and `count`, which is how many messages
      *     there are, with the plural `count`. One with `variables` also has `about`, a sentence on them, and for each of them
      *     `variable.<key>`, its name, `about.variable.<key>`, a sentence on it, and `variable.<key>.<value>`, the name of each value
-     *     of a choice. Any other is refused
+     *     of a choice. One with `compose` also has `create`, which starts a message, `finish`, which saves or sends it, and
+     *     `addressKind.<kind>`, the name of each kind of address in its fields. It may have `field.<field>`, its own name for a field.
+     *     Any other is refused
      * @example {
      *       "name": "Made up",
      *       "count": "{count, plural, one {# made-up message} other {# made-up messages}}"
@@ -4804,6 +5121,52 @@ export interface operations {
         };
         content: {
           "application/json": components["schemas"]["Rule"];
+        };
+      };
+      400: components["responses"]["InvalidRequest"];
+      401: components["responses"]["NoLogin"];
+      403: components["responses"]["Forbidden"];
+      404: components["responses"]["NotFound"];
+      409: components["responses"]["Conflict"];
+      429: components["responses"]["TooMany"];
+      500: components["responses"]["Failed"];
+    };
+  };
+  createMessage: {
+    parameters: {
+      query?: never;
+      header: {
+        /**
+         * @description The client makes up a random one for each new request, and sends the same one to repeat it. It is kept apart for
+         *     each account
+         * @example 01981c4e-7a55-7c1e-9f0e-2f6b8a3f5d10
+         */
+        "Idempotency-Key": components["parameters"]["IdempotencyKey"];
+      };
+      path: {
+        /**
+         * @description The ID of the account that the call is for
+         * @example madeup1
+         */
+        acct: components["parameters"]["Account"];
+      };
+      cookie?: never;
+    };
+    /** @description The message to save */
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["NewMessage"];
+      };
+    };
+    responses: {
+      /** @description The message's ID, and its thread as it is now */
+      200: {
+        headers: {
+          "Cache-Control": components["headers"]["NoStore"];
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["SavedMessage"];
         };
       };
       400: components["responses"]["InvalidRequest"];

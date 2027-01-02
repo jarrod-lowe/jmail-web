@@ -429,7 +429,7 @@
         },
         { "about": "The labels on it.", "key": "labels", "kind": "labels", "name": "labels" },
         {
-          "about": "Whether everything in it is seen, not counting a message that just arrived.",
+          "about": "Whether all of it is seen, not counting a message that just arrived.",
           "key": "seen",
           "kind": "yesNo",
           "name": "seen"

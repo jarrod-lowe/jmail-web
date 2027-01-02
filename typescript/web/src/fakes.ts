@@ -131,6 +131,7 @@ export function account({
     totals: { inbox: { total, unseen } },
     inbox: { threads: list, more, ...(more && { next: cursorOf(list.at(-1)) }) },
     labels: [],
+    types: [],
     liveChannel: `/madeup-live/changes/${id}`,
   };
 }
