@@ -1,6 +1,6 @@
 import type { LabelName, Rule, RuleChange, RuleParts, RuleMistake } from "./core";
 import { isSame, type Spot as Place } from "./starting";
-import { type Given, givenBy, nameOf, type Sort, sortOf } from "./words";
+import { type Given, givenBy, isOwnName, namedIn, nameOf, type Sort, sortOf } from "./words";
 
 /**
  * A rule while the user changes it, and what they can choose. All choices come from what core says that a rule can be
@@ -65,6 +65,8 @@ export interface Value {
   /** What gives it, by its name. */
   from: string;
   sort: Sort;
+  /** A rule named it, so nobody knows whether it is there. */
+  isNamed?: boolean;
 }
 
 /** What can be there in place of an argument or a value to compare with. */
@@ -73,8 +75,8 @@ export interface Choices {
   fixed: unknown[];
   /** Those from the steps above that fit. */
   refs: string[];
-  /** What the user can write, if they can. */
-  typed: "text" | "number" | undefined;
+  /** What the user can write, if they can. It is "any" if that can be a text and also a number. */
+  typed: "text" | "number" | "any" | undefined;
 }
 
 type Part = RuleParts["modules"][number];
@@ -87,7 +89,7 @@ export type Content = Pick<Rule, "name" | "description" | "steps">;
 export type Start = Partial<Content> & Pick<Draft, "thread">;
 
 /** How long core lets these be. It says so only in the document of its API. */
-export const LONGEST = { name: 80, description: 500 };
+export const LONGEST = { name: 80, description: 500, ownName: 40 };
 
 const NOTHING: Content = { name: "", steps: [] };
 
@@ -214,6 +216,49 @@ export function refused(draft: Draft, problem: string, mistakes: RuleMistake[]):
   return { ...draft, isSaving: false, isTried: true, refusals, problem };
 }
 
+/** The arguments of a step that the rule named itself, in their order. */
+export function ownIn(step: Step, given: Given): [name: string, value: unknown][] {
+  const part = partOf(step, given);
+  const isOwn = (name: string) => !part?.takes.some(({ key }) => key === name);
+  return part?.takesOwn
+    ? Object.entries(step.args ?? {}).flatMap(([name, value]) =>
+        isOwn(name) ? [[name.trimEnd(), value]] : [],
+      )
+    : [];
+}
+
+/**
+ * A step with these as the arguments that the rule names. While the user writes a name it can be one that is there
+ * already, or start with a digit, which would put it first. Then it has spaces at its end, and can't be saved.
+ */
+export function withOwn(step: Step, own: [name: string, value: unknown][], given: Given): Step {
+  const takes = partOf(step, given)?.takes ?? [];
+  const args = new Map(
+    Object.entries(step.args ?? {}).filter(([name]) => takes.some(({ key }) => key === name)),
+  );
+  const taken = new Set(takes.map(({ key }) => key));
+  for (const [name, value] of own) {
+    let key = /^\d/.test(name) ? `${name} ` : name;
+    while (args.has(key) || taken.has(key)) {
+      key += " ";
+    }
+    args.set(key, value);
+  }
+  return { ...step, args: Object.fromEntries(args) };
+}
+
+/** The names of their own that these steps give a value, or use one by, in their order. */
+export function ownNames(steps: Step[], given: Given): string[] {
+  const all = steps.flatMap((step) => [
+    ...ownIn(step, given).map(([name]) => name),
+    ...refsIn(step).flatMap((ref) => namedIn(ref, given)?.name ?? []),
+  ]);
+  return [...new Set(all)].filter(isOwnName);
+}
+
+/** Stands at the end of a reference to a value whose name the user still has to write. */
+export const isToName = (ref: string) => ref.endsWith(".");
+
 /** The values that the event and the first `nth` of these steps give. One that two steps give is there once. */
 export function valuesOver(steps: Step[], nth: number, given: Given): Value[] {
   const { trigger, modules, actions } = given.names;
@@ -224,9 +269,16 @@ export function valuesOver(steps: Step[], nth: number, given: Given): Value[] {
       ...actions.filter(({ id }) => id === act),
     ]);
   const all = [{ ...trigger, gives: eventOf(given)?.gives ?? [] }, ...new Set(givers)];
-  return all.flatMap(({ id, name, gives }) =>
-    gives.map((sort) => ({ ref: `${id}.${sort.key}`, from: name, sort })),
-  );
+  const own = new Set([...(given.own ?? []), ...ownNames(steps.slice(0, nth), given)]);
+  return all.flatMap(({ id, name, gives, ...part }) => [
+    ...gives.map((sort) => ({ ref: `${id}.${sort.key}`, from: name, sort })),
+    // Any name can be asked for, so the last of these is for one that the user writes.
+    ...("givesOwn" in part ? [...own, ""] : []).flatMap((key) => {
+      const ref = `${id}.${key}`;
+      const sort = namedIn(ref, given) && sortOf(ref, given);
+      return sort ? [{ ref, from: name, sort, isNamed: true }] : [];
+    }),
+  ]);
 }
 
 const eventOf = ({ names, when }: Given) => names.events.find(({ id }) => id === when);
@@ -272,19 +324,18 @@ export function choicesFor(sort: Sort, values: Value[], given: Labelled): Choice
     yesNo: [true, false],
     choice: sort.values?.map(({ value }) => value) ?? [],
     id: [...ids, ...own, ...here].map(({ id }) => ({ id })),
+    any: [true, false, ...[...ids, ...own].map(({ id }) => ({ id }))],
   };
   return {
     fixed: fixed[as ?? ""] ?? [],
     refs: values.filter((one) => fits(one.sort, sort, given)).map(({ ref }) => ref),
-    typed: as === "text" || as === "number" ? as : undefined,
+    typed: as === "text" || as === "number" || as === "any" ? as : undefined,
   };
 }
 
-/** Whether the app can offer anything for this sort. One whose kind nobody knows until the rule runs stays as it is. */
-export function canChoose({ kind }: Sort, given: Given): boolean {
-  const one = kindOf(kind, given);
-  return one !== undefined && one.written?.as !== "any";
-}
+/** Whether the app can offer anything for this sort. */
+export const canChoose = ({ kind }: Sort, given: Given): boolean =>
+  kindOf(kind, given) !== undefined;
 
 /** Whether a value can be used where another sort is wanted. For a choice it can't be anything else than what is wanted. */
 function fits(got: Sort, wanted: Sort, given: Given): boolean {
@@ -305,7 +356,7 @@ export function withPart(step: Step, id: string, values: Value[], given: Given):
     const { key, kind, needed } = sort;
     const had = before?.takes.some((one) => one.key === key && one.kind === kind);
     const has = had ? step.args?.[key] : undefined;
-    const [only, ...others] = values.filter((one) => fits(one.sort, sort, given));
+    const [only, ...others] = values.filter((one) => !one.isNamed && fits(one.sort, sort, given));
     if (has !== undefined) {
       args[key] = has;
     } else if (needed) {
@@ -329,7 +380,8 @@ export function withoutArg(step: Step, key: string): Step {
 export function withRef(step: Step, ref: string, values: Value[], given: Given): Step {
   const [had, how, compared] = step.if ?? [];
   const before = typeof had === "string" ? sortOf(had, given) : undefined;
-  const now = values.find((one) => one.ref === ref)?.sort;
+  const isNamed = namedIn(ref, given) !== undefined;
+  const now = isNamed ? sortOf(ref, given) : values.find((one) => one.ref === ref)?.sort;
   if (!now) {
     return step;
   }
@@ -371,7 +423,12 @@ export function mistakesIn(draft: Draft, given: Given): Mistake[] {
         const key = steps.find((one) => one.key === wanted)?.step;
         const sort = key && partOf(key, given)?.takes.find((one) => one.key === arg);
         const says = wanted === undefined ? (WHOLE[why] ?? OTHER) : (WHY[why] ?? OTHER);
-        return { step: wanted, says: sort ? `“${sort.name}”: ${lower(says)}` : says };
+        const own = key && ownIn(key, given).some(([one]) => one === arg) ? arg : undefined;
+        const called = sort?.name ?? own;
+        return {
+          step: wanted,
+          says: called === undefined ? says : `“${called}”: ${lower(says)}`,
+        };
       });
   const nameless = isTried && name.trim() === "";
   return [
@@ -396,6 +453,8 @@ export function mistakesIn(draft: Draft, given: Given): Mistake[] {
 
 /** What is still empty in a step. */
 function gapsIn(step: Step, given: Given): string[] {
+  const isUnnamed = refsIn(step).some((ref) => isToName(ref) && namedIn(ref, given));
+  const nameless = isUnnamed ? ["Write the name of the value."] : [];
   if (step.if) {
     const values = comparedIn(step);
     const isEmpty = values?.length === 0;
@@ -403,15 +462,22 @@ function gapsIn(step: Step, given: Given): string[] {
       return ["Choose a value to check."];
     }
     if (isEmpty) {
-      return ["Add something to compare it with."];
+      return [...nameless, "Add something to compare it with."];
     }
-    return hasNoNumber(step, given) ? ["Compare it with a number."] : [];
+    return [...nameless, ...(hasNoNumber(step, given) ? ["Compare it with a number."] : [])];
   }
   if (step.run === "" || step.do === "") {
     return [step.run === "" ? "Choose what to run." : "Choose an action."];
   }
   const part = partOf(step, given);
   const { args = {} } = step;
+  const own = ownIn(step, given).flatMap(([name, value]) =>
+    name === ""
+      ? ["Give the value a name."]
+      : value === undefined || value === ""
+        ? [`Say what “${name}” is.`]
+        : [],
+  );
   const gaps = (part?.takes ?? []).flatMap((sort) => {
     const isOpen = args[sort.key] === undefined || args[sort.key] === "";
     if (!isOpen || !(sort.needed || sort.key in args)) {
@@ -421,7 +487,8 @@ function gapsIn(step: Step, given: Given): string[] {
     return [`${isWritten ? "Fill in" : "Choose"} the ${sort.name}.`];
   });
   const hasAny = part?.takes.some(({ key, needed }) => !needed && key in args);
-  return part?.needsAny && !hasAny ? [...gaps, "Set at least one thing."] : gaps;
+  const all = [...new Set([...gaps, ...own, ...nameless])];
+  return part?.needsAny && !hasAny ? [...all, "Set at least one thing."] : all;
 }
 
 /** Whether what the user wrote to compare a number with isn't one. It stays in the draft, so that Save can say so. */
@@ -429,19 +496,55 @@ function hasNoNumber(step: Step, given: Given): boolean {
   const [ref] = step.if ?? [];
   const sort = typeof ref === "string" ? sortOf(ref, given) : undefined;
   const as = sort && kindOf(eachOf(sort, given).kind, given)?.written?.as;
-  return as === "number" && comparedIn(step)?.some((one) => typeof one === "string") === true;
+  const isWrong = (one: unknown) =>
+    Number.isNaN(one) || (as === "number" && typeof one === "string");
+  return comparedIn(step)?.some(isWrong) === true;
 }
 
-/** The values in a step that no step above it gives. */
-function strayIn(step: Step, above: Step[], given: Given): string[] {
+/** The references in a step. */
+function refsIn(step: Step): string[] {
   const written = step.if
     ? [{ ref: step.if[0] }, ...(comparedIn(step) ?? [])]
     : Object.values(step.args ?? {});
-  const refs = written.flatMap((one) => {
+  return written.flatMap((one) => {
     const ref = typeof one === "object" && one !== null && "ref" in one ? one.ref : undefined;
-    return typeof ref === "string" && ref !== "" && !isGiven(ref, above, given) ? [ref] : [];
+    return typeof ref === "string" && ref !== "" ? [ref] : [];
   });
-  return [...new Set(refs)].map((ref) => `No step above it gives “${nameOf(ref, given)}”.`);
+}
+
+/** The values in a step that no step above it gives, and the names that none can have. */
+function strayIn(step: Step, above: Step[], given: Given): string[] {
+  const own = ownIn(step, given).map(([name]) => name);
+  const kind = partOf(step, given)?.takesOwn?.kind;
+  const twice = own.filter((name, nth) => name !== "" && own.indexOf(name) !== nth);
+  const refs = refsIn(step).filter((ref) => !isGiven(ref, above, given));
+  return [
+    ...new Set([
+      ...own.flatMap((name) => (kind === undefined ? [] : nameProblem(name, kind, given))),
+      ...twice.map((name) => `There are two values called “${name}”.`),
+      ...refs.flatMap((ref) => {
+        const named = isGiven(`${ref.split(".")[0]}.`, above, given) && namedIn(ref, given);
+        return named
+          ? nameProblem(named.name, named.kind, given)
+          : [`No step above it gives “${nameOf(ref, given)}”.`];
+      }),
+    ]),
+  ];
+}
+
+/** Why a rule can't name a value so, if it can't. */
+function nameProblem(name: string, wanted: string, { names }: Given): string[] {
+  const isTaken = [...names.modules, ...names.actions].some(
+    ({ takesOwn }) => takesOwn?.kind === wanted && takesOwn.notNamed.includes(name),
+  );
+  if (isTaken) {
+    return [`“${name}” can’t be the name of a value that you add.`];
+  }
+  return name === "" || isOwnName(name)
+    ? []
+    : [
+        `“${name}” can’t be a name. It has to be letters and digits, and start with a small letter.`,
+      ];
 }
 
 /** Whether something above gives a value, or may do so for all that the app knows. */

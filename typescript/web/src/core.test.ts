@@ -580,6 +580,14 @@ test.each<[string, object]>([
     },
   ],
   [
+    "no number of how many more arguments there can be",
+    {
+      actions: [
+        { id: "a", name: "A", gives: [], takes: [], takesOwn: { kind: "value", notNamed: [] } },
+      ],
+    },
+  ],
+  [
     "a wrong kind for values of a rule's own",
     { modules: [{ id: "a", name: "A", gives: [], takes: [], givesOwn: 1 }] },
   ],
