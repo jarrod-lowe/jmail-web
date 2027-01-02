@@ -542,16 +542,22 @@ test("a move from the open thread goes back to the results, which have it", asyn
   expect([cards(), line()]).toEqual([["Shed", "Leak"], "Moved to Trash: Roof quote"]);
 });
 
-test("what was searched for is in no address, and only in the history of the tab", async () => {
+/** All that the app gives the history of a tab from now on, as the browser keeps what the app can't get at again. */
+function everyState({ history }: Tab): () => string {
+  const spies = [vi.spyOn(history, "pushState"), vi.spyOn(history, "replaceState")];
+  return () => JSON.stringify(spies.flatMap((spy) => spy.mock.calls));
+}
+
+test("what was searched for is in no address, and its history has only an ID", async () => {
   const tab = await show("/everything");
+  const states = everyState(tab);
   await find("secret words");
   await follow(/Roof quote/);
-  expect(JSON.stringify(tab.history.state)).not.toContain("secret");
   await leave();
   expect(tab.location.href).toBe(ORIGIN + WHERE);
-  expect(JSON.stringify(tab.history.state)).toContain("secret words");
   const addresses = world.calls.map(({ address }) => address).join(" ");
-  expect(addresses + phone.all() + tab.sessionStorage.all()).not.toContain("secret");
+  expect(addresses + phone.all() + states()).not.toContain("secret");
+  expect(tab.sessionStorage.all()).toContain("secret words");
 });
 
 test("a reload of the results searches again, and Back and Forward don't", async () => {
@@ -590,7 +596,7 @@ test("a reload of a thread from the results opens at the same message, and Back 
 
 test("the address by itself, or with something else in the history, is that of Everything", async () => {
   const tab = phone.openTab(ORIGIN + WHERE);
-  tab.history.replaceState({ search: "roof", mark: "other" }, "");
+  tab.history.replaceState({ search: "roof" }, "");
   await show("", tab);
   expect([title(), at(tab), searches()]).toEqual(["Everything", "/everything", 0]);
   expect(tab.history.state).toBeNull();
@@ -598,11 +604,13 @@ test("the address by itself, or with something else in the history, is that of E
 
 test("nothing of a search is left after logging out, for the next one here", async () => {
   const tab = await show("/everything");
+  const states = everyState(tab);
   await find("secret words");
   await follow(/Roof quote/);
   await press("Menu");
   await press("Log out");
   expect([at(tab), tab.history.state]).toEqual(["/", null]);
+  expect(states() + tab.sessionStorage.all() + phone.all()).not.toContain("secret");
   expect(document.body.textContent).not.toMatch(/secret|Roof/);
   // Back, while nobody is logged in, and once somebody else is.
   await after(tab.history.back);
@@ -621,6 +629,20 @@ test("nothing of a search is left after logging out, for the next one here", asy
   const before = searches();
   await show("", other);
   expect([title(), box().value, searches()]).toEqual(["Everything", "", before]);
+});
+
+test("a search works in a tab that can't keep its text, and only a reload loses it", async () => {
+  const tab = await show("/everything");
+  vi.spyOn(tab.sessionStorage, "setItem").mockImplementation(() => {
+    throw new DOMException("Full", "QuotaExceededError");
+  });
+  await find();
+  await follow(/Roof quote/);
+  await leave();
+  expect([at(tab), box().value, cards().length, searches()]).toEqual([WHERE, "roof", 3, 1]);
+  cleanup();
+  await show("", tab);
+  expect([title(), box().value, searches()]).toEqual(["Everything", "", 1]);
 });
 
 test("the results start from their top, and keep their spot only for a thread", async () => {
@@ -668,5 +690,5 @@ test("a login that has ended shows the page to log in, and keeps nothing", async
   await find("secret words");
   expect(screen.getByRole("button", { name: "Log in" })).toBeTruthy();
   expect([at(tab), tab.history.state]).toEqual(["/", null]);
-  expect(tab.sessionStorage.getItem("jmail.search")).toBeNull();
+  expect(tab.sessionStorage.getItem("jmail.searches")).toBeNull();
 });

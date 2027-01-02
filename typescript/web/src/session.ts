@@ -33,7 +33,7 @@ import {
   Unsure,
   Wrong,
 } from "./core";
-import { isSearchable, searchEntry, searchIn, threadEntry, threadFrom } from "./entry";
+import { isSearchable, textsIn, threadEntry, threadFrom } from "./entry";
 import {
   alreadyHave,
   isFlagged,
@@ -291,8 +291,6 @@ export interface Session {
 
 /** How long the page may hear nothing of changes before it says so. Most breaks are over sooner. */
 const PATIENCE = 60_000;
-/** Where the tab keeps the mark of what this login searched for. */
-const MARK = "jmail.search";
 /** Of an account that came since the search. */
 const NOT_SEARCHED: Found = { trouble: { why: "failed" } };
 const LOGIN_FAILED = "Logging in didn't work. Try again.";
@@ -341,6 +339,7 @@ export function createSession(page: Document, browser: Browser): Session {
     redraw,
     (error) => endIfRefused(error, turns.screen),
   );
+  const texts = textsIn(() => browser.sessionStorage);
   /** The last change to the labels of each account, as they go to core one after the other. */
   const queue = new Map<string, Promise<unknown>>();
   /** Whether the page shows how many threads each label is on. */
@@ -363,7 +362,7 @@ export function createSession(page: Document, browser: Browser): Session {
       batches.clear();
       labels.clear();
       rules.clear();
-      forgetSearches();
+      texts.forget();
       // The next person here has no use for the address of a thread.
       browser.history.replaceState(null, "", "/");
     }
@@ -744,18 +743,9 @@ export function createSession(page: Document, browser: Browser): Session {
     }
   }
 
-  /** The mark of this login in this tab, which makes it the only one that can use what it left in the tab's history. */
-  function ownMark(): string {
-    const own = browser.sessionStorage.getItem(MARK) ?? crypto.randomUUID();
-    browser.sessionStorage.setItem(MARK, own);
-    return own;
-  }
-  const forgetSearches = () => browser.sessionStorage.removeItem(MARK);
-  /** What the entry of the browser's history that shows now says was searched for. */
+  /** What was searched for, by the entry of the browser's history that shows now. */
   const soughtHere = () =>
-    browser.location.pathname === SEARCH.path
-      ? searchIn(browser.history.state, browser.sessionStorage.getItem(MARK))
-      : undefined;
+    browser.location.pathname === SEARCH.path ? texts.textOf(browser.history.state) : undefined;
 
   function search(given: string): void {
     const text = given.trim();
@@ -769,7 +759,7 @@ export function createSession(page: Document, browser: Browser): Session {
     const searches = new Map(screen.searches);
     // The user asks for it anew, also if it is there from before.
     searches.delete(text);
-    browser.history.pushState(searchEntry(text, ownMark()), "", SEARCH.path);
+    browser.history.pushState(texts.entry(text), "", SEARCH.path);
     put({ ...screen, searches, problem: undefined });
     void arrive();
   }
@@ -781,8 +771,8 @@ export function createSession(page: Document, browser: Browser): Session {
   }
 
   /**
-   * Searches these accounts, each by itself, so that one that fails doesn't hide what the others gave. One that has no answer
-   * yet isn't asked again meanwhile, and none is asked again by itself, as each search costs.
+   * Searches these accounts, each by itself, so that one that fails doesn't hide what the others gave. One that has no
+   * answer yet isn't asked again meanwhile, and none is asked again by itself, as each search costs.
    */
   async function lookFor(core: Core, text: string, accounts: string[]): Promise<void> {
     const turn = turns.screen;
@@ -2017,7 +2007,7 @@ export function createSession(page: Document, browser: Browser): Session {
   /** What the browser's history is to remember of a page that the user goes to. entry.ts says what that can be. */
   function entryFor(path: string, { list, thread, search: shown, sought }: LoggedIn): unknown {
     if (path === SEARCH.path) {
-      return sought === undefined ? null : searchEntry(sought, ownMark());
+      return sought === undefined ? null : texts.entry(sought);
     }
     if (thread) {
       return rulesAt(path)?.at ? threadPath(thread) : null;
@@ -2077,7 +2067,7 @@ export function createSession(page: Document, browser: Browser): Session {
 
   async function logOut(): Promise<void> {
     const show = begin();
-    forgetSearches();
+    texts.forget();
     // First, as this may leave for another page, and Back would return here.
     browser.history.replaceState(null, "", "/");
     show({ name: "loading" });

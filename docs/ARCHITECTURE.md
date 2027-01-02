@@ -2,9 +2,9 @@
 
 How the web app is built, delivered and connected to `jmail-core`. **Agreed with the owner on 2026-12-30.** Only
 the login, the lists, live updates, reading a thread with its pictures and files, marking it or one message read or unread,
-moving it, its labels and flag, the page of the rules, and searching by text are built. **[The first version](PLAN.md) has only part of it:** no local
-store, sync, service worker or offline use. Which domain names to use is still open, and until then the app is at the
-address that AWS gives it.
+moving it, its labels and flag, the page of the rules, and searching by text are built. **[The first version](PLAN.md) has only
+part of it:** no local store, sync, service worker or offline use. Which domain names to use is still open, and until then
+the app is at the address that AWS gives it.
 [RDK-REQUIREMENTS.md](RDK-REQUIREMENTS.md) has what this needs from rdk.
 
 ## The shape
@@ -150,23 +150,27 @@ on core's API, which needs no login. `web` is this client's name there. Any othe
 [What the user sees](PLAN.md#web-22-search) was agreed on 2027-01-02. The results are at `/everything/search`, whatever was
 searched for.
 
-- **The results are a list that only the user gets again.** Each search costs, so nothing else ever searches: no live update, no return
-  to the page and no Undo. Those still fetch Sweep and the counts. `search`, `searchAgain` and "Refresh" in `src/session.ts` are the
-  only ways.
-- **A search is sent once.** If there is no answer, or an error, the app doesn't send it again by itself, as it does a change.
-- **The app keeps what core gave, and when it was asked for that,** as it does for any list. The user's own changes since are worked out on top
-  of it in `src/changes.ts`, so they show at once and never go back. No other thread is added, and the order stays core's.
-- **All searches since the login are kept in memory,** so Back and Forward don't search again. Asking for the same again does.
+- **The results are a list that only the user gets again.** Each search costs, so nothing else ever searches: no live
+  update, no return to the page and no Undo. Those still fetch Sweep and the counts. `search`, `searchAgain` and "Refresh"
+  in `src/session.ts` are the only ways.
+- **A search is sent once.** If there is no answer, or an error, the app doesn't send it again by itself, as it does a
+  change.
+- **The app keeps what core gave, and when it was asked for that,** as it does for any list. The user's own changes since
+  are worked out on top of it in `src/changes.ts`, so they show at once and never go back. No other thread is added, and
+  the order stays core's.
+- **All searches since the login are kept in memory,** so Back and Forward don't search again. Asking for the same again
+  does.
 - **Each account answers by itself,** so one that fails or is slow hides nothing of the others.
-- **The text is only in the state of the browser's history,** in that tab, as the browser shows addresses and keeps them. It goes to core in the
-  body of a POST. `src/entry.ts` has what the history can remember, and checks it when it is read.
-- **After a log out nobody can use it.** The page that shows is wiped at once. The browser doesn't let the app wipe those behind it, so each
-  has a mark of the login, which the tab forgets at a log out. Without the right mark the app wipes the entry, and shows
-  Everything. Until then the browser still has its text.
-- **A thread from the results has the ID of the message that fits best** in its entry of the history. The app gets older messages until that
-  one is there. If it never comes, the thread opens as any other does.
-- **When there can be more searches** comes from core's `Retry-After`, which core lets the page read. A 429 without core's `rateLimited` is from
-  AWS, and counts as any other failure.
+- **The text is never in the browser's history,** as the browser keeps and shows that. The entry has a short random ID,
+  and the text is by that ID in the tab's `sessionStorage`, and in memory. `src/entry.ts` does this, and checks what it
+  reads. An ID without a text goes to Everything. The text goes to core in the body of a POST.
+- **After a log out nothing of it is left.** The app can't wipe the entries of the history behind the page that shows, but
+  they have only IDs. It wipes the texts when the user logs out, and when a login ends.
+- **If the browser refuses to store the texts,** search still works, and only a reload loses it.
+- **A thread from the results has the ID of the message that fits best** in its entry of the history. The app gets older
+  messages until that one is there. If it never comes, the thread opens as any other does.
+- **When there can be more searches** comes from core's `Retry-After`, which core lets the page read. A 429 without core's
+  `rateLimited` is from AWS, and counts as any other failure.
 
 ### Batches of Sweep
 
@@ -455,6 +459,6 @@ only the site and the addresses in [web.yaml](../rdk/web.yaml).
 - **It passes whatever an earlier run left behind,** as rdk tries a failed test once more.
 - **It runs only after this repo's deploys.** A change in core that breaks the app shows at the next one. Core's own tests check
   its calls after each of its deploys.
-- **A search may find nothing,** as core may have stored that email before it had an index to search. So the test checks that the page shows
-  what core answered, whichever it was.
+- **A search may find nothing,** as core may have stored that email before it had an index to search. So the test checks
+  that the page shows what core answered, whichever it was.
 - **It leaves out attached pictures,** as it can't reach where core keeps files.
