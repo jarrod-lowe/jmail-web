@@ -60,22 +60,24 @@ const svg = (host) => ({
 // As core's disposition.go has it.
 const INLINE = ["image/png", "image/jpeg", "image/gif", "image/webp", "application/pdf"];
 
-/** Answers about the rules of an account, and changes them. They are all in the first list. */
-function rule(all, method, id, { position, ...wanted } = {}) {
+/** Answers about the rules of an account, and changes them. */
+function rule(all, starting, method, id, { position, ...wanted } = {}) {
   if (method === "GET") return all;
-  const [list] = all.lists;
+  const list = all.lists.find(({ when, rules }) => (id ? rules.some((one) => one.id === id) : when === wanted.when));
+  if (!list) return undefined;
   const had = list.rules.findIndex((one) => one.id === id);
-  if (id && had < 0) return undefined;
   const now = { ...list.rules[had], ...wanted };
+  const source = starting?.lists.flatMap(({ rules }) => rules).find((one) => one.id === now.from?.id);
+  if (source) now.from = { ...now.from, edited: JSON.stringify(now.steps) !== JSON.stringify(source.steps) };
   const rest = list.rules.filter((one) => one.id !== now.id);
   const beside = rest.findIndex((one) => one.id === (position?.before ?? position?.after));
-  const place = position ? beside + (position.after ? 1 : 0) : had;
+  const place = position?.at === "last" ? rest.length : position ? beside + (position.after ? 1 : 0) : had;
   list.rules = method === "DELETE" ? rest : rest.toSpliced(Math.max(0, place), 0, now);
   return now;
 }
 
 /**
- * `mail` has `accounts`, `reads` (threads by ID), `bodies` (by message ID) and perhaps `rules` (by account). `files` has what core keeps, by the ID of
+ * `mail` has `accounts`, `reads` (threads by ID), `bodies` (by message ID) and perhaps `rules` (by account) and `starting` (rules). `files` has what core keeps, by the ID of
  * the file, and `web` the pictures of others, by their address without the https. `slow` is how many ms core takes to
  * give links. `channel` picks the browser: "chromium" is the whole one, which shows a PDF. `change` may alter a file of the app's.
  */
@@ -116,7 +118,8 @@ async function start({ mail, files = {}, web = {}, slow = 0, channel, change = (
       if (request.method === "OPTIONS") return json({});
       const [, , , account, kind, id] = at.pathname.split("/");
       if (at.pathname === "/v1/rule-parts") return json(RULE_PARTS);
-      if (!account) return json({ accounts: mail.accounts, places });
+      if (at.pathname === "/v1/default-rules") return json(mail.starting ?? { version: "none", lists: [] });
+      if (!account) return json({ accounts: mail.accounts, places, defaultRules: mail.starting && { version: mail.starting.version } });
       if (kind === "files:link" && request.method === "POST" && request.headers["content-type"] === "application/json") {
         let text = "";
         request.on("data", (part) => (text += part)).on("end", () => {
@@ -133,7 +136,7 @@ async function start({ mail, files = {}, web = {}, slow = 0, channel, change = (
       if (kind === "rules") {
         let text = "";
         request.on("data", (part) => (text += part))
-          .on("end", () => json(rule(mail.rules[account], request.method, id, text && JSON.parse(text))));
+          .on("end", () => json(rule(mail.rules[account], mail.starting, request.method, id, text && JSON.parse(text))));
         return undefined;
       }
       return json(kind === "threads" ? mail.reads[id] : mail.bodies?.[id]);

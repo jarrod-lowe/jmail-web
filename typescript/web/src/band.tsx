@@ -12,6 +12,7 @@ export function MailBand({
   counts,
   refreshing,
   updating,
+  hasStartingDot,
   onGo,
   onSearch,
   onRefresh,
@@ -27,6 +28,8 @@ export function MailBand({
   refreshing: boolean;
   /** What is new shows by itself. */
   updating: boolean;
+  /** There are starting rules to look at. */
+  hasStartingDot: boolean;
   onGo: (path: string) => void;
   /** The user wants to type what to search for. */
   onSearch: () => void;
@@ -67,7 +70,12 @@ export function MailBand({
         <button type="button" aria-label={refresh} title={refresh} onClick={onRefresh}>
           <Icon name="refresh" />
         </button>
-        <Menu isRules={list === undefined} onGo={onGo} onLogOut={onLogOut} />
+        <Menu
+          isRules={list === undefined}
+          hasDot={hasStartingDot}
+          onGo={onGo}
+          onLogOut={onLogOut}
+        />
       </div>
     </Band>
   );
@@ -75,11 +83,14 @@ export function MailBand({
 
 function Menu({
   isRules,
+  hasDot,
   onGo,
   onLogOut,
 }: {
   /** The page of the rules shows. */
   isRules: boolean;
+  /** There are starting rules to look at. */
+  hasDot: boolean;
   onGo: (path: string) => void;
   onLogOut: () => void;
 }) {
@@ -87,6 +98,8 @@ function Menu({
   const box = useRef<HTMLDivElement>(null);
   const close = useCallback(() => setOpen(false), []);
   useDismiss(box, isOpen, close);
+  const why = "with starting rules to look at";
+  const name = hasDot ? `Menu ${why}` : "Menu";
   return (
     <div
       ref={box}
@@ -99,12 +112,13 @@ function Menu({
     >
       <button
         type="button"
-        aria-label="Menu"
-        title="Menu"
+        aria-label={name}
+        title={name}
         aria-expanded={isOpen}
         onClick={() => setOpen(!isOpen)}
       >
         <Icon name="menu" />
+        {hasDot && <span className="dot" />}
       </button>
       {isOpen && (
         <div className="menu">
@@ -117,6 +131,11 @@ function Menu({
             }}
           >
             Rules
+            {hasDot && (
+              <span className="dot">
+                <span className="unseen">{why}</span>
+              </span>
+            )}
           </Link>
           <button type="button" onClick={onLogOut}>
             Log out

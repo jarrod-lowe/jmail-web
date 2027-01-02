@@ -10,7 +10,7 @@ import {
   Unsure,
   Wrong,
 } from "./core";
-import { account, API, message, places, ruleParts, thread } from "./fakes";
+import { account, API, message, places, ruleParts, startingRule, thread } from "./fakes";
 
 const refuse = () => new Response(null, { status: 401 });
 const accounts = [account({ threads: [thread(), thread({ people: [], preview: "" })] })];
@@ -31,7 +31,7 @@ const sent = (call: Parameters<typeof fetch> | undefined) =>
 
 test("core gives the accounts and their inboxes, and the places", async () => {
   const { get, ask } = core(answer);
-  expect(await ask()).toEqual({ accounts, places });
+  expect(await ask()).toEqual({ accounts, places, startingVersion: undefined });
   expect(get.mock.calls[0]?.[0]).toBe(`${API}/v1/startup`);
   expect(sent(get.mock.calls[0])).toBe("Bearer one");
 });
@@ -586,6 +586,27 @@ test.each<[string, object]>([
   );
 });
 
+test("the starting rules come with their versions", async () => {
+  const given = { version: "a1", lists: [{ when: "time.comes", rules: [startingRule("join")] }] };
+  const { opened, get } = core(() => Response.json(given));
+  expect(await opened.startingRules()).toEqual(given);
+  expect(get.mock.calls.map(([address]) => address)).toEqual([`${API}/v1/default-rules`]);
+});
+
+test.each<[string, object]>([
+  ["no version", { version: undefined }],
+  [
+    "a rule with no version",
+    { lists: [{ when: "time.comes", rules: [{ ...startingRule("a"), rev: undefined }] }] },
+  ],
+  ["a list for nothing", { lists: [{ rules: [] }] }],
+])("starting rules with %s are an error", async (_name, broken) => {
+  const given = { version: "a1", lists: [], ...broken };
+  await expect(core(() => Response.json(given)).opened.startingRules()).rejects.toThrow(
+    "isn't as its document says",
+  );
+});
+
 const found = (changes: object = {}) => ({
   results: [{ thread: thread(), messages: ["abc"], foundBy: ["words", "meaning"] }],
   searchedByMeaning: true,
@@ -660,3 +681,15 @@ test.each<[string, unknown]>([
     core(() => Response.json(given)).opened.search("home", { text: "roof" }),
   ).rejects.toThrow("isn't as its document says");
 });
+
+test.each([
+  ["a1", { version: "a1" }],
+  [undefined, undefined],
+  [undefined, { version: 5 }],
+])(
+  "the version of the starting rules is %s if core says %j",
+  async (startingVersion, defaultRules) => {
+    const { ask } = core(() => Response.json({ accounts, places, defaultRules }));
+    expect(await ask()).toEqual({ accounts, places, startingVersion });
+  },
+);

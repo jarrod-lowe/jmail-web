@@ -4,12 +4,14 @@ import { App } from "./app";
 import type { Rule } from "./core";
 import {
   account,
+  copyOf,
   device,
   ORIGIN,
   rule,
   ruleParts,
   SAVED,
   services,
+  startingRule,
   type Tab,
   thread,
 } from "./fakes";
@@ -252,6 +254,7 @@ test("deleting doesn't ask, and can be undone, to where the rule was", async () 
     }),
     rule("bills"),
   ]);
+  world.starting = [startingRule("school", {}, 2)];
   await open("/rules/home/school");
   await press("Delete: School");
   expect(own()).toEqual(["Join", "Bills"]);
@@ -336,17 +339,30 @@ test("if core refused to delete it, an undo has nothing to do", async () => {
   expect(alerts()).toEqual([]);
 });
 
-test("a rule comes back as no copy if core has a newer version of its default rule", async () => {
-  has("home", [rule("join", { from: { id: "join", rev: 1, edited: false } }), rule("bills")]);
+test("a rule comes back as a copy of the version that core has now", async () => {
+  const join = startingRule("join");
+  has("home", [copyOf(join), rule("bills")]);
+  world.starting = [join];
   await open("/rules/home/join");
   await press("Delete: Join");
-  world.next.set(RULES, refusal(400, "invalid", "/from/rev"));
+  world.starting = [startingRule("join", { steps: [{ stop: true }] }, 2)];
   await press("Undo");
-  expect(
-    sent()
-      .slice(1)
-      .map((wanted) => "from" in wanted),
-  ).toEqual([true, false]);
+  const revs = [1, 2].map((rev) => ({ id: "join", rev }));
+  expect(sent().slice(1)).toMatchObject(revs.map((from) => ({ from })));
+  expect(world.rules.get("home")?.lists[0]?.rules[0]).toMatchObject({
+    steps: join.steps,
+    from: { rev: 2, edited: true },
+  });
+  expect(alerts()).toEqual([]);
+});
+
+test("a rule comes back as no copy if its starting rule is gone", async () => {
+  has("home", [copyOf(startingRule("join")), rule("bills")]);
+  await open("/rules/home/join");
+  await press("Delete: Join");
+  await press("Undo");
+  const froms = sent().map((wanted) => "from" in wanted);
+  expect(froms.slice(1)).toEqual([true, false]);
   expect(kept()).toEqual(["join", "bills"]);
   expect(alerts()).toEqual([]);
 });
