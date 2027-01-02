@@ -104,7 +104,7 @@ function Mail({
     done,
     refreshing,
     opened,
-    unread,
+    unseen,
     onLabels,
   } = screen;
   const { id: listId } = list;
@@ -226,7 +226,7 @@ function Mail({
           list={list}
           name={listName(list, all)}
           now={opened}
-          unread={unread}
+          unseen={unseen}
           labels={ofThread?.labels ?? []}
           rules={ofThread?.rules ?? { state: "loading" }}
           day={opened && dayOn([opened], ofThread?.zone, screen.now)}
@@ -239,14 +239,14 @@ function Mail({
           onAgain={() => void session.again()}
           onBody={session.body}
           onLinks={session.links}
-          onSaw={session.saw}
+          onInSight={session.cameInSight}
           onOlder={() => void session.olderMessages()}
           onTrust={session.trust}
-          onUnread={() => void session.markUnread()}
+          onUnseen={() => void session.markUnseen()}
           onRule={(message) =>
             setDialog({ what: "rule", account: thread.account, message, on: page })
           }
-          onMark={(message, read) => void session.mark(message, read)}
+          onMark={(message, seen) => void session.mark(message, seen)}
           onMove={(place) => {
             if (place === DAY.id) {
               setDialog({ what: "day", account: thread.account, on: page });
@@ -340,7 +340,7 @@ function Mail({
         />
       )}
       {/* It is always there, as a screen reader says only what changes in it. */}
-      <output className="unseen">
+      <output className="spoken">
         {refreshing ? "Refreshing…" : done && <Says told={done} />}
       </output>
       {/* An open thread puts a notice of its own here, so that none lies over another. */}
@@ -390,7 +390,7 @@ function Mail({
           session={session}
           notices={
             <>
-              <output className="unseen">{done && <Says told={done} />}</output>
+              <output className="spoken">{done && <Says told={done} />}</output>
               <div className="moved">{notes}</div>
             </>
           }

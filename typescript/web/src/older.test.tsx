@@ -319,13 +319,13 @@ function reads(...minutes: number[]): void {
       id: `at${minute}`,
       sortAt: `2026-12-30T00:${String(minute).padStart(2, "0")}:00Z`,
       content: { version: "1", body: { text: `At ${minute}` } },
-      read: false,
+      seen: false,
     }),
   );
   world.reads.set("kiaora", { thread: thread({ id: "kiaora" }), messages, more: false });
 }
 
-/** Opens it. That marked them all read, and they are unread again, so that older ones are unfolded as they come. */
+/** Opens it. That marked them all seen, and they are unseen again, so that older ones are unfolded as they come. */
 async function openThread(...minutes: number[]): Promise<void> {
   reads(...minutes);
   await show("/threads/madeup1/kiaora");

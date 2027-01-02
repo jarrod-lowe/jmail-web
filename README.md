@@ -5,7 +5,7 @@ The user interface for jmail, a personal messaging service. It talks only to the
 
 ## Status (2027-01-02)
 
-**The app can log in and out, show the newest mail, open a thread to read it, and mark it read or unread,** which are
+**The app can log in and out, show the newest mail, open a thread to read it, and mark it seen or unseen,** which are
 steps Web 2 to 4, and 8, of [the plan](docs/PLAN.md). It also shows an email's pictures and attachments (Web 5),
 follows changes live (Web 7), moves threads (Web 9), with a swipe too, shows counts and older mail, has labels
 and flags, and changes many threads at once. All of these work in `test`, on the owner's devices. Since then it has

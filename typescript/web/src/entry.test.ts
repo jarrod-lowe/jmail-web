@@ -35,10 +35,10 @@ test("the filters are kept with the text, and make a search of its own", () => {
   const tab = keep();
   const texts = searchesIn(() => tab);
   const plain = texts.entry(words("roof"));
-  const unread = { text: "roof", filters: { ...NO_FILTERS, unread: true } };
-  const entry = texts.entry(unread);
+  const unseen = { text: "roof", filters: { ...NO_FILTERS, unseen: true } };
+  const entry = texts.entry(unseen);
   expect(entry).not.toEqual(plain);
-  expect(searchesIn(() => tab).wantedOf(entry)).toEqual(unread);
+  expect(searchesIn(() => tab).wantedOf(entry)).toEqual(unseen);
 });
 
 test("a text that the tab kept before there were filters is still a search", () => {

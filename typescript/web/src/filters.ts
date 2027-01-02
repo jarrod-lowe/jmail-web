@@ -18,7 +18,7 @@ export interface Filters {
   places: string[];
   /** Its thread has all of these, by their IDs. */
   labels: string[];
-  unread: boolean;
+  unseen: boolean;
   flagged: boolean;
 }
 
@@ -32,7 +32,7 @@ export const NO_FILTERS: Filters = {
   when: undefined,
   places: [],
   labels: [],
-  unread: false,
+  unseen: false,
   flagged: false,
 };
 
@@ -54,19 +54,19 @@ export const personKey = ({ kind, value }: Person) => `${kind} ${value}`;
 export const keyOf = ({ text, filters }: Wanted): string =>
   JSON.stringify([text, ...partsOf(filters)]);
 /** How many kinds of filter are set. */
-export const countSet = ({ from, when, places, labels, unread, flagged }: Filters): number =>
-  [from.length > 0, when, places.length > 0, labels.length > 0, unread, flagged].filter(Boolean)
+export const countSet = ({ from, when, places, labels, unseen, flagged }: Filters): number =>
+  [from.length > 0, when, places.length > 0, labels.length > 0, unseen, flagged].filter(Boolean)
     .length;
 export const isSet = (filters: Filters): boolean => countSet(filters) > 0;
 
-function partsOf({ from, when, places, labels, unread, flagged }: Filters): unknown[] {
+function partsOf({ from, when, places, labels, unseen, flagged }: Filters): unknown[] {
   const { last, from: first, to } = { last: null, from: null, to: null, ...when };
   return [
     from.map(personKey).toSorted(),
     [last, first, to],
     places.toSorted(),
     labels.toSorted(),
-    unread,
+    unseen,
     flagged,
   ];
 }
@@ -77,14 +77,14 @@ export function queryOf(
   labels: ReadonlySet<string>,
   now: Date,
 ): SearchQuery {
-  const { from, when, places, unread, flagged } = filters;
+  const { from, when, places, unseen, flagged } = filters;
   const own = filters.labels.filter((id) => labels.has(id));
   const those = {
     ...(from.length > 0 && { from: from.map(({ kind, value }) => ({ kind, value })) }),
     ...(when && timesOf(when, now)),
     ...(places.length > 0 && { places }),
     ...(own.length > 0 && { labels: own }),
-    ...(unread && { unread }),
+    ...(unseen && { unseen }),
     ...(flagged && { flagged }),
   };
   return { ...(text !== "" && { text }), ...(Object.keys(those).length > 0 && { filters: those }) };
@@ -209,7 +209,7 @@ export const saysLast = (last: Last) => `Last ${last}`;
 export function readWanted(value: unknown): Wanted | undefined {
   const { text, filters } =
     typeof value === "string" ? { text: value, filters: NO_FILTERS } : fields(value);
-  const { from, when, places, labels, unread, flagged } = fields(filters);
+  const { from, when, places, labels, unseen, flagged } = fields(filters);
   if (
     typeof text !== "string" ||
     !isListOf(from, isPerson) ||
@@ -218,12 +218,12 @@ export function readWanted(value: unknown): Wanted | undefined {
     !isListOf(labels, isLabel) ||
     labels.length > MOST_CHOSEN ||
     !(when === undefined || isWhen(when)) ||
-    typeof unread !== "boolean" ||
+    typeof unseen !== "boolean" ||
     typeof flagged !== "boolean"
   ) {
     return undefined;
   }
-  const wanted = { text, filters: { from, when, places, labels, unread, flagged } };
+  const wanted = { text, filters: { from, when, places, labels, unseen, flagged } };
   return isSearchable(wanted) ? wanted : undefined;
 }
 

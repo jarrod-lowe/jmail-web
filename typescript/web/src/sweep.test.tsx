@@ -148,11 +148,11 @@ test("with one thread, and with one in the next batch, the words are for one", a
 
 test("Archive these moves the rest, and nothing else, and the next batch starts at its top", async () => {
   const scroll = vi.spyOn(window, "scrollTo");
-  await open(range(20, 1).map((one) => ({ ...one, unread: true })));
+  await open(range(20, 1).map((one) => ({ ...one, seen: false })));
   await move("T20", "Now");
   world.changes.length = 0;
   await press("Archive these 9");
-  // Whether they are read then is up to the rules.
+  // Whether they are seen then is up to the rules.
   expect(world.changes).toEqual(
     range(19, 11).map(({ id, arrived }) => ({ id, arrived, place: "archive" })),
   );

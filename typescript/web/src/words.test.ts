@@ -68,7 +68,7 @@ test.each<[unknown, string]>([
     "Do|Label thread thread: Message › thread, label: School",
   ],
   [{ do: "labelThread", args: { label: { id: "flagged" } } }, "Do|Label thread label: Flagged"],
-  [{ do: "setMessage", args: { read: false } }, "Do|Set message read: no"],
+  [{ do: "setMessage", args: { seen: false } }, "Do|Set message seen: no"],
   [{ do: "setMessage", args: { senderKind: "bulk" } }, "Do|Set message sender kind: bulk"],
   [{ stop: true }, "Stop|No rule below it in this list runs"],
 ])("a step says what it has in it: %j", (step, says) => {

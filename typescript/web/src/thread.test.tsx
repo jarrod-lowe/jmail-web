@@ -10,13 +10,13 @@ const nothing = () => undefined;
 const again = vi.fn<() => void>();
 const onBody = vi.fn<Session["body"]>();
 const onLinks = vi.fn<Session["links"]>();
-const onSaw = vi.fn<Session["saw"]>();
+const onInSight = vi.fn<Session["cameInSight"]>();
 const onOlder = vi.fn<() => void>();
 const onTrust = vi.fn<Session["trust"]>();
 const onMove = vi.fn<(place: string) => void>();
 const canMoveTo = new Set(["now", "listen", "desk", "think", "day", "archive", "trash", "spam"]);
-const onMark = vi.fn<(message: Message, read: boolean) => void>();
-const onUnread = vi.fn<() => void>();
+const onMark = vi.fn<(message: Message, seen: boolean) => void>();
+const onUnseen = vi.fn<() => void>();
 const onFlag = vi.fn<() => void>();
 const onLabel = vi.fn<() => void>();
 const labels = [
@@ -30,7 +30,7 @@ beforeEach(() => {
   onLinks.mockReset();
   onTrust.mockReset();
   onMark.mockReset();
-  onUnread.mockReset();
+  onUnseen.mockReset();
   onFlag.mockReset();
   onLabel.mockReset();
   onMove.mockReset();
@@ -41,7 +41,7 @@ afterEach(cleanup);
 function showState(
   open: OpenThread,
   subject?: string,
-  { path = "/", here = "inbox", has = [] as string[], unread = [] as string[] } = {},
+  { path = "/", here = "inbox", has = [] as string[], unseen = [] as string[] } = {},
 ) {
   const list = listAt(path) ?? SWEEP;
   const now =
@@ -54,7 +54,7 @@ function showState(
       name={list.name}
       now={now}
       day={undefined}
-      unread={new Set(unread)}
+      unseen={new Set(unseen)}
       labels={labels}
       rules={{ state: "loading" }}
       onGo={nothing}
@@ -66,10 +66,10 @@ function showState(
       onAgain={again}
       onBody={onBody}
       onLinks={onLinks}
-      onSaw={onSaw}
+      onInSight={onInSight}
       onOlder={onOlder}
       onTrust={onTrust}
-      onUnread={onUnread}
+      onUnseen={onUnseen}
       onMark={onMark}
       onRule={() => undefined}
       onMove={onMove}
@@ -90,7 +90,7 @@ function show(
     path?: string;
     here?: string;
     has?: string[];
-    unread?: string[];
+    unseen?: string[];
   } = {},
 ) {
   const next = more ? { next: "000000000000000-madeup" } : {};
@@ -100,7 +100,7 @@ function show(
     thread: "abc",
     state: "shown",
     read,
-    seen: read,
+    inSight: read,
     now: new Date(),
     asked: 1,
     marks: new Map(),
@@ -127,18 +127,18 @@ const press = (name: string | RegExp) =>
     fireEvent.click(screen.getByRole("button", { name }));
   });
 
-test("the oldest is on top, and the newest and the unread ones that came with a body are open", () => {
+test("the oldest is on top, and the newest and the unseen ones that came with a body are open", () => {
   show([
     message({ participants: from("Newest"), content: says("five") }),
-    message({ participants: from("Not here"), read: false, content: { version: "1" } }),
-    message({ participants: from("Unread"), read: false, content: says("three") }),
-    message({ participants: from("Mine"), read: false, direction: "out", content: says("two") }),
+    message({ participants: from("Not here"), seen: false, content: { version: "1" } }),
+    message({ participants: from("Unseen"), seen: false, content: says("three") }),
+    message({ participants: from("Mine"), seen: false, direction: "out", content: says("two") }),
     message({ participants: from("Oldest"), content: says("one") }),
   ]);
   expect(cards().map((one) => one.querySelector(".names")?.textContent)).toEqual([
     "Oldest",
     "You",
-    "Unread",
+    "Unseen",
     "Not here",
     "Newest",
   ]);
@@ -348,17 +348,17 @@ test("a thread that is gone, or didn't come, says so", async () => {
   expect(again).toHaveBeenCalledTimes(1);
 });
 
-test("Mark unread is there once a message that came in shows", async () => {
+test("Mark unseen is there once a message that came in shows", async () => {
   showState({ ...at, state: "loading" });
-  expect(screen.queryByRole("button", { name: "Mark unread" })).toBeNull();
+  expect(screen.queryByRole("button", { name: "Mark unseen" })).toBeNull();
   cleanup();
   show([message({ direction: "out" }), message()]);
   // The message that came in is folded, so it has no button of its own.
-  await press("Mark unread");
-  expect(onUnread).toHaveBeenCalledTimes(1);
+  await press("Mark unseen");
+  expect(onUnseen).toHaveBeenCalledTimes(1);
   cleanup();
   show([message({ direction: "out" })]);
-  expect(screen.queryByRole("button", { name: "Mark unread" })).toBeNull();
+  expect(screen.queryByRole("button", { name: "Mark unseen" })).toBeNull();
 });
 
 test("it says which suspect message the user chose to see", async () => {
@@ -369,20 +369,21 @@ test("it says which suspect message the user chose to see", async () => {
   expect(onTrust.mock.calls).toEqual([[suspect]]);
 });
 
-test("an unread message says so in its heading, and its button is the way back", async () => {
+test("an unseen message says so in its heading, and its button is the way back", async () => {
   const [one, other] = [message(), message({ participants: from("Other") })];
-  show([one, other], { unread: [one.id] });
+  show([one, other], { unseen: [one.id] });
   const [second, first] = screen.getAllByRole("article");
-  expect(toggles().map((toggle) => within(toggle).queryByText("Unread") !== null)).toEqual([
+  expect(toggles().map((toggle) => within(toggle).queryByText("Unseen") !== null)).toEqual([
     false,
     true,
   ]);
-  expect(first?.className).toBe("message unread");
+  expect(first?.className).toBe("message unseen");
+  expect(first?.querySelector("h2 .envelope svg")).toBeTruthy();
   expect(second?.className).toBe("message");
-  await press("Mark read");
+  await press("Mark seen");
   expect(onMark.mock.calls).toEqual([[one, true]]);
   await act(async () => fireEvent.click(toggles()[0] ?? document.body));
-  const mine = within(second ?? document.body).getByRole("button", { name: "Mark unread" });
+  const mine = within(second ?? document.body).getByRole("button", { name: "Mark unseen" });
   await act(async () => fireEvent.click(mine));
   expect(onMark.mock.calls[1]).toEqual([other, false]);
 });
@@ -397,7 +398,7 @@ test("the places are at the bottom, and what else can be done is beside the link
   expect(screen.getByRole("link").textContent).toContain("Desk");
   expect(screen.getByRole("link").getAttribute("href")).toBe("/waiting/desk");
   expect(names("Move to")).toEqual(["Now", "Listen", "DeskHere", "Think", "Later", "Archive"]);
-  expect(names("This conversation")).toEqual(["Unread", "Flag", "Label", "Trash", "Spam"]);
+  expect(names("This conversation")).toEqual(["Unseen", "Flag", "Label", "Trash", "Spam"]);
   // They are one row, which stays in sight, and the title isn't in it.
   const row = screen.getByRole("group", { name: "This conversation" }).parentElement;
   expect(row?.className).toBe("keep");

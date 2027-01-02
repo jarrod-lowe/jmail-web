@@ -35,7 +35,7 @@ export interface BatchNow {
 }
 
 /** A thread as it was when somebody last saw it here. */
-interface Seen {
+interface Shown {
   id: string;
   lastAt: string;
   arrived: number;
@@ -48,7 +48,7 @@ interface Batch {
   size: number;
   /** What came after this is new. */
   since: number;
-  seen: Seen[];
+  shown: Shown[];
 }
 
 interface State {
@@ -56,7 +56,7 @@ interface State {
   /** Nothing if there is nothing in Sweep. */
   batch?: Batch;
   /** Those that the user left for later, the longest left first. */
-  left: Seen[];
+  left: Shown[];
 }
 export type Before = ReadonlyMap<string, State>;
 
@@ -101,7 +101,7 @@ export function openBatches(): Batches {
     sweeps.set(account, sweep);
     let state = follow(states.get(account) ?? { nth: 0, left: [] }, sweep);
     let next = cut(state, sweep);
-    const isOver = !state.batch?.seen.some(({ isOut }) => !isOut);
+    const isOver = !state.batch?.shown.some(({ isOut }) => !isOut);
     if (isOver && mayTurn && (next.threads.length > 0 ? next.isReady : !next.isShort)) {
       const { threads, kind } = next;
       if (threads.length > 0) {
@@ -112,8 +112,8 @@ export function openBatches(): Batches {
             // After an empty Sweep this is a new beginning.
             kind: state.batch ? kind : "first",
             size: threads.length,
-            since: newest([...sweep.threads, ...(state.batch?.seen ?? [])], state.batch?.since),
-            seen: threads.map(seen),
+            since: newest([...sweep.threads, ...(state.batch?.shown ?? [])], state.batch?.since),
+            shown: threads.map(shown),
           },
           left: state.left.filter(({ id }) => !ids.has(id)),
         };
@@ -124,9 +124,9 @@ export function openBatches(): Batches {
     }
     states.set(account, state);
     const { nth, batch } = state;
-    const ids = idsOf(batch?.seen ?? []);
+    const ids = idsOf(batch?.shown ?? []);
     const threads = sweep.threads.filter(({ id }) => ids.has(id));
-    const isMissing = (batch?.seen ?? []).some((one) => !one.isOut && !isIn(one, sweep));
+    const isMissing = (batch?.shown ?? []).some((one) => !one.isOut && !isIn(one, sweep));
     const now: BatchNow = {
       nth,
       kind: batch?.kind ?? "first",
@@ -148,7 +148,7 @@ export function openBatches(): Batches {
         return;
       }
       const { batch } = state;
-      const has = idsOf(batch.seen);
+      const has = idsOf(batch.shown);
       const room = MOST_IN_BATCH - sweep.threads.filter(({ id }) => has.has(id)).length;
       const more = added(state, sweep).slice(0, Math.max(0, room));
       states.set(account, {
@@ -156,7 +156,7 @@ export function openBatches(): Batches {
         batch: {
           ...batch,
           since: newest(sweep.threads, batch.since),
-          seen: [...more.map(seen), ...batch.seen],
+          shown: [...more.map(shown), ...batch.shown],
         },
       });
     },
@@ -164,11 +164,11 @@ export function openBatches(): Batches {
       const state = states.get(account);
       if (state?.batch) {
         const { batch, left } = state;
-        const going = batch.seen.filter(({ isOut }) => !isOut);
+        const going = batch.shown.filter(({ isOut }) => !isOut);
         states.set(account, {
           nth: nextNth(),
           // It is over, so the next one comes as soon as it is there.
-          batch: { ...batch, kind: "next", seen: [] },
+          batch: { ...batch, kind: "next", shown: [] },
           left: [...left, ...going],
         });
       }
@@ -177,8 +177,8 @@ export function openBatches(): Batches {
       const state = states.get(account);
       if (state?.batch) {
         const { batch } = state;
-        const now = batch.seen.map((one) => (one.id === thread.id ? seen(thread) : one));
-        states.set(account, { ...state, batch: { ...batch, seen: now } });
+        const now = batch.shown.map((one) => (one.id === thread.id ? shown(thread) : one));
+        states.set(account, { ...state, batch: { ...batch, shown: now } });
       }
     },
     now: (accounts) =>
@@ -210,13 +210,13 @@ function follow({ nth, batch, left }: State, sweep: Sweep): State {
     ...(batch && {
       batch: {
         ...batch,
-        seen: batch.seen.flatMap((one) => {
+        shown: batch.shown.flatMap((one) => {
           const thread = now.get(one.id);
           if (!thread) {
             return [isGone(one, sweep) ? { ...one, isOut: true } : one];
           }
           // It left, and came back because of something new.
-          return one.isOut && thread.arrived > one.arrived ? [] : [seen(thread)];
+          return one.isOut && thread.arrived > one.arrived ? [] : [shown(thread)];
         }),
       },
     }),
@@ -234,7 +234,7 @@ function follow({ nth, batch, left }: State, sweep: Sweep): State {
  */
 function cut({ batch, left }: State, sweep: Sweep) {
   const { threads, given, total } = sweep;
-  const has = idsOf([...(batch?.seen ?? []).filter(({ isOut }) => !isOut), ...left]);
+  const has = idsOf([...(batch?.shown ?? []).filter(({ isOut }) => !isOut), ...left]);
   const fresh = threads.filter(({ id }) => !has.has(id));
   let number = fresh.length;
   if (given.more) {
@@ -294,12 +294,12 @@ function added({ batch, left }: State, { threads }: Sweep): Thread[] {
   if (!batch) {
     return [];
   }
-  const has = idsOf([...batch.seen, ...left]);
+  const has = idsOf([...batch.shown, ...left]);
   return threads.filter(({ id, lastAt }) => !has.has(id) && Date.parse(lastAt) > batch.since);
 }
 
 /** Whether a thread is surely not in Sweep, and not only further down than what core gave. */
-function isGone(one: Seen, sweep: Sweep): boolean {
+function isGone(one: Shown, sweep: Sweep): boolean {
   const { threads, more } = sweep.given;
   const oldest = threads.at(-1);
   return (
@@ -310,8 +310,8 @@ function isGone(one: Seen, sweep: Sweep): boolean {
   );
 }
 
-const isIn = ({ id }: Seen, { threads }: Sweep) => threads.some((one) => one.id === id);
+const isIn = ({ id }: Shown, { threads }: Sweep) => threads.some((one) => one.id === id);
 const idsOf = (all: { id: string }[]) => new Set(all.map(({ id }) => id));
-const seen = ({ id, lastAt, arrived }: Thread): Seen => ({ id, lastAt, arrived });
+const shown = ({ id, lastAt, arrived }: Thread): Shown => ({ id, lastAt, arrived });
 const newest = (all: { lastAt: string }[], since = 0) =>
   Math.max(since, ...all.map(({ lastAt }) => Date.parse(lastAt)));

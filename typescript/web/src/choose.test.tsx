@@ -116,7 +116,7 @@ const sent = (number: number) =>
   Object.fromEntries(
     world.changes
       .slice(-number)
-      .map(({ id, place, read, putOn, takeOff }) => [id, { place, read, putOn, takeOff }]),
+      .map(({ id, place, seen, putOn, takeOff }) => [id, { place, seen, putOn, takeOff }]),
   );
 const calls = () => world.paths().filter((path) => path.endsWith("/threads:modify")).length;
 /** What core says to the next change. */
@@ -124,7 +124,7 @@ const answers = (...results: { id: string; thread?: Thread; problem?: string }[]
   world.next.set(MODIFY, () => Response.json({ threads: results }));
 
 const pipit = (more: Partial<Thread> = {}) =>
-  thread({ id: "pipit", subject: "Pipit", lastAt: at(6), arrived: 6, unread: true, ...more });
+  thread({ id: "pipit", subject: "Pipit", lastAt: at(6), arrived: 6, seen: false, ...more });
 const three = () => [bill(), tent(), pipit()];
 
 test("the letter starts choosing, and then the whole card chooses, and opens nothing", async () => {
@@ -137,7 +137,7 @@ test("the letter starts choosing, and then the whole card chooses, and opens not
   expect(screen.queryByRole("link", { name: /Tent/ })).toBeNull();
   await choose("Tent");
   expect(bar()?.querySelector("strong")?.textContent).toBe("2 chosen");
-  expect(deeds()).toEqual(["Choose all", "", "Move", "Label", "Flag", "Unread", "Trash", "Spam"]);
+  expect(deeds()).toEqual(["Choose all", "", "Move", "Label", "Flag", "Unseen", "Trash", "Spam"]);
   await choose("Bill", "Tent");
   expect(bar()).toBeNull();
   expect(screen.getByRole("link", { name: /Tent/ })).toBeTruthy();
@@ -217,14 +217,14 @@ test("they go from Sweep at once, and come back to it with Undo", async () => {
   expect(line()).toBe("Moved 2 back to Sweep");
 });
 
-test("Undo marks unread only those that were, if a rule marked them read at the move", async () => {
-  world.archivedIsRead = true;
-  await open("/", [bill({ unread: true }), tent()]);
+test("Undo marks unseen only those that were, if a rule marked them seen at the move", async () => {
+  world.archivedIsSeen = true;
+  await open("/", [bill({ seen: false }), tent()]);
   await choose("Bill", "Tent");
   await press("Move");
   await press("Archive");
   await press("Undo");
-  expect(sent(2)).toEqual({ bill: { place: "inbox", read: false }, tent: { place: "inbox" } });
+  expect(sent(2)).toEqual({ bill: { place: "inbox", seen: false }, tent: { place: "inbox" } });
   expect(line()).toBe("Moved 2 back to Sweep");
 });
 
@@ -336,34 +336,34 @@ test("the flag goes on all, or off if all have it, and only on those without it"
   expect(line()).toBe("Flagged 3");
 });
 
-test("they are marked read if any is unread, else unread, and Undo takes it back", async () => {
+test("they are marked seen if any is unseen, else unseen, and Undo takes it back", async () => {
   await open("/", three());
   await choose("Bill", "Pipit");
-  await press("Mark read");
-  expect(sent(1)).toEqual({ pipit: { read: true } });
-  expect(line()).toBe("Marked read: Pipit");
+  await press("Mark seen");
+  expect(sent(1)).toEqual({ pipit: { seen: true } });
+  expect(line()).toBe("Marked as seen: Pipit");
   await press("Undo");
-  expect(sent(1)).toEqual({ pipit: { read: false } });
-  expect(line()).toBe("Marked unread: Pipit");
-  await press("Mark read");
-  await press("Mark unread");
-  expect(sent(2)).toEqual({ bill: { read: false }, pipit: { read: false } });
+  expect(sent(1)).toEqual({ pipit: { seen: false } });
+  expect(line()).toBe("Marked as unseen: Pipit");
+  await press("Mark seen");
+  await press("Mark unseen");
+  expect(sent(2)).toEqual({ bill: { seen: false }, pipit: { seen: false } });
 });
 
-test("marking unread says how many can't be, as they only have sent mail", async () => {
+test("marking unseen says how many can't be, as they only have sent mail", async () => {
   await open("/", [bill(), tent()], []);
   await choose("Bill", "Tent");
-  answers({ id: "bill", thread: bill({ unread: true }) }, { id: "tent", thread: tent() });
-  await press("Mark unread");
-  expect(line()).toBe("Marked 1 unread. 1 stayed read, as nobody has written back");
+  answers({ id: "bill", thread: bill({ seen: false }) }, { id: "tent", thread: tent() });
+  await press("Mark unseen");
+  expect(line()).toBe("Marked 1 as unseen. 1 stayed seen, as nobody has written back");
 });
 
-test("in Unread, those that are marked read leave, and that ends choosing", async () => {
-  await open("/everything/unread", three());
+test("in Unseen, those that are marked seen leave, and that ends choosing", async () => {
+  await open("/everything/unseen", three());
   await choose("Pipit");
-  await press("Mark read");
+  await press("Mark seen");
   expect([cards(), bar()]).toEqual([[], null]);
-  expect(line()).toBe("Marked read: Pipit");
+  expect(line()).toBe("Marked as seen: Pipit");
   await press("Undo");
   expect(cards()).toEqual(["Pipit"]);
   expect(chosen()).toEqual([]);

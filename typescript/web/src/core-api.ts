@@ -1,5 +1,5 @@
 // Made by openapi-typescript 7.13.0 from api/openapi.yaml in jmail-core, at commit
-// 9158a56d7ca4b7f22e99ca1b76e4abe0133e7db3.
+// 53ec343c576282935c78b7af4fde2da90dae13b3.
 // docs/ARCHITECTURE.md says how to make it again.
 
 /**
@@ -143,7 +143,7 @@ export interface paths {
       cookie?: never;
     };
     /**
-     * Lists the threads of a place or a label, of everything or of what is unread
+     * Lists the threads of a place or a label, of everything or of what is unseen
      * @description Gives up to 50, the one with the latest message first, and with `before` the next ones. Reading on until `more` is
      *     false gives each thread of the list once. A thread that gets a message meanwhile goes to the front, so the first page
      *     has it when it is asked for again. An account that isn't the caller's gets a 404, and so does one of its own labels
@@ -182,7 +182,7 @@ export interface paths {
      *     there are fewer, and `more` is true. Reading on until `more` is false gives each message once, but for those that
      *     come in meanwhile. A thread that isn't there, and an account that isn't the caller's, get a 404.
      *
-     *     Reading a thread doesn't mark it as read.
+     *     Reading a thread doesn't mark it as seen.
      */
     get: operations["getThread"];
     put?: never;
@@ -246,17 +246,17 @@ export interface paths {
     get?: never;
     put?: never;
     /**
-     * Moves threads, marks them read or unread, puts labels on them, and puts them off until a time
-     * @description Each thread has at least one of `place`, to move it there, `read`, `putOn`, `takeOff`, `timer`, and `clearTimer` that is
+     * Moves threads, marks them seen or unseen, puts labels on them, and puts them off until a time
+     * @description Each thread has at least one of `place`, to move it there, `seen`, `putOn`, `takeOff`, `timer`, and `clearTimer` that is
      *     true. The reply gives each one as it is now, which may not be as asked.
      *
      *     A thread is in one place at a time. To undo a move, move it back to where it was, which is `from` in its new place's
-     *     label, with the `timer` that it had, and with `read` as false if it was unread. A thread that is in the place already stays
+     *     label, with the `timer` that it had, and with `seen` as false if it was unseen. A thread that is in the place already stays
      *     there.
      *
      *     When a thread's place has changed, whoever changed it, the account's rules for the event `thread.moved` run on it once, as
-     *     part of the same change. So the reply has what they did. An account's first rules mark a thread read that a person
-     *     moves to `archive`. If the change has `read`, no rule marks the thread.
+     *     part of the same change. So the reply has what they did. An account's first rules mark a thread seen that a person
+     *     moves to `archive`. If the change has `seen`, no rule marks the thread.
      *
      *     A thread in any place can have a timer, which is a time and some values. Moving a thread to another place clears its timer,
      *     whoever moves it, unless the same change sets one. A new message clears it only if a rule then moves the thread. A rule can
@@ -267,9 +267,9 @@ export interface paths {
      *     and its timer is gone. They can read its `values`, which mean nothing to core. An account's first rules move the thread to
      *     the place whose ID is the value `next`, if it has one. If no rule moves it, it stays where it is, without a timer.
      *
-     *     A thread is unread if any message that came in to it is. Marking it read marks every message that the client had, as
-     *     `arrived` says, and those that came later stay as they are. So the thread stays unread if one of them is. Marking it
-     *     unread marks only the last message that came in, and changes nothing if none did. To mark others, use modifyMessages.
+     *     A thread is unseen if any message that came in to it is. Marking it seen marks every message that the client had, as
+     *     `arrived` says, and those that came later stay as they are. So the thread stays unseen if one of them is. Marking it
+     *     unseen marks only the last message that came in, and changes nothing if none did. To mark others, use modifyMessages.
      *
      *     A thread can have `flagged` and up to 9 of the account's own labels. The deleted ones count, until they are taken off.
      *     Putting on a label that is on already changes nothing, nor does taking off one that isn't. A thread keeps its
@@ -315,13 +315,13 @@ export interface paths {
     get?: never;
     put?: never;
     /**
-     * Marks some messages of a thread read or unread
-     * @description The thread's other messages stay as they are. The thread is unread if any message that came in to it is, and the reply
+     * Marks some messages of a thread seen or unseen
+     * @description The thread's other messages stay as they are. The thread is unseen if any message that came in to it is, and the reply
      *     gives it as it is now. Either all of the change is made or none of it.
      *
      *     A thread or a message that isn't there, a message that isn't in the thread, and an account that isn't the caller's get
      *     a 404. A 400 names each message that can't be marked, such as `/messages/1`: one that is in the list already, or that
-     *     the account sent, as those are always read.
+     *     the account sent, as those are always seen.
      *
      *     For 24 hours, a repeat with the same `Idempotency-Key` changes nothing, and gives the thread as it is then. After an
      *     error in the 500s, or no answer, the change may have been made: send it again with the same key.
@@ -360,7 +360,7 @@ export interface paths {
      *     threads with messages from that sender are listed, those with the newest such message first. Messages from before core
      *     kept a list for each address aren't there.
      *
-     *     Places, labels, unread and flagged are about the message's thread as it is now. One of the account's own labels that isn't
+     *     Places, labels, unseen and flagged are about the message's thread as it is now. One of the account's own labels that isn't
      *     there or is deleted gets a 404, and a place that there isn't a 400.
      *
      *     If the text has a code, an address or something in double quotes, the words count for more. A phrase in quotes isn't
@@ -530,7 +530,9 @@ export interface paths {
      *     A 400 says everything that is wrong with the rule: `name` is the place, such as `/steps/2/args/place`, and `why` is a
      *     code. A rule that is off is checked too.
      *
-     *     With `from`, the rule is a copy of that default rule. Its `id` can be another one, as that may be taken.
+     *     With `from`, the rule is a copy of that default rule. Its `id` can be another one, as that may be taken. If it names a
+     *     label that comes with the default rules, and the account has never had that, the label is made with the rule. One that
+     *     was deleted isn't brought back.
      *
      *     For 24 hours, a repeat with the same `Idempotency-Key` adds no other rule, and gives the one that was made, as it is
      *     then. If that was deleted since, it gets a 404. After an error in the 500s, or no answer, the rule may have been made:
@@ -538,7 +540,7 @@ export interface paths {
      *
      *     A 409 that names `/id` means that another rule has that ID, and one that names `Idempotency-Key` that the key was used
      *     for another request. A 409 with the kind `conflict` and no `fields` means that other changes kept getting in the way,
-     *     and nothing was changed: try again. A 409 with the kind `overQuota` means that the account has 200 rules, and can't have
+     *     and nothing was changed: try again. A 409 with the kind `overQuota` means that the account has 200 rules, or 200 labels when the rule needs a new one, and can't have
      *     more. An account that isn't the caller's gets a 404.
      */
     post: operations["createRule"];
@@ -588,13 +590,54 @@ export interface paths {
      *     nothing.
      *
      *     To take a new version of a default rule, send its steps with `from`. To keep the steps as they are, and only record that
-     *     they were compared with that version, send `from` alone.
+     *     they were compared with that version, send `from` alone. With `from` or `steps`, a rule that is a copy can bring a label,
+     *     as in createRule, and a 409 with the kind `overQuota` means that there is no room for it.
      *
      *     It changes only what happens from then on. A rule that isn't there gets a 404, and so does one of `afterEverything`, and
      *     an account that isn't the caller's. A 409 means that other changes kept getting in the way, and nothing was changed:
      *     try again.
      */
     patch: operations["changeRule"];
+    trace?: never;
+  };
+  "/v1/accounts/{acct}/messages": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        /**
+         * @description The ID of the account that the call is for
+         * @example madeup1
+         */
+        acct: components["parameters"]["Account"];
+      };
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Saves a message that somebody wrote
+     * @description For a type whose form has the `finish` `save`, such as a note. Nobody outside the account gets the message, and it is never
+     *     unseen. `fields` has what was filled in, and nothing for a field that is empty.
+     *
+     *     The account's rules for the event `message.saved` choose the thread, and the one in `wantedThread` is only what the
+     *     message asks for. The answer has the thread that it is in. If the thread that it asks for is gone, it is saved in another.
+     *
+     *     A repeat with the same `Idempotency-Key` saves no other message, and gives the one that was saved, with its thread as it is
+     *     then. If that is gone since, it gets a 404. After an error in the 500s, or no answer, the message may have been saved: send
+     *     it again with the same key.
+     *
+     *     A 400 names each thing that is wrong, and `why` says what: `/type` is `notThere`, or has `noForm`, or is `notYet` possible.
+     *     A field, such as `/fields/text`, is `missing`, `tooLong`, `malformed`, or `notInForm`, as is a `format` that the form
+     *     doesn't take. A 409 that names `Idempotency-Key` means that the key was used for another request. A 409 with no `fields`
+     *     means that other changes kept getting in the way, and nothing was saved: try again. An account that isn't the caller's gets
+     *     a 404.
+     */
+    post: operations["createMessage"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
     trace?: never;
   };
   "/v1/accounts/{acct}/contacts": {
@@ -1086,13 +1129,13 @@ export interface components {
        *           {
        *             "list": "inbox",
        *             "total": 0,
-       *             "unread": 0
+       *             "unseen": 0
        *           }
        *         ],
        *         "totals": {
        *           "inbox": {
        *             "total": 0,
-       *             "unread": 0
+       *             "unseen": 0
        *           }
        *         },
        *         "inbox": {
@@ -1103,6 +1146,13 @@ export interface components {
        *           {
        *             "id": "lb_mfrggzdfmztwq2lknnwg23tpob",
        *             "name": "Travel"
+       *           }
+       *         ],
+       *         "types": [
+       *           {
+       *             "type": "madeup",
+       *             "create": false,
+       *             "why": "notYet"
        *           }
        *         ]
        *       }
@@ -1250,6 +1300,119 @@ export interface components {
        *     ]
        */
       addressKinds?: string[];
+      compose?: components["schemas"]["Form"];
+    };
+    /**
+     * @description The form for creating a message of the type. It is left out for a type that nobody can create. All its words are in the
+     *     words: the type's `create` starts a message, and its `finish` saves or sends it
+     */
+    Form: {
+      /**
+       * @description What finishing it does. With `save` core saves it, and nobody outside the account gets it. With `send` the type
+       *     sends it. There may be new ones, and then don't offer to create one
+       * @example save
+       */
+      finish: string;
+      /**
+       * @description Whether it can have files
+       * @example false
+       */
+      attachments: boolean;
+      /**
+       * @description What a person fills in, in the order to show them. One of them is `text`
+       * @example [
+       *       {
+       *         "field": "text",
+       *         "kind": "text",
+       *         "required": true,
+       *         "maxLength": 10000,
+       *         "formats": [
+       *           "text/plain"
+       *         ]
+       *       }
+       *     ]
+       */
+      fields: components["schemas"]["FormField"][];
+      /**
+       * @description What each kind of address in the fields looks like, by kind: a format of JSON Schema, such as `idn-email` or `uri`. For
+       *     one that you don't know, take any text. The kind's name is the type's phrase `addressKind.<kind>`
+       * @example {
+       *       "madeup": "idn-email"
+       *     }
+       */
+      addressFormats: {
+        [key: string]: components["schemas"]["AddressFormat"];
+      };
+    };
+    /**
+     * @description A format of JSON Schema. There may be any
+     * @example idn-email
+     */
+    AddressFormat: string;
+    /** @description One thing that a person fills in. Its name is the type's phrase `field.<field>`, or else core's own one of that name */
+    FormField: {
+      /**
+       * @description What it is, such as `to`, `cc`, `bcc`, `subject` or `text`. There may be new ones, to show by their `kind`
+       * @example text
+       */
+      field: string;
+      /**
+       * @description What to show: a `line`, a longer `text`, or a list of `addresses`. There may be new ones. If a field that you can't
+       *     show is `required`, don't offer to create one
+       * @example text
+       */
+      kind: string;
+      /**
+       * @description Whether it has to be filled in
+       * @example true
+       */
+      required: boolean;
+      /**
+       * Format: int64
+       * @description The most characters. Always there for a line and a text
+       * @example 10000
+       */
+      maxLength?: number;
+      /**
+       * @description The media types that the text can have, the one that the type likes best first. It is always there for a text, with
+       *     `text/plain` among them
+       * @example [
+       *       "text/plain"
+       *     ]
+       */
+      formats?: string[];
+      /**
+       * @description The kinds of address to take. Always there for addresses
+       * @example [
+       *       "madeup"
+       *     ]
+       */
+      addressKinds?: string[];
+      /**
+       * Format: int64
+       * @description The most addresses. Always there for addresses
+       * @example 50
+       */
+      maxItems?: number;
+    };
+    /** @description Whether a message of a type can be created in an account */
+    AccountType: {
+      /**
+       * @description Its name, as in `types` of startup
+       * @example madeup
+       */
+      type: string;
+      /**
+       * @description Whether it can
+       * @example false
+       */
+      create: boolean;
+      /**
+       * @description A code for why not, such as `notYet`, which core can't do yet. Core's phrase `why.<code>` says it. There may be new ones.
+       *     It is left out if `create` is true
+       * @example notYet
+       */
+      why?: string;
     };
     /** @description What a client needs to know of the words before it asks for them */
     WordsVersion: {
@@ -1279,7 +1442,8 @@ export interface components {
       version: components["schemas"]["WordsStamp"];
       /**
        * @description Core's own phrases. The name of each says what it is for: `label.inbox` is the list `inbox`, and `error.notFound`
-       *     is the kind of error `notFound`
+       *     is the kind of error `notFound`. `field.subject` is the field `subject` of a form, and `why.notYet` is why a type
+       *     can't be created
        * @example {
        *       "label.inbox": "Sweep"
        *     }
@@ -1289,7 +1453,7 @@ export interface components {
       };
       /**
        * @description The phrases of each type, by its name. `name` is what the type is called, and `count` is how many messages there
-       *     are, with the plural `count`
+       *     are, with the plural `count`. Those of a form are described with `compose` in startup
        * @example {
        *       "madeup": {
        *         "name": "Made up",
@@ -1337,18 +1501,18 @@ export interface components {
        */
       dayStartsAt: number;
       /**
-       * @description How many threads its lists have, each list once: `unread`, and every place but `archive`, `trash` and `spam`. There
+       * @description How many threads its lists have, each list once: `unseen`, and every place but `archive`, `trash` and `spam`. There
        *     may be new ones
        * @example [
        *       {
        *         "list": "inbox",
        *         "total": 2,
-       *         "unread": 1
+       *         "unseen": 1
        *       },
        *       {
-       *         "list": "unread",
+       *         "list": "unseen",
        *         "total": 1,
-       *         "unread": 1
+       *         "unseen": 1
        *       }
        *     ]
        */
@@ -1372,6 +1536,17 @@ export interface components {
        * @example /madeup-live/changes/madeup1
        */
       liveChannel: string;
+      /**
+       * @description The types that have a form, with `compose` in `types` of startup, and whether one can be created here
+       * @example [
+       *       {
+       *         "type": "madeup",
+       *         "create": false,
+       *         "why": "notYet"
+       *       }
+       *     ]
+       */
+      types: components["schemas"]["AccountType"][];
     };
     /**
      * @description The label's ID, which never changes
@@ -1406,10 +1581,10 @@ export interface components {
       total: number;
       /**
        * Format: int64
-       * @description How many of those are unread
+       * @description How many of those are unseen
        * @example 1
        */
-      unread: number;
+      unseen: number;
       /**
        * Format: date-time
        * @description When it was deleted, in UTC. Only the answer to a repeat of `createLabel` can have it, if the label was deleted since
@@ -1426,7 +1601,7 @@ export interface components {
        *         "id": "lb_mfrggzdfmztwq2lknnwg23tpob",
        *         "name": "Travel",
        *         "total": 2,
-       *         "unread": 1
+       *         "unseen": 1
        *       }
        *     ]
        */
@@ -1438,7 +1613,7 @@ export interface components {
      */
     RuleId: string;
     /**
-     * @description The event that the rule runs on. They are `message.arrives`, `time.comes` and `thread.moved`
+     * @description The event that the rule runs on. They are `message.arrives`, `message.saved`, `time.comes` and `thread.moved`
      * @example message.arrives
      */
     RuleTrigger: string;
@@ -2283,10 +2458,10 @@ export interface components {
       total: number;
       /**
        * Format: int64
-       * @description Those that are unread
+       * @description Those that are unseen
        * @example 1
        */
-      unread: number;
+      unseen: number;
     };
     /**
      * @deprecated
@@ -2305,10 +2480,10 @@ export interface components {
       total: number;
       /**
        * Format: int64
-       * @description The unread ones of those
+       * @description The unseen ones of those
        * @example 1
        */
-      unread: number;
+      unseen: number;
     };
     /** @description Some threads of a list, one after the other */
     ThreadPage: {
@@ -2380,11 +2555,11 @@ export interface components {
        */
       labels?: components["schemas"]["LabelId"][];
       /**
-       * @description Always true: the thread is unread
+       * @description Always true: the thread is unseen
        * @example true
        * @enum {boolean}
        */
-      unread?: true;
+      unseen?: true;
       /**
        * @description Always true: the thread has the label `flagged`
        * @example true
@@ -2419,12 +2594,21 @@ export interface components {
       completeBackTo?: string;
       /**
        * @description Always true: some threads that fit may be missing. Over 500 messages, fewer if they are long, or very many threads, fit
-       *     the `places`, `labels`, `unread` and `flagged`, so threads that don't were left out of what was found. Narrower
+       *     the `places`, `labels`, `unseen` and `flagged`, so threads that don't were left out of what was found. Narrower
        *     filters or times help
        * @example true
        * @enum {boolean}
        */
       incomplete?: true;
+      /**
+       * @description Whether the best 50 messages are in the order that a second model gave them. If it is false, that model was slow or
+       *     down. The same threads are here, in an order that is often not as good, and the same search may do better later.
+       *
+       *     It is left out if no model was to order them: if the text has a code, an address or something in double quotes, if there
+       *     was no text, and if fewer than two messages were found
+       * @example true
+       */
+      reranked?: boolean;
     };
     /** @description A thread that a search found */
     SearchResult: {
@@ -2482,10 +2666,10 @@ export interface components {
       senderKind: components["schemas"]["SenderKind"];
       about?: components["schemas"]["MessageAbout"];
       /**
-       * @description Whether the thread is unread
-       * @example true
+       * @description Whether the thread is seen. It is unseen if any message that came in to it is
+       * @example false
        */
-      unread: boolean;
+      seen: boolean;
       /**
        * Format: date-time
        * @description When its latest message reached us or was sent, in UTC
@@ -2500,7 +2684,7 @@ export interface components {
       count: number;
       /**
        * Format: int64
-       * @description Goes up by one for each message that comes in to it. To move it or mark it read, give this back, so that core knows
+       * @description Goes up by one for each message that comes in to it. To move it or mark it seen, give this back, so that core knows
        *     which messages the client had. Use it for nothing else
        * @example 1
        */
@@ -2521,7 +2705,7 @@ export interface components {
        */
       place: string;
       /**
-       * @description The labels that are on it, in the order of their IDs. Its place is one of them. `all` and `unread` aren't, as they
+       * @description The labels that are on it, in the order of their IDs. Its place is one of them. `all` and `unseen` aren't, as they
        *     are worked out
        * @example [
        *       {
@@ -2664,10 +2848,10 @@ export interface components {
        */
       deliveredTo: string[];
       /**
-       * @description Whether it is read
+       * @description Whether it is seen. What the account sent always is
        * @example false
        */
-      read: boolean;
+      seen: boolean;
       /**
        * @description Whether its type can vouch for who it says it is from
        * @example yes
@@ -2866,6 +3050,7 @@ export interface components {
       ownRows: components["schemas"]["Outcome"];
       ownFilesListed: components["schemas"]["Outcome"];
       ownIndexSearched: components["schemas"]["Outcome"];
+      otherFileAdded: components["schemas"]["Outcome"];
       otherFileRead: components["schemas"]["Outcome"];
       otherFilesListed: components["schemas"]["Outcome"];
       otherIndexSearched: components["schemas"]["Outcome"];
@@ -2900,14 +3085,14 @@ export interface components {
        * @example [
        *       {
        *         "id": "mfrggzdfmztwq2lknnwg23tpob",
-       *         "read": true,
+       *         "seen": true,
        *         "arrived": 1
        *       }
        *     ]
        */
       threads: components["schemas"]["ThreadChange"][];
     };
-    /** @description A change to one thread. It has at least one of `place`, `read`, `putOn`, `takeOff`, `timer`, and `clearTimer` that is true */
+    /** @description A change to one thread. It has at least one of `place`, `seen`, `putOn`, `takeOff`, `timer`, and `clearTimer` that is true */
     ThreadChange: {
       /**
        * @description The thread to change
@@ -2921,16 +3106,16 @@ export interface components {
        */
       place?: string;
       /**
-       * @description Whether to mark it read or unread
+       * @description Whether to mark it seen or unseen
        * @example true
        */
-      read?: boolean;
+      seen?: boolean;
       /**
        * Format: int64
-       * @description The `arrived` of the thread as the client has it. Moving it needs this, and so does marking it read. Otherwise it
+       * @description The `arrived` of the thread as the client has it. Moving it needs this, and so does marking it seen. Otherwise it
        *     counts for nothing. If more has come in since, a move is made as though that came just after it. So the thread may
        *     be somewhere else than was asked for: look at its `place` in the answer. But it doesn't move to `trash` or `spam`,
-       *     or if more than 100 messages came in. Marking read marks only the messages that the client had
+       *     or if more than 100 messages came in. Marking seen marks only the messages that the client had
        * @example 1
        */
       arrived?: number;
@@ -3035,10 +3220,56 @@ export interface components {
        */
       messages: string[];
       /**
-       * @description Whether to mark them read or unread
+       * @description Whether to mark them seen or unseen
        * @example false
        */
-      read: boolean;
+      seen: boolean;
+    };
+    /** @description A message that a person wrote */
+    NewMessage: {
+      /**
+       * @description Its type, as in `types` of startup
+       * @example madeupNote
+       */
+      type: string;
+      /**
+       * @description The thread that it is for. It starts one of its own without this
+       * @example mfrggzdfmztwq2lknnwg23tpob
+       */
+      wantedThread?: string;
+      fields: components["schemas"]["WrittenFields"];
+    };
+    /** @description What the person filled in, by the `field` of each one in the type's form */
+    WrittenFields: {
+      /**
+       * @description One line
+       * @example A title
+       */
+      subject?: string;
+      text?: components["schemas"]["WrittenText"];
+    };
+    /** @description A text in one of the formats that the form takes */
+    WrittenText: {
+      /**
+       * @description Its media type
+       * @example text/plain
+       * @enum {string}
+       */
+      format: "text/plain" | "text/html";
+      /**
+       * @description The text
+       * @example Ring the plumber
+       */
+      value: string;
+    };
+    /** @description The message that was saved, and where */
+    SavedMessage: {
+      /**
+       * @description Its ID
+       * @example mfrggzdfmztwq2lknnwg23tpob
+       */
+      messageId: string;
+      thread: components["schemas"]["ListedThread"];
     };
     /** @description The thread that the messages are in */
     ModifiedMessages: {
@@ -3204,6 +3435,7 @@ export interface components {
        *     ]
        */
       variables?: components["schemas"]["Variable"][];
+      compose?: components["schemas"]["Compose"];
       /**
        * @description What a person reads, by language: a tag of BCP 47 in its canonical form, with a language, and maybe a script and a
        *     region. `en` has to be there, with every phrase. Another language may leave some out.
@@ -3217,6 +3449,90 @@ export interface components {
       words: {
         [key: string]: components["schemas"]["Phrases"];
       };
+    };
+    /** @description That a person can create a message of the type, and what the form for it has. Left out for a type that can't be created */
+    Compose: {
+      /**
+       * @description What finishing it does: core saves it, or the type sends it. Nobody outside the account gets one that is saved
+       * @example save
+       * @enum {string}
+       */
+      finish: "save" | "send";
+      /**
+       * @description Whether it can have files. Left out means no
+       * @example false
+       */
+      attachments?: boolean;
+      /**
+       * @description What a person fills in, in order. No two have the same `field`, and `text` is always there
+       * @example [
+       *       {
+       *         "field": "text",
+       *         "kind": "text",
+       *         "required": true,
+       *         "formats": [
+       *           "text/plain"
+       *         ]
+       *       }
+       *     ]
+       */
+      fields: components["schemas"]["ComposeField"][];
+      /**
+       * @description What each kind of address in the fields looks like, by kind: a format of JSON Schema, such as `idn-email` or `uri`
+       * @example {
+       *       "madeup": "idn-email"
+       *     }
+       */
+      addressFormats?: {
+        [key: string]: components["schemas"]["AddressFormat"];
+      };
+    };
+    /** @description One thing that a person fills in */
+    ComposeField: {
+      /**
+       * @description What it is to core
+       * @example text
+       * @enum {string}
+       */
+      field: "to" | "cc" | "bcc" | "subject" | "text";
+      /**
+       * @description What a person fills in: one line, a longer text, or a list of addresses. Each field has one kind that fits
+       * @example text
+       * @enum {string}
+       */
+      kind: "line" | "text" | "addresses";
+      /**
+       * @description Whether it has to be filled in. Left out means no
+       * @example true
+       */
+      required?: boolean;
+      /**
+       * Format: int64
+       * @description The most characters, for a line or a text. Left out means as many as core takes: 1,000 for a line, and 50,000 for
+       *     a text
+       * @example 10000
+       */
+      maxLength?: number;
+      /**
+       * @description The media types that a text can have, the one that the type likes best first. `text/plain` is always there
+       * @example [
+       *       "text/plain"
+       *     ]
+       */
+      formats?: ("text/plain" | "text/html")[];
+      /**
+       * @description The kinds of address that it takes, which are among the type's
+       * @example [
+       *       "madeup"
+       *     ]
+       */
+      addressKinds?: string[];
+      /**
+       * Format: int64
+       * @description The most addresses. Left out means as many as core takes, which is 1,000
+       * @example 50
+       */
+      maxItems?: number;
     };
     /** @description A value that a message of the type can have */
     Variable: {
@@ -3243,7 +3559,9 @@ export interface components {
      * @description A type's words in one language. Each type has `name`, which is what it is called, and `count`, which is how many messages
      *     there are, with the plural `count`. One with `variables` also has `about`, a sentence on them, and for each of them
      *     `variable.<key>`, its name, `about.variable.<key>`, a sentence on it, and `variable.<key>.<value>`, the name of each value
-     *     of a choice. Any other is refused
+     *     of a choice. One with `compose` also has `create`, which starts a message, `finish`, which saves or sends it, and
+     *     `addressKind.<kind>`, the name of each kind of address in its fields. It may have `field.<field>`, its own name for a field.
+     *     Any other is refused
      * @example {
      *       "name": "Made up",
      *       "count": "{count, plural, one {# made-up message} other {# made-up messages}}"
@@ -4200,7 +4518,7 @@ export interface operations {
       query: {
         /**
          * @description Which list: the ID of a place, as startup gives them, or of one of the account's own labels, or `flagged`, `all`
-         *     or `unread`. Threads in trash or spam are only in the lists of those two places
+         *     or `unseen`. Threads in trash or spam are only in the lists of those two places
          * @example inbox
          */
         list: string;
@@ -4243,8 +4561,8 @@ export interface operations {
     parameters: {
       query?: {
         /**
-         * @description With `auto`, the latest message of the thread and the newest unread ones come with their bodies, up to 5 in all.
-         *     With `before` too, the latest isn't there, so only unread ones do. Without `content`, no message does
+         * @description With `auto`, the latest message of the thread and the newest unseen ones come with their bodies, up to 5 in all.
+         *     With `before` too, the latest isn't there, so only unseen ones do. Without `content`, no message does
          * @example auto
          */
         content?: "auto";
@@ -4803,6 +5121,52 @@ export interface operations {
         };
         content: {
           "application/json": components["schemas"]["Rule"];
+        };
+      };
+      400: components["responses"]["InvalidRequest"];
+      401: components["responses"]["NoLogin"];
+      403: components["responses"]["Forbidden"];
+      404: components["responses"]["NotFound"];
+      409: components["responses"]["Conflict"];
+      429: components["responses"]["TooMany"];
+      500: components["responses"]["Failed"];
+    };
+  };
+  createMessage: {
+    parameters: {
+      query?: never;
+      header: {
+        /**
+         * @description The client makes up a random one for each new request, and sends the same one to repeat it. It is kept apart for
+         *     each account
+         * @example 01981c4e-7a55-7c1e-9f0e-2f6b8a3f5d10
+         */
+        "Idempotency-Key": components["parameters"]["IdempotencyKey"];
+      };
+      path: {
+        /**
+         * @description The ID of the account that the call is for
+         * @example madeup1
+         */
+        acct: components["parameters"]["Account"];
+      };
+      cookie?: never;
+    };
+    /** @description The message to save */
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["NewMessage"];
+      };
+    };
+    responses: {
+      /** @description The message's ID, and its thread as it is now */
+      200: {
+        headers: {
+          "Cache-Control": components["headers"]["NoStore"];
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["SavedMessage"];
         };
       };
       400: components["responses"]["InvalidRequest"];

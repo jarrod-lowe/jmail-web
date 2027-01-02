@@ -32,17 +32,17 @@ function open() {
     change.result = { id: change.at.thread, thread: { ...change.shown, ...now } };
     changes.end([change]);
   };
-  /** How many there are of a list, and how many are unread, if core said these of it. */
-  const count = (list: string, [total, unread]: [number, number], given = page(0, [])) =>
+  /** How many there are of a list, and how many are unseen, if core said these of it. */
+  const count = (list: string, [total, unseen]: [number, number], given = page(0, [])) =>
     changes
-      .counts("home", [{ list, total, unread }], given)
-      .map((one) => [one.total, one.unread])[0];
+      .counts("home", [{ list, total, unseen }], given)
+      .map((one) => [one.total, one.unseen])[0];
   return { ...changes, count, begin, end, cannot: (change: Change) => changes.end([change]) };
 }
 
 test("a moved thread leaves its list at once, and joins the other in its place by time", () => {
   const { begin, end, list, count } = open();
-  const one = T("one", 5, { unread: true });
+  const one = T("one", 5, { seen: false });
   const sweep = page(0, [T("new", 9), one]);
   const desk = page(0, [T("a", 7, { place: "desk" }), T("b", 3, { place: "desk" })]);
   const look = () => [
@@ -50,7 +50,7 @@ test("a moved thread leaves its list at once, and joins the other in its place b
     ids(list("home", "desk", desk)),
     count("inbox", [2, 1]),
     count("desk", [2, 0]),
-    count("unread", [1, 1]),
+    count("unseen", [1, 1]),
   ];
   const moved = [["new"], ["a", "one", "b"], [1, 0], [3, 1], [1, 1]];
   const change = begin(one, { place: "desk" });
@@ -123,32 +123,32 @@ test("a thread that is older than the page isn't put on it", () => {
   expect(ids(list("home", "desk", page(0, threads)))).toEqual(["a", "b", "one"]);
 });
 
-test("what is unread is kept to, in the lists that core works out", () => {
+test("what is unseen is kept to, in the lists that core works out", () => {
   const { begin, list } = open();
-  const one = T("one", 5, { unread: true });
+  const one = T("one", 5, { seen: false });
   const held = page(0, [one]);
-  const change = begin(one, { read: true });
-  expect(ids(list("home", "unread", held))).toEqual([]);
-  expect(list("home", "all", held).threads.map(({ unread }) => unread)).toEqual([false]);
-  begin({ ...one, unread: false }, { place: "trash" });
+  const change = begin(one, { seen: true });
+  expect(ids(list("home", "unseen", held))).toEqual([]);
+  expect(list("home", "all", held).threads.map(({ seen }) => seen)).toEqual([true]);
+  begin({ ...one, seen: true }, { place: "trash" });
   expect(ids(list("home", "all", held))).toEqual([]);
-  expect(change.shown.unread).toBe(true);
+  expect(change.shown.seen).toBe(false);
 });
 
 test("the counts have a thread as it was before its first change out, and as it is now in", () => {
   const { begin, end, cannot, count } = open();
-  const one = T("one", 5, { unread: true });
-  const look = () => [count("inbox", [9, 3]), count("now", [4, 0]), count("unread", [5, 5])];
-  // Core couldn't be asked for the first, so it is still unread.
-  const read = begin(one, { read: true });
-  const move = begin({ ...one, unread: false }, { place: "now" });
+  const one = T("one", 5, { seen: false });
+  const look = () => [count("inbox", [9, 3]), count("now", [4, 0]), count("unseen", [5, 5])];
+  // Core couldn't be asked for the first, so it is still unseen.
+  const marked = begin(one, { seen: true });
+  const move = begin({ ...one, seen: true }, { place: "now" });
   expect(look()).toEqual([
     [8, 2],
     [5, 0],
     [4, 4],
   ]);
-  cannot(read);
-  end(move, { unread: true, place: "now" });
+  cannot(marked);
+  end(move, { seen: false, place: "now" });
   expect(look()).toEqual([
     [8, 2],
     [5, 1],
@@ -158,20 +158,20 @@ test("the counts have a thread as it was before its first change out, and as it 
 
 test("counts that were asked for after a change have it, and other accounts' never do", () => {
   const { begin, end, counts, count, tick } = open();
-  end(begin(T("one", 5, { place: "desk", unread: true }), { place: "now" }), { place: "now" });
+  end(begin(T("one", 5, { place: "desk", seen: false }), { place: "now" }), { place: "now" });
   expect(count("desk", [2, 1])).toEqual([1, 0]);
   expect(count("desk", [1, 0], page(tick(), []))).toEqual([1, 0]);
-  const desk = [{ list: "desk", total: 2, unread: 1 }];
+  const desk = [{ list: "desk", total: 2, unseen: 1 }];
   expect(counts("club", desk, page(0, []))).toEqual(desk);
 });
 
 test("a thread that came with the counts is counted out as it was then", () => {
   const { begin, end, count, guessed } = open();
   const old = T("one", 5);
-  const given = page(0, [old, T("two", 4, { unread: true })]);
+  const given = page(0, [old, T("two", 4, { seen: false })]);
   expect(guessed("home", given)).toBe(false);
   // The user opened it after a new message had come in.
-  end(begin(T("one", 9, { unread: true }), { read: true }), { unread: false });
+  end(begin(T("one", 9, { seen: false }), { seen: true }), { seen: true });
   expect(count("inbox", [2, 1], given)).toEqual([2, 1]);
   expect([
     guessed("home", given),
@@ -246,7 +246,7 @@ test("many threads change together", () => {
 test("a change goes to core with nothing in it that says nothing", () => {
   const shown = T("one", 5, { arrived: 3 });
   const send = (what: What) => toSend({ at: at("one"), what, shown }, shown);
-  expect(send({ read: false })).toEqual({ id: "one", read: false, arrived: 3 });
+  expect(send({ seen: false })).toEqual({ id: "one", seen: false, arrived: 3 });
   expect(send({ putOn: ["lb_a"], takeOff: [] })).toEqual({
     id: "one",
     putOn: ["lb_a"],
@@ -258,7 +258,7 @@ test("a moved thread doesn't keep how it came to the place before, and its other
   const { begin, thread: as } = openChanges();
   const one = T("one", 5, { place: "inbox", labels: labelled("inbox", "lb_a") });
   const on = () => as(at("one"), one, 0).labels.map(({ id }) => id);
-  begin([{ at: at("one"), what: { place: "inbox", read: true }, shown: one }]);
+  begin([{ at: at("one"), what: { place: "inbox", seen: true }, shown: one }]);
   expect(on()).toEqual(["inbox", "lb_a"]);
   begin([{ at: at("one"), what: { place: "desk" }, shown: one }]);
   expect(on()).toEqual(["lb_a"]);
@@ -273,58 +273,58 @@ test("what undoes a change of labels is the other way round", () => {
 
 const mark = (id: string, more: Partial<Mark> = {}): Mark => ({
   id,
-  read: true,
+  seen: true,
   asked: 0,
   arrived: 1,
   ...more,
 });
-const only = (read: boolean, unread: boolean, ...messages: string[]): What => ({
-  read,
-  only: { messages, unread },
+const only = (seen: boolean, unseen: boolean, ...messages: string[]): What => ({
+  seen,
+  only: { messages, unseen },
 });
 
 test("a mark on single messages counts for them, and for the thread as it says", () => {
-  const { begin, end, tick, unread, thread: now } = open();
+  const { begin, end, tick, unseen, thread: now } = open();
   const one = T("one", 5);
   const both = [mark("b"), mark("a")];
-  const left = () => [[...unread(at("one"), both)], now(at("one"), one, 0).unread];
+  const left = () => [[...unseen(at("one"), both)], !now(at("one"), one, 0).seen];
   const first = begin(one, only(false, true, "a"));
   expect(left()).toEqual([["a"], true]);
   const second = begin(one, only(true, false, "a"));
   expect(left()).toEqual([[], false]);
-  end(first, { unread: true });
+  end(first, { seen: false });
   expect(left()).toEqual([[], false]);
-  end(second, { unread: false });
+  end(second, { seen: true });
   expect(left()).toEqual([[], false]);
   // What core is asked for after that counts.
   const later = tick();
-  expect([...unread(at("one"), [mark("a", { read: false, asked: later })])]).toEqual(["a"]);
-  expect([...unread(at("other"), [mark("a", { read: false })])]).toEqual(["a"]);
+  expect([...unseen(at("one"), [mark("a", { seen: false, asked: later })])]).toEqual(["a"]);
+  expect([...unseen(at("other"), [mark("a", { seen: false })])]).toEqual(["a"]);
 });
 
 test("a mark that core refused counts for nothing", () => {
-  const { begin, cannot, unread } = open();
+  const { begin, cannot, unseen } = open();
   cannot(begin(T("one", 5), only(false, true, "a")));
-  const refused = begin(T("one", 5), { place: "trash", read: false });
+  const refused = begin(T("one", 5), { place: "trash", seen: false });
   refused.result = { id: "one", thread: T("one", 5), problem: "conflict" };
-  expect([...unread(at("one"), [mark("a")])]).toEqual(["a"]);
+  expect([...unseen(at("one"), [mark("a")])]).toEqual(["a"]);
   cannot(refused);
-  expect([...unread(at("one"), [mark("a")])]).toEqual([]);
+  expect([...unseen(at("one"), [mark("a")])]).toEqual([]);
 });
 
-test("marking a thread read is for the messages that the user had, and unread for the newest", () => {
-  const { begin, unread } = open();
+test("marking a thread seen is for the messages that the user had, and unseen for the newest", () => {
+  const { begin, unseen } = open();
   const came = [
-    mark("late", { read: false, arrived: 3 }),
-    mark("b", { read: false, arrived: 2 }),
-    mark("a", { read: false }),
+    mark("late", { seen: false, arrived: 3 }),
+    mark("b", { seen: false, arrived: 2 }),
+    mark("a", { seen: false }),
   ];
-  begin(T("one", 5, { arrived: 2 }), { read: true });
-  expect([...unread(at("one"), came)]).toEqual(["late"]);
-  begin(T("one", 5, { arrived: 3 }), { read: true });
-  expect([...unread(at("one"), came)]).toEqual([]);
-  begin(T("one", 5, { arrived: 3 }), { read: false });
-  expect([...unread(at("one"), came)]).toEqual(["late"]);
+  begin(T("one", 5, { arrived: 2 }), { seen: true });
+  expect([...unseen(at("one"), came)]).toEqual(["late"]);
+  begin(T("one", 5, { arrived: 3 }), { seen: true });
+  expect([...unseen(at("one"), came)]).toEqual([]);
+  begin(T("one", 5, { arrived: 3 }), { seen: false });
+  expect([...unseen(at("one"), came)]).toEqual(["late"]);
 });
 
 const MONDAY = { at: "2027-01-03T18:00:00.000Z", by: "you", values: { next: { id: "now" } } };
@@ -337,7 +337,7 @@ test("a thread that is put off has the timer at once, and any move takes it away
   const day = (given: Thread) => list("home", "day", page(0, [given])).threads[0]?.timer;
   const one = T("one", 5, { place: "day", timer: FRIDAY });
   expect(day(one)).toEqual(FRIDAY);
-  begin(one, { read: true });
+  begin(one, { seen: true });
   begin(one, { place: "day" });
   expect(day(one)).toEqual(FRIDAY);
   begin(one, { place: "day", timer: again(MONDAY) });
@@ -375,7 +375,7 @@ test.each<[string, Partial<Thread>, What, What]>([
     { place: "day", timer: again(MONDAY) },
     { clearTimer: true },
   ],
-  ["marking one read", { place: "day", timer: FRIDAY }, { read: true }, { read: false }],
+  ["marking one seen", { place: "day", timer: FRIDAY }, { seen: true }, { seen: false }],
 ])("what takes back %s", (_, shown, what, back) => {
   const { putOn, takeOff, ...rest } = reversed({ at: at("one"), what, shown: T("one", 5, shown) });
   expect([rest, putOn, takeOff]).toEqual([back, [], []]);

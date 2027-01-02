@@ -16,7 +16,7 @@ const many = {
   moveAll: async () => undefined,
   putOffAll: async () => undefined,
   flagAll: async () => undefined,
-  readAll: async () => undefined,
+  markAll: async () => undefined,
   labelAll: async () => undefined,
   tell: () => undefined,
 };
@@ -104,9 +104,15 @@ test("one message has no count, and nothing to say has no line", () => {
   expect(shown.querySelector(".preview")).toBeNull();
 });
 
-test("only an unread thread says that it is new", () => {
-  show([account({ unread: 1, threads: [thread({ unread: true }), thread({ unread: false })] })]);
-  expect(rows().map((one) => within(one).queryByText("New") !== null)).toEqual([true, false]);
+test("only an unseen thread has the mark, which a screen reader says", () => {
+  show([account({ unseen: 1, threads: [thread({ seen: false }), thread({ seen: true })] })]);
+  expect(rows().map((one) => within(one).queryByText("Unseen") !== null)).toEqual([true, false]);
+  // Those who can see it have only the envelope.
+  const marks = rows().map((one) => one.querySelector(".envelope"));
+  expect(marks.map((one) => one && [...one.children].map(({ tagName }) => tagName))).toEqual([
+    ["svg", "SPAN"],
+    null,
+  ]);
 });
 
 test.each([
@@ -173,12 +179,12 @@ test("a list isn't empty while there are older ones to get", () => {
 
 test("several accounts are each under their name", () => {
   show([
-    account({ id: "one", name: "Home", unread: 2, threads: [thread({ subject: "At home" })] }),
+    account({ id: "one", name: "Home", unseen: 2, threads: [thread({ subject: "At home" })] }),
     account({ id: "two", name: "Club" }),
   ]);
   expect(screen.getByRole("heading", { level: 1 }).textContent).toBe("Sweep");
   expect(screen.getAllByRole("heading", { level: 2 }).map((one) => one.textContent)).toEqual([
-    "Home 2 conversations, 2 unread",
+    "Home 2 conversations, 2 unseen",
     "Club",
   ]);
   const home = screen.getByRole("region", { name: /^Home/ });
@@ -186,7 +192,7 @@ test("several accounts are each under their name", () => {
 });
 
 test("an account doesn't say how many Sweep has in another list", () => {
-  show([account({ id: "one", name: "Home", unread: 2 }), account({ id: "two", name: "Club" })], {
+  show([account({ id: "one", name: "Home", unseen: 2 }), account({ id: "two", name: "Club" })], {
     path: "/now",
   });
   expect(screen.getAllByRole("heading").map((one) => one.textContent)).toEqual([
@@ -234,7 +240,7 @@ test("Waiting and Everything have their parts, and the others have none", () => 
   show([account()], { path: "/everything" });
   expect(links("Everything")).toEqual([
     ["All", "/everything", "page"],
-    ["Unread", "/everything/unread", null],
+    ["Unseen", "/everything/unseen", null],
     ["Flagged", "/everything/flagged", null],
     ["Archive", "/everything/archive", null],
     ["Trash", "/everything/trash", null],

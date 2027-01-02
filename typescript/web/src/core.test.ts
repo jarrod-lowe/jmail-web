@@ -241,7 +241,7 @@ test.each<[string, unknown[]]>([
 const answered = (changes: object = {}) => ({
   threads: [{ id: "abc", thread: thread({ id: "abc" }), ...changes }],
 });
-const change = { id: "abc", read: true, arrived: 1 };
+const change = { id: "abc", seen: true, arrived: 1 };
 const modified = (given: unknown) => () => Response.json(given);
 const keys = (get: ReturnType<typeof core>["get"]) =>
   get.mock.calls.map(([, init]) => new Headers(init?.headers).get("idempotency-key"));
@@ -375,7 +375,7 @@ test("a change that others got in the way of is sent again with the same key, wh
 
 test("many threads are sent up to three times, with the same key and body, as each time core does more", async () => {
   const two = { threads: ["one", "two"].map((id) => ({ id, thread: thread({ id }) })) };
-  const wanted = ["one", "two"].map((id) => ({ id, read: true, arrived: 1 }));
+  const wanted = ["one", "two"].map((id) => ({ id, seen: true, arrived: 1 }));
   const { get, opened } = core(() => said("conflict"), lost, modified(two));
   expect(await opened.modify("home", wanted)).toEqual(two.threads);
   expect(get).toHaveBeenCalledTimes(3);
@@ -392,19 +392,19 @@ test("messages are marked with a key of their own, and core gives the thread", a
   expect(await opened.mark("home", "abc", ["one", "two"], false)).toEqual(now.thread);
   const [address, init] = get.mock.calls[0] ?? [];
   expect(address).toBe(`${API}/v1/accounts/home/messages:modify`);
-  expect(init?.body).toBe(JSON.stringify({ thread: "abc", messages: ["one", "two"], read: false }));
+  expect(init?.body).toBe(JSON.stringify({ thread: "abc", messages: ["one", "two"], seen: false }));
   expect(get).toHaveBeenCalledTimes(2);
   expect(new Set(keys(get)).size).toBe(1);
 });
 
 test("more than 100 messages take more than one call, one after the other", async () => {
   const ids = Array.from({ length: 101 }, (_, nth) => `m${nth}`);
-  const last = { thread: thread({ id: "abc", unread: true }) };
+  const last = { thread: thread({ id: "abc", seen: false }) };
   const { get, opened } = core(modified(now), modified(last));
   expect(await opened.mark("home", "abc", ids, true)).toEqual(last.thread);
   expect(get.mock.calls.map(([, init]) => init?.body)).toEqual(
     [ids.slice(0, 100), ids.slice(100)].map((messages) =>
-      JSON.stringify({ thread: "abc", messages, read: true }),
+      JSON.stringify({ thread: "abc", messages, seen: true }),
     ),
   );
 });
@@ -418,7 +418,7 @@ test.each<[string, unknown]>([
   );
 });
 
-const HOUSE = { id: "lb_a", name: "House", total: 9, unread: 1 };
+const HOUSE = { id: "lb_a", name: "House", total: 9, unseen: 1 };
 type Call = (opened: ReturnType<typeof openCore>) => Promise<unknown>;
 
 test.each<[string, Call, string, string | undefined, unknown, boolean]>([

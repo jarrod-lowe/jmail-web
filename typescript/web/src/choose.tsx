@@ -72,7 +72,7 @@ export function ChooseBar({
   onMove,
   onLabel,
   onFlag,
-  onRead,
+  onSeen,
 }: {
   chosen: Chosen[];
   /** How many threads the list has here. */
@@ -87,7 +87,7 @@ export function ChooseBar({
   onMove: (place: string) => void;
   onLabel: () => void;
   onFlag: () => void;
-  onRead: () => void;
+  onSeen: () => void;
 }) {
   /** Whether the user went to the places, or came back. */
   const [went, setWent] = useState<{ isMoving: boolean }>();
@@ -117,7 +117,7 @@ export function ChooseBar({
   const isAll = chosen.length === all || chosen.length >= MOST_CHOSEN;
   const why = whyNotAll(chosen.length, all, more);
   const isOn = chosen.every(({ thread }) => isFlagged(thread));
-  const isRead = !chosen.some(({ thread }) => thread.unread);
+  const isSeen = chosen.every(({ thread }) => thread.seen);
   return (
     <section className="foot chooser" aria-label="Chosen threads" ref={box}>
       <div className="top">
@@ -154,8 +154,8 @@ export function ChooseBar({
           <Deed icon="flag" onPress={onFlag}>
             {isOn ? "Unflag" : "Flag"}
           </Deed>
-          <Deed icon="mail" onPress={onRead} name={isRead ? "Mark unread" : "Mark read"}>
-            {isRead ? "Unread" : "Read"}
+          <Deed icon="mail" onPress={onSeen} name={isSeen ? "Mark unseen" : "Mark seen"}>
+            {isSeen ? "Unseen" : "Seen"}
           </Deed>
           {QUIET.map(({ id, name }) => (
             <Deed
