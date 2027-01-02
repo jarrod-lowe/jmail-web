@@ -2474,6 +2474,14 @@ dialog input::placeholder,
   gap: var(--space-small);
 }
 
+/* A value that the rule names. */
+fieldset.fields {
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
 .set {
   display: grid;
   grid-template-columns: var(--step-label) minmax(0, 1fr);
