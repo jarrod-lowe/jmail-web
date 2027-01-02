@@ -11,6 +11,41 @@ export interface Spot {
   below: string[];
 }
 
+/** Where a rule goes that has this many of them over it. */
+export const spotAt = (rules: Pick<Rule, "id">[], nth: number): Spot => {
+  const ids = rules.map(({ id }) => id);
+  return { above: ids.slice(0, nth).toReversed(), below: ids.slice(nth) };
+};
+
+/** How many of these are over that spot. Some that were around it may have gone or moved. */
+export function nthAt(rules: Pick<Rule, "id">[], { above, below }: Spot): number {
+  const ids = rules.map(({ id }) => id);
+  const over = above.find((id) => ids.includes(id));
+  const under = below.find((id) => ids.includes(id));
+  if (over !== undefined) {
+    return ids.indexOf(over) + 1;
+  }
+  return under === undefined ? ids.length : ids.indexOf(under);
+}
+
+const LONGEST_ID = 40;
+
+/** An ID for a rule with this name, as core wants them, which is none of those. */
+export function idFor(name: string, taken: ReadonlySet<string>): string {
+  const plain = name
+    .normalize("NFKD")
+    .replaceAll(/\p{M}/gu, "")
+    .toLowerCase()
+    .replaceAll(/[^a-z0-9]+/g, "-")
+    .replace(/^[^a-z]+/, "");
+  const cut = (most: number) => plain.slice(0, most).replace(/-+$/, "") || "rule";
+  let id = cut(LONGEST_ID);
+  for (let nth = 2; taken.has(id); nth += 1) {
+    id = `${cut(LONGEST_ID - `-${nth}`.length)}-${nth}`;
+  }
+  return id;
+}
+
 /** The steps of the starting rule that a rule is a copy of, if the rule has others. */
 export interface Offer {
   now: DefaultRule;

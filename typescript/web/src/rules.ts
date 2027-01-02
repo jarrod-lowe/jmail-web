@@ -3,6 +3,7 @@ import {
   Busy,
   type Core,
   type DefaultRule,
+  IdTaken,
   NotThere,
   type Rule,
   type RuleChange,
@@ -14,7 +15,8 @@ import {
   Unsure,
   Wrong,
 } from "./core";
-import { isSame, type Spot } from "./starting";
+import type { Content } from "./draft";
+import { idFor, isSame, type Spot } from "./starting";
 import { saysProblem } from "./words";
 
 /** How many rules core lets an account have. */
@@ -37,12 +39,14 @@ type Lists = AccountRules["lists"];
 export type Way = "up" | "down";
 
 /** What the user can write in a rule themselves. */
-export type RuleEdit = Pick<RuleChange, "name" | "description" | "steps">;
+export type RuleEdit = Pick<RuleChange, keyof Content>;
 
 /** Why a rule isn't as the user wrote it. */
 export interface Refused {
   why: string;
   mistakes: RuleMistake[];
+  /** What was sent of a new rule, if nobody knows whether core made it. */
+  sent?: Rule[];
 }
 
 /** A change to a rule that the user asked for. It shows from then on, and is dropped if core refuses it. */
@@ -92,6 +96,18 @@ export interface Rules {
   takeBack: (account: string, was: Rule, taken: DefaultRule) => Promise<string | undefined>;
   /** Gives a rule what the user changed in it. If core refuses that, it may say where. */
   edit: (account: string, rule: Rule, changes: RuleEdit) => Promise<Refused | undefined>;
+  /**
+   * Makes a rule, which shows only once core has it. It gives the rule as it is then. `sent` is what an earlier try said of
+   * it. If core made the rule then, it is given what is wanted now, so that there aren't two.
+   */
+  make: (
+    account: string,
+    wanted: Content & Pick<Rule, "when">,
+    spot: Spot,
+    sent?: Rule[],
+  ) => Promise<{ made: Rule } | Refused>;
+  /** Deletes a rule that was made just now, unless somebody changed what it says since. */
+  unmake: (account: string, rule: Rule) => Promise<string | undefined>;
   /** Has core note that the user saw this version of the starting rule, and keeps the steps. */
   keepMine: (account: string, rule: Rule, now: DefaultRule) => Promise<string | undefined>;
   spotOf: (account: string, rule: Rule) => Spot;
@@ -463,6 +479,84 @@ export function openRules(
           }),
       });
     },
+    make: async (account, wanted, spot, before = []) => {
+      const { lists = [], afterEverything = [] } = known.get(account) ?? {};
+      const taken = new Set([...lists.flatMap(({ rules }) => rules), ...afterEverything].map(idOf));
+      let rule: Rule = { ...wanted, id: idFor(wanted.name, taken), enabled: true };
+      let made: Rule | undefined;
+      let mistakes: RuleMistake[] = [];
+      let sent = before;
+      /** Where one that core made before is to go. */
+      let to: RulePosition | undefined;
+      const why = await change({
+        account,
+        apply: (now) => (made ? withSpot(without(now, made.id), made, spot, "last") : now),
+        // If core's answer was lost, it can be there all the same.
+        isDone: (now) => {
+          made = findRule(now, rule.id);
+          return made !== undefined && isSameRule(made, rule) && (!to || isAt(now, rule.id, to));
+        },
+        send: async (asked, now) => {
+          const there = before.map(({ id }) => findRule(now.lists(), id));
+          const had = there.find((one) => one && before.some((was) => isSent(one, was)));
+          if (had) {
+            rule = { ...rule, id: had.id };
+            sent = [...before, rule];
+            const { name, description = "", steps } = rule;
+            to = positionOf(without(now.lists(), had.id), rule.when, spot, "last");
+            made = await asked.changeRule(account, had.id, {
+              name,
+              description,
+              steps,
+              position: to,
+            });
+            return made;
+          }
+          for (let most = MOST_IDS; ; most -= 1) {
+            sent = [...before, rule];
+            try {
+              made = await create(asked, account, rule, spot, now, "last");
+              return made;
+            } catch (error) {
+              // With an answer it is sure that there is none, from before either.
+              sent = error instanceof Unsure ? sent : [];
+              if (most <= 1 || !isBadId(error)) {
+                throw error;
+              }
+              taken.add(rule.id);
+              rule = { ...rule, id: idFor(rule.name, taken) };
+            }
+          }
+        },
+        says: (error) => {
+          mistakes = mistakesOf(error);
+          return notSaved(error, rule.name);
+        },
+      });
+      return why === undefined && made ? { made } : { why: why ?? "", mistakes, sent };
+    },
+    unmake: (account, rule) => {
+      const isAsMade = (now: Rule | undefined) => now !== undefined && isSameRule(now, rule);
+      return change({
+        account,
+        apply: (lists) => (isAsMade(findRule(lists, rule.id)) ? without(lists, rule.id) : lists),
+        isDone: (lists) => !findRule(lists, rule.id),
+        send: async (to, now) => {
+          // Another device can have changed it meanwhile.
+          await now.again();
+          const there = findRule(now.lists(), rule.id);
+          if (there && !isAsMade(there)) {
+            throw new Wrong("the rule isn't as it was made");
+          }
+          if (there) {
+            await to.deleteRule(account, rule.id);
+          }
+          return undefined;
+        },
+        says: (error) =>
+          trouble(error, rule.name, "taken out", { wrong: "It has been changed since." }),
+      });
+    },
     edit: async (account, { id, name }, changes) => {
       let mistakes: RuleMistake[] = [];
       const why = await change({
@@ -474,13 +568,8 @@ export function openRules(
         },
         send: (to) => to.changeRule(account, id, changes),
         says: (error) => {
-          mistakes = error instanceof Wrong ? error.mistakes : [];
-          return trouble(error, name, "saved", {
-            wrong:
-              mistakes.length > 0
-                ? "Something in it needs fixing first."
-                : "jmail doesn’t take it like this.",
-          });
+          mistakes = mistakesOf(error);
+          return notSaved(error, name);
         },
       });
       return why === undefined ? undefined : { why, mistakes };
@@ -509,6 +598,23 @@ export function openRules(
     },
   };
 }
+
+/** How many IDs to try for a new rule. Core keeps a few for itself. */
+const MOST_IDS = 5;
+
+const isBadId = (error: unknown) =>
+  error instanceof IdTaken || mistakesOf(error).some(({ at }) => at === "/id");
+
+const mistakesOf = (error: unknown) => (error instanceof Wrong ? error.mistakes : []);
+
+/** Why what the user wrote wasn't saved. */
+const notSaved = (error: unknown, name: string) =>
+  trouble(error, name, "saved", {
+    wrong:
+      mistakesOf(error).length > 0
+        ? "Something in it needs fixing first."
+        : "jmail doesn’t take it like this.",
+  });
 
 const CHANGED_AGAIN = "Its starting rule has changed again just now. Look at the new steps.";
 
@@ -569,6 +675,11 @@ const isSameRule = (one: Rule, other: Rule) =>
   one.description === other.description &&
   isSame(one.steps, other.steps);
 
+/** Whether a rule that is there is what was sent. */
+const isSent = (now: Rule, sent: Rule) => now.id === sent.id && isSameRule(now, sent);
+
+const idOf = ({ id }: Rule) => id;
+
 const findRule = (lists: Lists, id: string): Rule | undefined =>
   lists.flatMap(({ rules }) => rules).find((rule) => rule.id === id);
 
@@ -627,8 +738,11 @@ function moved(lists: Lists, id: string, position: RulePosition): Lists {
     : lists;
 }
 
-function isAt(lists: Lists, id: string, { before, after }: RulePosition): boolean {
+function isAt(lists: Lists, id: string, { before, after, at }: RulePosition): boolean {
   const { above, below } = spotIn(lists, id);
+  if (at !== undefined) {
+    return (at === "first" ? above : below).length === 0;
+  }
   return (
     (before ?? after) !== undefined &&
     (before === undefined ? above : below)[0] === (before ?? after)
