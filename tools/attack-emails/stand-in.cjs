@@ -95,15 +95,21 @@ function contact(all, method, id, wanted) {
   return [200, now];
 }
 
-/** Changes threads as they are asked to, and answers with them. */
-const modify = (reads, asked) => ({
-  threads: asked.map(({ id, place, seen, putOn = [], takeOff = [], timer }) => {
-    const { thread } = reads[id];
+/** Changes threads as they are asked to, and answers with them. Each one that isn't in the inbox any more leaves the first page of the account. */
+function modify(mail, account, asked) {
+  const { inbox } = mail.accounts.find((one) => one.id === account);
+  return asked.map(({ id, place, seen, putOn = [], takeOff = [], timer }) => {
+    if (!mail.reads[id]) return { id, problem: "notFound" };
+    const { thread } = mail.reads[id];
     const labels = [...thread.labels.filter((one) => !takeOff.includes(one.id)), ...putOn.map((one) => ({ id: one, by: "you", at: thread.lastAt }))];
     Object.assign(thread, { labels, seen: seen ?? thread.seen, place: place ?? thread.place }, timer && { timer: { ...timer, by: "you" } });
+    if (place) {
+      const rest = inbox.threads.filter((one) => one.id !== id);
+      inbox.threads = place === "inbox" ? [thread, ...rest] : rest;
+    }
     return { id, thread };
-  }),
-});
+  });
+}
 /** The threads of a list, of those that can be read. */
 const listOf = (reads, list) =>
   Object.values(reads).map(({ thread }) => thread).filter(({ place, seen, labels }) =>
@@ -172,17 +178,18 @@ async function start({ mail, files = {}, web = {}, slow = 0, channel, change = (
           .on("end", () => json(rule(mail.rules[account], mail.starting, request.method, id, text && JSON.parse(text))));
         return undefined;
       }
+      if (kind === "threads:modify") {
+        let text = "";
+        request.on("data", (part) => (text += part))
+          .on("end", () => json({ threads: modify(mail, account, JSON.parse(text).threads) }));
+        return undefined;
+      }
       if (kind === "contacts") {
         let text = "";
         request.on("data", (part) => (text += part)).on("end", () => {
           const [status, body] = contact(mail.contacts?.[account] ?? [], request.method, id, text && JSON.parse(text));
           json(body, status);
         });
-        return undefined;
-      }
-      if (kind === "threads:modify") {
-        let text = "";
-        request.on("data", (part) => (text += part)).on("end", () => json(modify(mail.reads, JSON.parse(text).threads)));
         return undefined;
       }
       if (kind === "threads" && !id) return json({ threads: listOf(mail.reads, at.searchParams.get("list")), more: false });

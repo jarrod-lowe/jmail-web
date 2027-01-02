@@ -11,8 +11,10 @@ import {
 import { flushSync } from "react-dom";
 import { CONTACTS, rulesPath, threadPath } from "./address";
 import { MailBand } from "./band";
-import { ContactsPage } from "./contact";
-import type { Message } from "./core";
+import { BlockSender } from "./block";
+import { ContactsPage, EditContact } from "./contact";
+import { blockedLabel, contactOf, type Draft as ContactDraft, draftFor } from "./contacts";
+import type { Message, Person } from "./core";
 import { isChanged } from "./draft";
 import { dayOn, PickDay } from "./day";
 import { NO_FILTERS } from "./filters";
@@ -121,6 +123,8 @@ function Mail({
     { account: string; on: string } & (
       | { what: "pick" | "day" | "manage" }
       | { what: "rule"; message: Message }
+      | { what: "block"; sender: Person }
+      | { what: "contact"; contact: ContactDraft }
     )
   >();
   const page = thread
@@ -144,6 +148,8 @@ function Mail({
     setDialog(undefined);
   }
   const closeDialog = () => setDialog(undefined);
+  const contactsNow = ofThread?.contacts;
+  const blocked = blockedLabel(ofThread?.labels ?? []);
   const manage = (account: string) => setDialog({ what: "manage", account, on: page });
   const managed = accounts.find(({ id }) => shown?.what === "manage" && id === shown.account);
   /** That the user opened or closed the list of labels, while the list `on` showed. */
@@ -269,6 +275,26 @@ function Mail({
           onRule={(message) =>
             setDialog({ what: "rule", account: thread.account, message, on: page })
           }
+          senders={
+            // What couldn't be got again may say that somebody is blocked who isn't any more.
+            contactsNow?.state === "shown" && !contactsNow.isOld
+              ? {
+                  contacts: contactsNow.contacts,
+                  blocked,
+                  onBlock: (sender) =>
+                    setDialog({ what: "block", account: thread.account, sender, on: page }),
+                  onUnblock: (contact, sender, label) =>
+                    void session.unblock(thread.account, contact, label, sender),
+                  onContact: (sender) =>
+                    setDialog({
+                      what: "contact",
+                      account: thread.account,
+                      contact: contactOf(sender.value, contactsNow.contacts) ?? draftFor(sender),
+                      on: page,
+                    }),
+                }
+              : undefined
+          }
           onMark={(message, seen) => void session.mark(message, seen)}
           onMove={(place) => {
             if (place === DAY.id) {
@@ -390,6 +416,27 @@ function Mail({
           thread={opened.id}
           names={screen.ruleNames}
           drafts={screen.drafts}
+          session={session}
+          onClose={closeDialog}
+        />
+      )}
+      {shown?.what === "block" && contactsNow?.state === "shown" && blocked && opened && (
+        <BlockSender
+          account={shown.account}
+          sender={shown.sender}
+          label={blocked}
+          contacts={contactsNow.contacts}
+          canMove={canMoveTo.has("spam") && opened.place !== "spam"}
+          session={session}
+          onClose={closeDialog}
+        />
+      )}
+      {shown?.what === "contact" && ofThread && (
+        <EditContact
+          account={shown.account}
+          was={shown.contact}
+          labels={ofThread.labels}
+          title="Add to contacts"
           session={session}
           onClose={closeDialog}
         />

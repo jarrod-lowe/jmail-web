@@ -39,6 +39,7 @@ import {
   NoAccount,
   NotThere,
   openCore,
+  type Person,
   type Place,
   type ReadThread,
   type Rule,
@@ -55,6 +56,9 @@ import {
   type ContactsSeen,
   type Draft as ContactDraft,
   type Mistakes,
+  inWords,
+  matchIn,
+  nameIn,
   openContacts,
   titleOf,
 } from "./contacts";
@@ -382,6 +386,19 @@ export interface Session {
   saveContact: (account: string, was: ContactDraft, now: NewContact) => Promise<SavedContact>;
   /** Deletes a contact. It can be undone. */
   deleteContact: (account: string, contact: Contact) => Promise<void>;
+  /**
+   * Puts the label of whoever is blocked on these contacts, and adds those without an ID. It waits for core, so that nobody
+   * seems to be blocked who isn't. Saying so is for once the dialog is gone. With `isMoved` that also moves the open thread
+   * to Spam, and leaves it. One undo takes back whatever happened of it all.
+   */
+  block: (
+    account: string,
+    targets: ContactDraft[],
+    label: string,
+    isMoved: boolean,
+  ) => Promise<BlockedNow>;
+  /** Takes that label off the contact that a sender's address belongs to. */
+  unblock: (account: string, contact: Contact, label: OwnLabel, sender: Person) => Promise<void>;
   /** Says what the user asked for and didn't happen. */
   tell: (says: string) => void;
   /** Turns the keyboard shortcuts on or off, in this browser. */
@@ -394,6 +411,18 @@ export interface Session {
   dismiss: () => void;
   logIn: () => Promise<void>;
   logOut: () => Promise<void>;
+}
+
+/** What became of blocking somebody: why nobody was blocked, or what goes on with it and says so. */
+export type BlockedNow = { why: string } | { say: () => Promise<void> };
+
+/** What is said of contacts that change, by itself or with the move of a thread. */
+interface Beside {
+  /** What to say at once. */
+  says: string;
+  /** What really happened, once core has answered, and what didn't. */
+  sent: Promise<{ says?: string; problem?: string }>;
+  takeBack?: () => Beside;
 }
 
 /** What became of saving a contact. `id` is that of the contact then. */
@@ -472,6 +501,8 @@ export function createSession(page: Document, browser: Browser): Session {
   const left = new Set<string>();
   /** The rules that the user is changing, by their paths. */
   const drafts = new Map<string, Draft>();
+  /** The accounts whose contacts haven't changed since the app asked for them, as far as it heard. */
+  const checked = new Set<string>();
   /** The rules that the open thread's page has asked the names of, by their IDs. */
   const namedRules = new Set<string>();
 
@@ -483,6 +514,7 @@ export function createSession(page: Document, browser: Browser): Session {
       labels.clear();
       rules.clear();
       contacts.clear();
+      checked.clear();
       entries.forget();
       drafts.clear();
       startingDot.clear();
@@ -1170,8 +1202,11 @@ export function createSession(page: Document, browser: Browser): Session {
   /** Core says that these threads changed, or with none, that any may have. */
   function changed(threads: string[]): void {
     pace.changed();
-    if (threads.length === 0 && visible()) {
-      void getContacts();
+    if (threads.length === 0) {
+      checked.clear();
+      if (visible()) {
+        void getContacts();
+      }
     }
     const thread = screen.name === "loggedIn" && screen.thread;
     if (thread && (threads.length === 0 || threads.includes(thread.thread))) {
@@ -1190,10 +1225,23 @@ export function createSession(page: Document, browser: Browser): Session {
     void getContacts();
   }
 
-  /** Gets the contacts of every account, if their page shows. */
+  /** Gets the contacts of every account if their page shows, or those of the open thread's account. */
   async function getContacts(): Promise<void> {
     if (screen.name === "loggedIn" && screen.isContacts) {
-      await Promise.all(screen.given.map(({ id }) => contacts.load(id)));
+      await Promise.all(screen.given.map(({ id }) => checkContacts(id)));
+    }
+    const shown = opened();
+    if (shown) {
+      await checkContacts(shown.account);
+    }
+  }
+
+  async function checkContacts(account: string): Promise<void> {
+    checked.add(account);
+    await contacts.load(account);
+    const seen = contacts.of(account);
+    if (seen.state !== "shown" || seen.isOld) {
+      checked.delete(account);
     }
   }
 
@@ -1390,6 +1438,10 @@ export function createSession(page: Document, browser: Browser): Session {
       if (show({ thread })) {
         if (!before) {
           markOpened();
+          // The thread says who is blocked once they are there, and doesn't wait for them.
+          if (!checked.has(at.account) || !listening) {
+            void getContacts();
+          }
         }
         nameRules();
       }
@@ -1559,6 +1611,7 @@ export function createSession(page: Document, browser: Browser): Session {
     ready,
     line,
     notDone,
+    beside,
   }: {
     change: Change;
     /** The change that this takes back. */
@@ -1568,6 +1621,13 @@ export function createSession(page: Document, browser: Browser): Session {
     line: (now: Thread) => Omit<Done, "nth" | "at"> | undefined;
     /** What to say of a thread that didn't change, by what core or the app calls the reason. */
     notDone: (why: string) => string;
+    /** What else is happening. */
+    beside?: {
+      /** Waits for it, and gives what of it didn't happen. */
+      over: () => Promise<string | undefined>;
+      /** What to say of it if the thread didn't change. */
+      line: () => Omit<Done, "nth"> | undefined;
+    };
   }): Promise<void> {
     if (screen.name !== "loggedIn") {
       return;
@@ -1585,9 +1645,12 @@ export function createSession(page: Document, browser: Browser): Session {
     });
     const mine = say(changes.thread(at, shown, 0));
     put({ ...screen, done: mine ?? screen.done, problem: undefined });
-    const [why] = await sending;
+    const [[why], trouble] = await Promise.all([sending, beside?.over()]);
     if (turn !== turns.screen || screen.name !== "loggedIn") {
       return;
+    }
+    if (trouble !== undefined) {
+      put({ ...screen, problem: { says: trouble } });
     }
     const isLast = mine !== undefined && screen.done === mine;
     if (why !== undefined && (isLast || screen.done === undefined)) {
@@ -1600,11 +1663,13 @@ export function createSession(page: Document, browser: Browser): Session {
       }
       return;
     }
+    const other = isLast ? beside?.line() : undefined;
+    const says = [trouble, notDone(why)].filter((one) => one !== undefined).join(" ");
     put({
       ...screen,
-      done: isLast ? undefined : screen.done,
+      done: isLast ? other && { ...other, nth: changes.tick() } : screen.done,
       // If the user has changed it again, that counts, and what becomes of it is still to come.
-      problem: changes.before(at) ? screen.problem : { says: notDone(why), subject: shown.subject },
+      problem: changes.before(at) ? screen.problem : { says, subject: shown.subject },
     });
   }
 
@@ -1634,15 +1699,28 @@ export function createSession(page: Document, browser: Browser): Session {
     };
   }
 
-  /** Moves a thread, and says so. With `undone`, that is the move that this takes back. */
+  /**
+   * Moves a thread, and says so. With `undone`, that is the move that this takes back. What is said and undone with it is
+   * `beside`.
+   */
   async function moveTo(
     at: ThreadAddress,
     shown: Thread,
     to: MoveTo,
     undone?: Change,
+    beside?: Beside,
   ): Promise<void> {
     const change: Change = { at, what: undone ? reversed(undone) : to, shown };
-    const back = () => moveTo(at, changes.thread(at, shown, 0), { place: shown.place }, change);
+    const back = () =>
+      moveTo(
+        at,
+        changes.thread(at, shown, 0),
+        { place: shown.place },
+        change,
+        beside?.takeBack?.(),
+      );
+    const alone = beside?.takeBack && (() => sayOf(beside.takeBack));
+    let other = beside?.says;
     const isOther = (now: Thread) =>
       now.place !== shown.place || !isSameTimer(now.timer, shown.timer);
     await act({
@@ -1655,15 +1733,28 @@ export function createSession(page: Document, browser: Browser): Session {
           redraw();
         },
       }),
-      line: (now) => ({
-        says: whereTo(shown, to.place, now, undone !== undefined, accountOf(at.account)),
-        subject: shown.subject,
-        ...(!undone &&
-          isOther(now) &&
-          isOpenTo(shown.place) &&
-          hasWayBack(change) && { undo: back }),
-      }),
+      line: (now) => {
+        const where = whereTo(shown, to.place, now, undone !== undefined, accountOf(at.account));
+        const canGoBack = !undone && isOther(now) && isOpenTo(shown.place) && hasWayBack(change);
+        const way = canGoBack ? back : alone;
+        return {
+          says: beside ? [other, where.says].filter(Boolean).join(". ") : where.says + where.why,
+          subject: shown.subject,
+          ...(way && { undo: way }),
+        };
+      },
       notDone: (why) => NOT_MOVED[why] ?? "Couldn’t move this",
+      ...(beside && {
+        beside: {
+          over: async () => {
+            const { says, problem } = await beside.sent;
+            other = says;
+            return problem;
+          },
+          line: () =>
+            other === undefined ? undefined : { says: other, ...(alone && { undo: alone }) },
+        },
+      }),
     });
   }
 
@@ -2354,6 +2445,176 @@ export function createSession(page: Document, browser: Browser): Session {
       rules.keepMine(account, rule, now),
     );
 
+  async function block(
+    account: string,
+    targets: ContactDraft[],
+    blocked: string,
+    isMoved: boolean,
+  ): Promise<BlockedNow> {
+    const turn = turns.screen;
+    const shown = isMoved ? opened() : undefined;
+    const before = shown && asOpened(shown);
+    dismiss();
+    const done: Labelled[] = [];
+    let problem: string | undefined;
+    for (const target of targets) {
+      const { id, labels: _none, ...rest } = target;
+      // One after the other, as the sender's own contact comes first, and without it nothing else is any use.
+      const answer =
+        id === undefined
+          ? await addLabelled(account, { ...rest, labels: [blocked] })
+          : { id, why: await putLabel(account, id, blocked, true) };
+      if (answer.why !== undefined) {
+        if (done.length === 0) {
+          return { why: answer.why };
+        }
+        problem = `${capital(nameIn(target))} wasn’t blocked. ${answer.why}`;
+        break;
+      }
+      done.push({ id: answer.id, name: nameIn(target), isNew: id === undefined });
+    }
+    const beside: Beside = {
+      says: `Blocked ${namesOf(done)}`,
+      sent: Promise.resolve({
+        says: `Blocked ${namesOf(done)}`,
+        ...(problem !== undefined && { problem }),
+      }),
+      takeBack: () => unlabel(account, done, blocked),
+    };
+    return {
+      say: async () => {
+        if (turn !== turns.screen) {
+          return;
+        }
+        if (!shown || !before) {
+          await sayOf(() => beside);
+          return;
+        }
+        const at = { account, thread: shown.thread };
+        const now = opened();
+        const moving = moveTo(at, before, { place: "spam" }, undefined, beside);
+        if (now?.thread === at.thread && now.account === account) {
+          goBack();
+        }
+        await moving;
+      },
+    };
+  }
+
+  /** Takes back that contacts were blocked. What was added for it goes again. */
+  function unlabel(account: string, all: Labelled[], blocked: string): Beside {
+    const send = async () => {
+      const whys = await Promise.all(
+        all.map(async ({ id, isNew }) =>
+          isNew
+            ? whyNot(await contacts.remove(account, id)).why
+            : await putLabel(account, id, blocked, false),
+        ),
+      );
+      const isOver = (_one: Labelled, nth: number) => whys[nth] === undefined;
+      const over = all.filter(isOver);
+      const still = all.filter((one) => !over.includes(one));
+      const why = whys.find((one) => one !== undefined);
+      return {
+        ...(over.length > 0 && { says: `Unblocked ${namesOf(over)}` }),
+        ...(why !== undefined && {
+          problem: `${capital(namesOf(still))} ${still.length > 1 ? "are" : "is"} still blocked. ${why}`,
+        }),
+      };
+    };
+    return { says: `Unblocked ${namesOf(all)}`, sent: send() };
+  }
+
+  async function unblock(
+    account: string,
+    contact: Contact,
+    blocked: OwnLabel,
+    sender: Person,
+  ): Promise<void> {
+    const name = nameIn(contact);
+    const match = matchIn(contact, sender.value) ?? "";
+    // If it is for a whole domain, that is more than the sender.
+    const also = match.startsWith("@") && inWords(match) !== name ? `, with ${inWords(match)}` : "";
+    const turn = (isOn: boolean, says: string, notDone: string): Beside => ({
+      says,
+      sent: putLabel(account, contact.id, blocked.id, isOn).then((why) =>
+        why === undefined ? { says } : { problem: `${notDone} ${why}` },
+      ),
+    });
+    await sayOf(() => ({
+      ...turn(
+        false,
+        `Took “${blocked.name}” off ${name}${also}. They’re still in your contacts.`,
+        `${capital(name)} still has “${blocked.name}”.`,
+      ),
+      takeBack: () =>
+        turn(
+          true,
+          `Put “${blocked.name}” back on ${name}`,
+          `“${blocked.name}” wasn’t put back on ${name}.`,
+        ),
+    }));
+  }
+
+  const contactNow = (account: string, isIt: (one: Contact) => boolean) => {
+    const seen = contacts.of(account);
+    return seen.state === "shown" ? seen.contacts.find(isIt) : undefined;
+  };
+
+  /** Puts a label on a contact, or takes it off, and gives why not. Without an answer, what core has then counts. */
+  async function putLabel(
+    account: string,
+    id: string,
+    wanted: string,
+    isOn: boolean,
+  ): Promise<string | undefined> {
+    const now = () => contactNow(account, (one) => one.id === id)?.labels ?? [];
+    const rest = now().filter((one) => one !== wanted);
+    const { why } = whyNot(
+      await contacts.change(account, id, { labels: isOn ? [...rest, wanted] : rest }),
+    );
+    return now().includes(wanted) === isOn ? undefined : why;
+  }
+
+  /** Adds a contact with a label, and gives its ID or why not. */
+  async function addLabelled(
+    account: string,
+    wanted: NewContact,
+  ): Promise<{ id: string; why?: string }> {
+    const answer = await contacts.create(account, wanted);
+    if ("contact" in answer && answer.contact) {
+      return { id: answer.contact.id };
+    }
+    // Without an answer, it is there all the same if core has just this.
+    const made = contactNow(account, (one) => allOf(one) === allOf(wanted));
+    return made ? { id: made.id } : { id: "", why: whyNot(answer).why ?? "" };
+  }
+
+  /** Says what is happening to contacts, and then what really did. */
+  async function sayOf(start: (() => Beside) | undefined): Promise<void> {
+    const turn = turns.screen;
+    const beside = start?.();
+    if (!beside || screen.name !== "loggedIn") {
+      return;
+    }
+    const { says, sent, takeBack } = beside;
+    const mine: Done = {
+      says,
+      nth: changes.tick(),
+      ...(takeBack && { undo: () => sayOf(takeBack) }),
+    };
+    put({ ...screen, done: mine, problem: undefined });
+    const now = await sent;
+    if (turn === turns.screen && screen.name === "loggedIn") {
+      const rest = now.says === undefined ? undefined : { ...mine, says: now.says };
+      put({
+        ...screen,
+        done: screen.done === mine && now.says !== says ? rest : screen.done,
+        problem: now.problem === undefined ? screen.problem : { says: now.problem },
+      });
+    }
+  }
+
   async function saveContact(
     account: string,
     was: ContactDraft,
@@ -2790,6 +3051,8 @@ export function createSession(page: Document, browser: Browser): Session {
     saveDraft,
     dropDraft,
     saveContact,
+    block,
+    unblock,
     deleteContact,
     tell,
     turnKeys: (isOn) => {
@@ -2818,6 +3081,19 @@ const named =
 const saysContactDeleted = (contact: Contact) => `Deleted “${titleOf(contact)}” from your contacts`;
 
 /** Why core didn't do something to a contact, if so. */
+/** All that core would give a contact, to see whether it is there. */
+const allOf = ({ name, addresses, labels }: NewContact) =>
+  JSON.stringify([name, addresses.map(({ value }) => value), labels]);
+
+/** A contact that was given a label. */
+interface Labelled {
+  id: string;
+  name: string;
+  isNew: boolean;
+}
+const namesOf = (all: Labelled[]) => all.map(({ name }) => name).join(" and ");
+const capital = (text: string) => text.replace(/^./u, (first) => first.toUpperCase());
+
 const whyNot = (answer: Answer): { why?: string } =>
   "mistakes" in answer ? { why: Object.values(answer.mistakes).join(" ") } : {};
 
@@ -2846,23 +3122,26 @@ function fresh(): Pick<LoggedIn, "now" | "refreshing" | "failed"> {
   return { now: new Date(), refreshing: false, failed: undefined };
 }
 
-/** Says where a thread went that was to go to `asked`. Core's rules decide that, and it may be elsewhere. */
+/** Says where a thread went that was to go to `asked`. Core's rules decide that, and if it is elsewhere, `why` goes on. */
 function whereTo(
   before: Thread,
   asked: string,
   now: Thread,
   back: boolean,
   zone: Zone | undefined,
-): string {
+): { says: string; why: string } {
   if (now.place === asked && asked === DAY.id && now.timer && zone) {
     const until = longDay(dayOf(now.timer.at, zone), new Date(), zone);
-    return `Put off until ${until}${back ? " again" : ""}`;
+    return { says: `Put off until ${until}${back ? " again" : ""}`, why: "" };
   }
   const name = placeName(now.place) ?? "another place";
   if (now.place === asked) {
-    return `Moved ${back ? "back " : ""}to ${name}`;
+    return { says: `Moved ${back ? "back " : ""}to ${name}`, why: "" };
   }
-  return `${now.place === before.place ? "Still in" : "Moved to"} ${name}, ${whyThere(before, now)}`;
+  return {
+    says: `${now.place === before.place ? "Still in" : "Moved to"} ${name}`,
+    why: `, ${whyThere(before, now)}`,
+  };
 }
 
 /** Why core put a thread somewhere else. */

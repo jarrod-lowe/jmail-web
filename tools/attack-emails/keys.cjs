@@ -5,6 +5,8 @@ const path = require("node:path");
 const { start, account, listed, message, APP } = require("./stand-in.cjs");
 
 const [folder] = process.argv.slice(2);
+/** The label of whoever is blocked, as core makes it. */
+const BLOCKED = "lb_blocked2222222222222222222";
 /** Long enough that not all cards are in sight. */
 const mailOf = () => {
   const reads = {};
@@ -17,7 +19,7 @@ const mailOf = () => {
       more: false,
     };
   }
-  return { accounts: [{ ...account(Object.values(reads).map(({ thread }) => thread)), labels: [{ id: "lb_house", name: "House" }] }], reads };
+  return { accounts: [{ ...account(Object.values(reads).map(({ thread }) => thread)), labels: [{ id: BLOCKED, name: "Blocked" }, { id: "lb_house", name: "House" }] }], reads, contacts: { home: [] } };
 };
 
 const proofs = [];
@@ -155,6 +157,39 @@ async function inAnEmail({ page, press, see }) {
   prove("A in an email archives", [see.at(), await see.line()], ["/", "Moved to Archive: Letter 3"]);
 }
 
+async function blocking({ page, press, see }) {
+  const button = (name) => page.locator(".message").first().getByRole("button", { name, exact: true });
+  const open = async () => {
+    await page.goto(`${APP}/threads/home/t3`);
+    await button("Block").waitFor();
+  };
+  await open();
+  await button("Block").focus();
+  await press("j");
+  prove("J goes on from “Block” to the next message", await see.message(), 1);
+  await button("Block").focus();
+  await press("Enter");
+  const title = await see.dialog();
+  await press("a", "z", "j");
+  prove("no key reaches the thread behind the dialog", [title, await see.dialog(), see.at()], ["Block Someone", "Block Someone", "/threads/home/t3"]);
+  await press("Escape");
+  prove("Esc closes only the dialog", [await page.locator("dialog[open]").count(), see.at(), await see.focus()], [0, "/threads/home/t3", "Block"]);
+  await button("someone@example.com").focus();
+  await press("Enter");
+  prove("Enter on the address opens the contact", await see.dialog(), "Add to contacts");
+  await press("Escape");
+  await button("Block").focus();
+  await press("Enter");
+  await page.locator("dialog .end button").click();
+  await page.locator(".row").first().waitFor();
+  prove("blocking moves the thread", [see.at(), await see.line()], ["/", "Blocked “Someone”. Moved to Spam: Letter 3"]);
+  await press("z");
+  await page.waitForTimeout(400);
+  prove("Z takes back both", [await see.line(), await see.cards()], ["Unblocked “Someone”. Moved back to Sweep: Letter 3", 12]);
+  await open();
+  prove("and nobody is blocked any more", await button("Unblock").count(), 0);
+}
+
 async function listOfKeys({ page, press, see }, name) {
   const isPhone = name.startsWith("phone");
   if (isPhone) {
@@ -187,6 +222,7 @@ async function listOfKeys({ page, press, see }, name) {
 (async () => {
   await inBrowser({}, lists);
   await inBrowser({}, inAnEmail);
+  await inBrowser({}, blocking);
   for (const colorScheme of ["light", "dark"]) {
     await inBrowser({ colorScheme, deviceScaleFactor: 2 }, (one) => listOfKeys(one, `mac-${colorScheme}`));
     await inBrowser(

@@ -2043,6 +2043,16 @@ dialog input::placeholder,
   justify-content: flex-end;
 }
 
+/* The address opens a contact. It is as the text around it and takes as much room, so nothing moves as it becomes a button. */
+.addresses p .link {
+  min-height: 0;
+  margin-block: calc(-1 * var(--space-small));
+  padding-block: var(--space-small);
+  font-weight: inherit;
+  text-align: start;
+  overflow-wrap: anywhere;
+}
+
 .addresses .acts button:last-child {
   min-width: var(--mark-button);
   text-align: end;
@@ -2759,6 +2769,16 @@ fieldset.fields {
   height: var(--icon-small);
 }
 
+/* Which contacts "Block" changes. */
+.gets {
+  display: grid;
+  gap: var(--space-tiny);
+}
+
+.gets li {
+  border: 0;
+}
+
 .contact [aria-invalid="true"] {
   border-color: var(--new);
 }
@@ -2872,6 +2892,8 @@ fieldset.fields {
   /* Beside the address there is only room for one. */
   .addresses .acts {
     grid-column: 1 / -1;
+    /* On the narrowest phones all three fit only if they can go under the mark too. */
+    margin-inline-start: calc(-1 * (var(--mark) + var(--space-row)));
   }
 
   .reading .page {

@@ -11,8 +11,8 @@ follows changes live (Web 7), moves threads (Web 9), with a swipe too, shows cou
 and flags, and changes many threads at once. All of these work in `test`, on the owner's devices. Since then it has
 got the page of your rules, Sweep in batches, [search](docs/PLAN.md#web-22-search), and
 [putting a thread off until a day](docs/PLAN.md#web-17-put-a-thread-off-until-a-day). [The page of your
-contacts](docs/PLAN.md#web-23-contacts-and-blocking) is built, and so are [keyboard
-shortcuts](docs/PLAN.md#web-16-keyboard-shortcuts). Neither is tried in `test` yet. The app's code is in
+contacts, and blocking from an email](docs/PLAN.md#web-23-contacts-and-blocking) are built, and so are [keyboard
+shortcuts](docs/PLAN.md#web-16-keyboard-shortcuts). They aren't tried in `test` yet. The app's code is in
 [typescript/web/](typescript/web/), and
 [rdk](https://github.com/jarrod-lowe/rdk) builds and publishes it.
 

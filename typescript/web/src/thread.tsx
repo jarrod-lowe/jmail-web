@@ -1,4 +1,5 @@
 import {
+  Fragment,
   type ReactNode,
   type Ref,
   type RefObject,
@@ -11,7 +12,8 @@ import {
   useState,
 } from "react";
 import { createPortal } from "react-dom";
-import type { Body, Message, Thread } from "./core";
+import { contactOf } from "./contacts";
+import type { Body, Contact, Message, Person, Thread } from "./core";
 import { fullTime, shortTime } from "./dates";
 import { Files, type GetLinks } from "./files";
 import { Icon } from "./icons";
@@ -34,6 +36,18 @@ type ShownThread = Extract<OpenThread, { state: "shown" }>;
 
 /** The user wants a message to be seen, or unseen. */
 type OnMark = (message: Message, seen: boolean) => void;
+
+/** What can be done with whoever sent a message, once the contacts of the account are known. */
+export interface Senders {
+  contacts: Contact[];
+  /** The label of whoever is blocked, if the account has it. */
+  blocked: OwnLabel | undefined;
+  onBlock: (sender: Person) => void;
+  /** The contact is the sender's, or that of their whole domain. */
+  onUnblock: (contact: Contact, sender: Person, label: OwnLabel) => void;
+  /** The user wants to see the contact that somebody has, or to add one. */
+  onContact: (sender: Person) => void;
+}
 
 export function ThreadPage({
   deeds,
@@ -62,6 +76,7 @@ export function ThreadPage({
   onUnseen,
   onMark,
   onRule,
+  senders,
   onMove,
 }: {
   /** What the keyboard shortcuts do here. */
@@ -105,6 +120,7 @@ export function ThreadPage({
   onMark: OnMark;
   /** The user wants to make a rule from a message. */
   onRule: (message: Message) => void;
+  senders?: Senders | undefined;
   onMove: (place: string) => void;
 }) {
   const heading = useRef<HTMLHeadingElement>(null);
@@ -227,6 +243,7 @@ export function ThreadPage({
                 onTrust={onTrust}
                 onMark={onMark}
                 onRule={onRule}
+                senders={senders}
               />
             </>
           )}
@@ -271,6 +288,7 @@ function Messages({
   onTrust,
   onMark,
   onRule,
+  senders,
 }: {
   topRef: RefObject<number>;
   account: string;
@@ -288,6 +306,7 @@ function Messages({
   onMark: OnMark;
   /** The user wants to make a rule from a message. */
   onRule: (message: Message) => void;
+  senders: Senders | undefined;
 }) {
   const [newest] = messages;
   const isOpen = (message: Message) =>
@@ -416,6 +435,7 @@ function Messages({
             onTrust={onTrust}
             onMark={onMark}
             onRule={onRule}
+            senders={senders}
             onShown={isNew || above > 0 ? stay : settle}
           />
         ))}
@@ -450,6 +470,7 @@ function Card({
   onTrust,
   onMark,
   onRule,
+  senders,
   onShown,
 }: {
   ref: Ref<HTMLElement>;
@@ -464,6 +485,7 @@ function Card({
   onMark: OnMark;
   /** The user wants to make a rule from a message. */
   onRule: (message: Message) => void;
+  senders: Senders | undefined;
   onShown: () => void;
 }) {
   const [open, setOpen] = useState(startsOpen);
@@ -480,8 +502,8 @@ function Card({
     onTrust(message);
   };
   const id = useId();
-  const senders = message.participants.filter(({ role }) => role === "from");
-  const names = senders.map(shownName);
+  const from = message.participants.filter(({ role }) => role === "from");
+  const names = from.map(shownName);
   const name = message.direction === "out" ? "You" : (names[0] ?? "Unknown sender");
   return (
     <article className={unseen ? "message unseen" : "message"} ref={ref} aria-labelledby={id}>
@@ -504,9 +526,10 @@ function Card({
       </h2>
       {open && (
         <>
-          <Addresses message={message} from={senders.map(({ value }) => value)}>
+          <Addresses message={message} from={from} onContact={senders?.onContact}>
             {message.direction === "in" && (
               <div className="acts">
+                <Block sender={from.find(isEmail)} senders={senders} />
                 <Button onPress={() => onRule(message)} quiet>
                   Make a rule
                 </Button>
@@ -553,14 +576,36 @@ function Card({
   );
 }
 
+const isEmail = ({ kind }: Person) => kind === "email";
+
+/** Blocks the sender, or takes that back. Until it is known which of the two it is, it isn't there. */
+function Block({ sender, senders }: { sender: Person | undefined; senders: Senders | undefined }) {
+  const label = senders?.blocked;
+  if (!sender || !label) {
+    return null;
+  }
+  const contact = contactOf(sender.value, senders.contacts);
+  return contact?.labels.includes(label.id) ? (
+    <Button onPress={() => senders.onUnblock(contact, sender, label)} quiet>
+      Unblock
+    </Button>
+  ) : (
+    <Button onPress={() => senders.onBlock(sender)} quiet>
+      Block
+    </Button>
+  );
+}
+
 /** Whose address it is from, and who it went to, with buttons beside them. */
 function Addresses({
   message,
   from,
+  onContact,
   children,
 }: {
   message: Message;
-  from: string[];
+  from: Person[];
+  onContact: Senders["onContact"] | undefined;
   children: ReactNode;
 }) {
   const { participants, participantCount, deliveredTo } = message;
@@ -575,7 +620,19 @@ function Addresses({
       <div>
         {from.length > 0 && (
           <p>
-            <Listing texts={from} />
+            {from.map((person, place) => (
+              // Two can be the same, and the order never changes.
+              <Fragment key={place}>
+                {place > 0 && ", "}
+                {onContact && message.direction === "in" && isEmail(person) ? (
+                  <Button onPress={() => onContact(person)} quiet>
+                    <bdi>{person.value}</bdi>
+                  </Button>
+                ) : (
+                  <bdi>{person.value}</bdi>
+                )}
+              </Fragment>
+            ))}
           </p>
         )}
         {shown.length > 0 && (

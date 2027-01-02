@@ -209,6 +209,7 @@ export function EditContact({
   account,
   was,
   labels,
+  title = "Add a contact",
   session,
   onSaved,
   onClose,
@@ -216,6 +217,8 @@ export function EditContact({
   account: string;
   was: Draft;
   labels: OwnLabel[];
+  /** What a new one is called, if not "Add a contact". */
+  title?: string;
   session: Saving;
   /** It is called once the dialog is gone. */
   onSaved?: (id: string) => void;
@@ -346,7 +349,7 @@ export function EditContact({
   };
 
   return (
-    <Dialog title={id === undefined ? "Add a contact" : titleOf(was)} onClose={onClose}>
+    <Dialog title={id === undefined ? title : titleOf(was)} onClose={onClose}>
       {/* What is on its way to core can't change any more. */}
       <div ref={box} className="contact list" inert={isSaving}>
         <div className="written">

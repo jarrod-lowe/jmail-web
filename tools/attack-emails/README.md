@@ -22,4 +22,4 @@ nothing else, and the request may not say where it comes from.
 tab of its own, and that another file is saved while the app stays. Give it a folder, and it puts screenshots there.
 
 **`keys.cjs`** has no attacks. It proves that the [keyboard shortcuts](../../docs/PLAN.md#web-16-keyboard-shortcuts) work in a
-real browser, also after a click in an email. Give it a folder, and it puts pictures of the list of shortcuts there.
+real browser, also after a click in an email, and with "Block". Give it a folder, and it puts pictures of the list of shortcuts there.
