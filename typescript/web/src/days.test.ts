@@ -1,16 +1,5 @@
 import { expect, test } from "vitest";
-import {
-  dayOf,
-  dayProblem,
-  inDays,
-  lastDay,
-  longDay,
-  momentOf,
-  nextDays,
-  sayHour,
-  shortDay,
-  soonest,
-} from "./days";
+import { dayOf, dayProblem, lastDay, longDay, momentOf, nextDays, sayHour, shortDay } from "./days";
 
 const HOME = { timeZone: "Pacific/Auckland", dayStartsAt: 7 };
 const NOW = new Date("2027-01-02T02:00:00Z");
@@ -65,31 +54,6 @@ test.each([
   ["12027-01-08", "Choose a day up to Sunday 6 February 2028."],
 ])("of the day %j it says %j", (day, says) => {
   expect(dayProblem(day, NOW, HOME, "en-GB")?.replaceAll(",", "")).toBe(says);
-});
-
-const of = (id: string, at?: string) => ({ id, ...(at !== undefined && { timer: { at } }) });
-
-test("threads are in groups by day, those that are late are today's, and those with no time last", () => {
-  const threads = soonest([
-    of("none"),
-    of("later", "2027-01-10T18:00:00Z"),
-    of("monday", "2027-01-03T18:00:00Z"),
-    of("late", "2026-12-30T18:00:00Z"),
-    of("other"),
-    of("monday too", "2027-01-04T02:00:00Z"),
-    of("today", "2027-01-02T03:00:00Z"),
-  ]);
-  expect(
-    inDays(threads, NOW, HOME).map(({ day, threads: those }) => [
-      day,
-      ...those.map(({ id }) => id),
-    ]),
-  ).toEqual([
-    ["2027-01-02", "late", "today"],
-    ["2027-01-04", "monday", "monday too"],
-    ["2027-01-11", "later"],
-    [undefined, "none", "other"],
-  ]);
 });
 
 const plain = (text: string) => text.replaceAll(",", "").replaceAll(/\s/g, " ");

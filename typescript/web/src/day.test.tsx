@@ -359,3 +359,78 @@ test("a folded card puts all its threads off together", async () => {
   expect(line()).toBe(`Put off 2 until ${long(1)}`);
   expect(world.changes.map(({ place }) => place)).toEqual(["day", "day"]);
 });
+
+/** A thread that a rule moved from "Coming back" to Now. */
+const back = (id: string, minute: number, ago: number, more: Partial<Thread> = {}) =>
+  thread({
+    id,
+    subject: id,
+    lastAt: at(minute),
+    place: "now",
+    labels: [
+      {
+        id: "now",
+        by: "its-time",
+        from: "day",
+        at: new Date(now.getTime() - ago * 86_400_000).toISOString(),
+      },
+    ],
+    ...more,
+  });
+
+test("what came back is on top of Now, whatever page it is on, and stays after another list", async () => {
+  world.most = 1;
+  await open("/now", [bike(), back("Trailer", 1, 0), back("Booster", 2, 3)]);
+  const all = [
+    ["Back today", "Trailer"],
+    ["Came back earlier", "Booster"],
+    ["The rest", "Bike"],
+  ];
+  expect(groups()).toEqual(all);
+  expect(screen.queryByRole("button", { name: /older/i })).toBeNull();
+  await follow(/^Waiting/);
+  const before = world.paths().length;
+  const list = "/v1/accounts/home/threads";
+  world.next.set(list, () => new Promise<Response>(() => undefined));
+  await follow(/^Now/);
+  // They show from what there is, while core is asked again.
+  expect(world.paths().slice(before)).toContain(list);
+  expect(groups()).toEqual(all);
+});
+
+test("Now has no headings if nothing came back, and the last that did takes them along", async () => {
+  await open("/now", [bike(), back("Trailer", 1, 0)]);
+  expect(groups().map(([name]) => name)).toEqual(["Back today", "The rest"]);
+  await press("Move: Trailer");
+  await press("Desk");
+  expect(groups()).toEqual([]);
+  expect(cardsIn(document.querySelector("main"))).toEqual(["Bike"]);
+});
+
+test("a thread that a person moves to Now isn't back, also before core answers", async () => {
+  const labels = [{ id: "day", by: "a-rule", from: "day", at: now.toISOString() }];
+  await open("/waiting/coming-back", [gate({ labels })]);
+  await press("Move: Gate");
+  let answer: (() => void) | undefined;
+  world.next.set(
+    MODIFY,
+    () =>
+      new Promise<Response>((done) => {
+        answer = () => done(new Response(null, { status: 404 }));
+      }),
+  );
+  await press("Now");
+  await follow(/^Now/);
+  expect(cardsIn(document.querySelector("main"))).toEqual(["Gate"]);
+  expect(groups()).toEqual([]);
+  await after(() => answer?.());
+});
+
+test("with several accounts, each has its own groups under its name", async () => {
+  const club = account({ id: "club", name: "Club" });
+  world.elsewhere.set("club", [back("Roster", 1, 0)]);
+  await open("/now", [bike()], [], [club]);
+  const region = screen.getByRole("region", { name: /^Club/ });
+  expect(within(region).getByRole("heading", { level: 3 }).textContent).toBe("Back today");
+  expect(screen.getAllByRole("heading", { level: 3 })).toHaveLength(1);
+});
