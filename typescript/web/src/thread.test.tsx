@@ -14,7 +14,7 @@ const onSaw = vi.fn<Session["saw"]>();
 const onOlder = vi.fn<() => void>();
 const onTrust = vi.fn<Session["trust"]>();
 const onMove = vi.fn<(place: string) => void>();
-const canMoveTo = new Set(["now", "listen", "desk", "think", "archive", "trash", "spam"]);
+const canMoveTo = new Set(["now", "listen", "desk", "think", "day", "archive", "trash", "spam"]);
 const onMark = vi.fn<(message: Message, read: boolean) => void>();
 const onUnread = vi.fn<() => void>();
 const onFlag = vi.fn<() => void>();
@@ -53,6 +53,7 @@ function showState(
       list={list}
       name={list.name}
       now={now}
+      day={undefined}
       unread={new Set(unread)}
       labels={labels}
       rules={{ state: "loading" }}
@@ -395,7 +396,7 @@ test("the places are at the bottom, and what else can be done is beside the link
   show([message()], { here: "desk", path: "/waiting/desk" });
   expect(screen.getByRole("link").textContent).toContain("Desk");
   expect(screen.getByRole("link").getAttribute("href")).toBe("/waiting/desk");
-  expect(names("Move to")).toEqual(["Now", "Listen", "DeskHere", "Think", "Archive"]);
+  expect(names("Move to")).toEqual(["Now", "Listen", "DeskHere", "Think", "A day", "Archive"]);
   expect(names("This conversation")).toEqual(["Unread", "Flag", "Label", "Trash", "Spam"]);
   // They are one row, which stays in sight, and the title isn't in it.
   const row = screen.getByRole("group", { name: "This conversation" }).parentElement;

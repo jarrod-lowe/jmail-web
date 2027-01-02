@@ -95,7 +95,7 @@ order](https://github.com/jarrod-lowe/jmail-core/blob/main/docs/design/IMPLEMENT
 - **A status such as "Failed" is a label that a rule puts on,** and not a mark of its own in the app
   ([why](BACKLOG.md#a-status-beside-the-labels)).
 - **Step 7 is Web 22,** in two PRs (the owner, 2027-01-02): first [the text](#web-22-search), and then the filters.
-  Both are in `test`. A button to find the filters by came after that.
+  A button to find the filters by came after that. All of it works in `test`.
 - **Sending waits for R34,** which lets core tell `jmail-email` to send. R17 to R23 are released. The numbers are from [core's
   list](https://github.com/jarrod-lowe/jmail-core/blob/main/docs/design/RDK-REQUIREMENTS.md).
 - **Writing a note comes before sending** (the owner, 2027-01-02). Both create a message in the same way, and a note needs
@@ -146,9 +146,12 @@ sketches. In a long thread they had to scroll all the way up to reach the contro
 worked. The swipe came after that. That works in `test` too, on the
 owner's phone.
 
-- **Tabs:** Sweep, Now, Waiting (Listen, Desk, Think) and Everything (All, Unread, Archive, Trash, Spam).
+- **Tabs:** Sweep, Now, Waiting (Listen, Desk, Think, and since [Web 17](#web-17-put-a-thread-off-until-a-day) Coming back) and Everything (All, Unread, Archive, Trash, Spam).
 - **The first place is called Sweep** (the owner, 2026-12-31). "Inbox", which the app said until then, was only a stand-in.
   Core's ID for it is still `inbox`.
+- **Each place has its icon wherever the user picks one** (the owner, 2027-01-02): in the row of places, the parts of
+  Waiting and Everything, and the filters. Sweep's is a broom. The tabs and the cards have words only, and so do the parts
+  on the narrowest phones, which don't have room for both. On a phone the icons of Waiting's parts are over the words.
 - **One "Move" button on each card** opens the row of places, as in the
   [mock-up](../mockups/three-stages/index.html). Archive is just one of them. The same row is at the bottom of an open
   thread. It shows the thread's own place greyed, marked "Here".
@@ -280,7 +283,7 @@ Agreed with the owner on 2027-01-01, from what the [mock-up](../mockups/three-st
 | [Web 14](#web-14-sweep-in-batches) | Sweep a few threads at a time, with "Archive these" for those that you didn't move | |
 | [Web 15](#web-15-one-senders-threads-in-one-card) | Fold together the threads from one sender | Web 14 |
 | Web 16 | Keyboard shortcuts, and a list of them | Web 14 |
-| Web 17 | Put a thread off until a date, with a calendar, and see what is coming back | Web 11, and core 6.12 and 6.25 |
+| [Web 17](#web-17-put-a-thread-off-until-a-day) | Put a thread off until a day, and see what is coming back | Web 11, and core 6.12 and 6.25 |
 | Web 18 | Write a note, change it and delete it. The form is made from what [the type says it needs](https://github.com/jarrod-lowe/jmail-core/blob/main/docs/design/architecture/TYPE-CONTRACT.md#fields-that-come-later), so that it works for any type that only saves | Web 11, core 11.8, 11.1, 11.2 and 11.7, and note 11.4 |
 | Web 19 | Next steps, in a thread and on its card | Web 18, and core 11.3 |
 
@@ -430,11 +433,44 @@ Agreed with the owner on 2027-01-01, from sketches. **Done** (2027-01-01): the o
   are still of threads.
 - **New mail from the sender waits behind "Show 2 new",** and then joins the card.
 
+#### Web 17: put a thread off until a day
+
+Agreed with the owner on 2027-01-02, from sketches. Two PRs. **The first is built, and not tried in `test` yet.**
+
+**The first PR: put it off, and see what is coming back.**
+
+- **"A day" is in the row of places,** between Think and Archive, on a card, a folded card, an open thread and for chosen
+  threads. It opens "Which day?".
+- **Two weeks of buttons, from tomorrow.** Pressing one puts the thread off at once. A line says "Put off until Friday 8
+  January", with Undo.
+- **"Or a later day" is the browser's own date field.** An iPhone may ignore its limits, so the app checks the day itself and
+  says what is wrong. Core takes up to 400 days ahead.
+- **A day starts when the account says it does,** in the account's time zone. The dialog says "Its time comes at 7 am that day".
+  If chosen threads are of accounts with different hours, it leaves out the hour.
+- **"Coming back" is the fourth part of Waiting.** It is in groups by day, the soonest first. A thread whose time has passed is
+  under "Today" until a rule moves it, which takes up to an hour. One without a time is last, under "No day".
+- **The number on the Waiting tab leaves these out,** as there is nothing to do for them yet. The part has its own number.
+- **In a thread that waits, "A day" says which day,** and pressing it changes that. In Everything and in a search, its card
+  says "Coming back 4 Jan".
+- **Undo puts back the day too,** after any move. A thread that waited without a day has no Undo when it is moved out, as core
+  takes none back without a time.
+- **There is no warning if no rule would bring a thread back** (the owner, 2027-01-02). The app can't know what the rules will
+  do, so a warning would be "so unreliable as to be useless and noisy". That is why the dialog says only when its time comes,
+  and not where it goes.
+- **A timer on a thread in another place doesn't show.** Rules can set those.
+- **A calendar to jump to a day in "Coming back"** isn't there, and can come if the list gets long.
+
+**The second PR, still to come:** what came back is on top of Now, under "Back today" and "Came back earlier". That is any thread
+that a rule moved from `day` to `now`, until it is moved again. The app then gets all of Now.
+
+[How it works](ARCHITECTURE.md#threads-that-wait-for-a-day).
+
 ### Web 22: search
 
-Agreed with the owner on 2027-01-02, from sketches. Searching by words (the first PR) and
-the filters (the second) are in `test`. **The button for the filters** was agreed after the owner tried them there and didn't
-find them, as they only showed once something was searched for. It is built.
+**Done** (2027-01-02): the owner tried the search and its filters in `test`, and they work. Both are as agreed with them on
+that day, from sketches. Two things were agreed after they had tried them: **the button for the filters,** as they didn't find
+them while those only showed once something was searched for, and **"Done" in their dialogs,** as it was odd to accept a
+filter with the X.
 
 - **A button in the band, on every page, puts the cursor in the search box.** The box is at the top of Everything, over
   its parts, and "Search all mail" is in it. On a phone the parts hide while the results show. The cross empties the box,
@@ -467,8 +503,11 @@ find them, as they only showed once something was searched for. It is built.
   words, or choose who it's from." A reload forgets what waits.
 - **From, time, place, label, Unread and Flagged.** One that is set is filled in, and says to what. An email has to fit
   them all.
-- **Unread and Flagged search at once,** if there are words or a sender. The others open a dialog, and search once when it
-  closes, if anything changed.
+- **Unread and Flagged search at once,** if there are words or a sender. The others open a dialog.
+- **"Done" in a dialog uses what was chosen,** and searches once, if anything changed. The X, Escape, a press around the
+  dialog and the browser's Back change nothing.
+- **"Done" says what is wrong,** and the dialog stays, if the dates can't be searched or what was typed isn't a whole
+  address. Until then nothing is said about a date, as it may be half typed. An address that wasn't added yet is added.
 - **From** has the people in the results, or in the list that shows, to tick, and takes any whole address. It can be any
   of up to 10. With a sender the box can be empty, and then the newest mail from them is listed.
 - **Time** is any, the last 7 days, 30 days or 12 months, or days that you choose.

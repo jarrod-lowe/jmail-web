@@ -79,7 +79,7 @@ async function filter(page: Page): Promise<void> {
     await dialog.getByRole("checkbox", { name }).check();
   }
   const { sent, isNothing } = await searched(page, () =>
-    dialog.getByRole("button", { name: "Close" }).click(),
+    dialog.getByRole("button", { name: "Done" }).click(),
   );
   expect(sent).toContain('"filters":{"places":["inbox","now","listen","desk","think","archive"]}');
   await expect(page.getByRole("button", { name: "Place: 6 places" })).toBeVisible();

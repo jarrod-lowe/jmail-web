@@ -12,13 +12,14 @@ import { rulesPath, threadPath } from "./address";
 import { MailBand } from "./band";
 import type { Message } from "./core";
 import { isChanged } from "./draft";
+import { dayOn, PickDay } from "./day";
 import { NO_FILTERS } from "./filters";
 import { enterBox } from "./find";
 import { RuleFromEmail } from "./from-email";
 import { keepLeft, ListPage } from "./list";
 import { LabelsMenu } from "./label";
 import { listName } from "./labels";
-import { ALL, EVERYTHING, isLabelList, tabOf } from "./lists";
+import { ALL, DAY, EVERYTHING, isLabelList, tabOf } from "./lists";
 import { ManageLabels } from "./manage";
 import { DoneLine, ProblemLine } from "./move";
 import { Actions, Band, Button, Says } from "./parts";
@@ -103,7 +104,7 @@ function Mail({
   /** The dialog over a page of the app. It goes with the page, and doesn't come back with it. */
   const [dialog, setDialog] = useState<
     { account: string; on: string } & (
-      | { what: "pick" | "manage" }
+      | { what: "pick" | "day" | "manage" }
       | { what: "rule"; message: Message }
     )
   >();
@@ -209,6 +210,7 @@ function Mail({
           unread={unread}
           labels={ofThread?.labels ?? []}
           rules={ofThread?.rules ?? { state: "loading" }}
+          day={opened && dayOn([opened], ofThread?.zone, screen.now)}
           canMoveTo={canMoveTo}
           notices={notices}
           onGo={session.go}
@@ -226,7 +228,13 @@ function Mail({
             setDialog({ what: "rule", account: thread.account, message, on: page })
           }
           onMark={(message, read) => void session.mark(message, read)}
-          onMove={(place) => void session.moveOpen(place)}
+          onMove={(place) => {
+            if (place === DAY.id) {
+              setDialog({ what: "day", account: thread.account, on: page });
+            } else {
+              void session.moveOpen(place);
+            }
+          }}
         />
       ) : rules ? (
         <RulesPage
@@ -328,6 +336,17 @@ function Mail({
           names={screen.ruleNames}
           drafts={screen.drafts}
           session={session}
+          onClose={closeDialog}
+        />
+      )}
+      {shown?.what === "day" && ofThread && opened && (
+        <PickDay
+          threads={[opened]}
+          zones={[ofThread.zone]}
+          onPick={(day) => {
+            closeDialog();
+            void session.putOffOpen(day);
+          }}
           onClose={closeDialog}
         />
       )}
