@@ -24,6 +24,8 @@ export interface Draft {
   was: Rule | undefined;
   /** Where a new one goes. */
   place?: Place;
+  /** What was sent of a new one, if nobody knows whether core made it. */
+  sent?: Rule[] | undefined;
   name: string;
   description: string;
   steps: DraftStep[];

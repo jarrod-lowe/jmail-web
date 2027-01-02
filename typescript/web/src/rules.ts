@@ -45,6 +45,8 @@ export type RuleEdit = Pick<RuleChange, keyof Content>;
 export interface Refused {
   why: string;
   mistakes: RuleMistake[];
+  /** What was sent of a new rule, if nobody knows whether core made it. */
+  sent?: Rule[];
 }
 
 /** A change to a rule that the user asked for. It shows from then on, and is dropped if core refuses it. */
@@ -94,11 +96,15 @@ export interface Rules {
   takeBack: (account: string, was: Rule, taken: DefaultRule) => Promise<string | undefined>;
   /** Gives a rule what the user changed in it. If core refuses that, it may say where. */
   edit: (account: string, rule: Rule, changes: RuleEdit) => Promise<Refused | undefined>;
-  /** Makes a rule, which shows only once core has it. It gives the rule as it is then. */
+  /**
+   * Makes a rule, which shows only once core has it. It gives the rule as it is then. `sent` is what an earlier try said of
+   * it. If core made the rule then, it is given what is wanted now, so that there aren't two.
+   */
   make: (
     account: string,
     wanted: Content & Pick<Rule, "when">,
     spot: Spot,
+    sent?: Rule[],
   ) => Promise<{ made: Rule } | Refused>;
   /** Deletes a rule that was made just now, unless somebody changed what it says since. */
   unmake: (account: string, rule: Rule) => Promise<string | undefined>;
@@ -473,26 +479,40 @@ export function openRules(
           }),
       });
     },
-    make: async (account, wanted, spot) => {
+    make: async (account, wanted, spot, before = []) => {
       const { lists = [], afterEverything = [] } = known.get(account) ?? {};
       const taken = new Set([...lists.flatMap(({ rules }) => rules), ...afterEverything].map(idOf));
       let rule: Rule = { ...wanted, id: idFor(wanted.name, taken), enabled: true };
       let made: Rule | undefined;
       let mistakes: RuleMistake[] = [];
+      let sent = before;
       const why = await change({
         account,
-        apply: (now) => (made ? withSpot(now, made, spot, "last") : now),
+        apply: (now) => (made ? withSpot(without(now, made.id), made, spot, "last") : now),
         // If core's answer was lost, it can be there all the same.
         isDone: (now) => {
           made = findRule(now, rule.id);
           return made !== undefined && isSameRule(made, rule);
         },
         send: async (to, now) => {
+          const there = before.map(({ id }) => findRule(now.lists(), id));
+          const had = there.find((one) => one && before.some((was) => isSent(one, was)));
+          if (had) {
+            rule = { ...rule, id: had.id };
+            sent = [...before, rule];
+            const { name, description = "", steps } = rule;
+            const position = positionOf(without(now.lists(), had.id), rule.when, spot, "last");
+            made = await to.changeRule(account, had.id, { name, description, steps, position });
+            return made;
+          }
           for (let most = MOST_IDS; ; most -= 1) {
+            sent = [...before, rule];
             try {
               made = await create(to, account, rule, spot, now, "last");
               return made;
             } catch (error) {
+              // With an answer it is sure that there is none, from before either.
+              sent = error instanceof Unsure ? sent : [];
               if (most <= 1 || !isBadId(error)) {
                 throw error;
               }
@@ -506,7 +526,7 @@ export function openRules(
           return notSaved(error, rule.name);
         },
       });
-      return why === undefined && made ? { made } : { why: why ?? "", mistakes };
+      return why === undefined && made ? { made } : { why: why ?? "", mistakes, sent };
     },
     unmake: (account, rule) => {
       const isAsMade = (now: Rule | undefined) => now !== undefined && isSameRule(now, rule);
@@ -647,6 +667,9 @@ const isSameRule = (one: Rule, other: Rule) =>
   one.name === other.name &&
   one.description === other.description &&
   isSame(one.steps, other.steps);
+
+/** Whether a rule that is there is what was sent. */
+const isSent = (now: Rule, sent: Rule) => now.id === sent.id && isSameRule(now, sent);
 
 const idOf = ({ id }: Rule) => id;
 

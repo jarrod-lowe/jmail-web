@@ -243,6 +243,40 @@ test("a rule that core made without its answer coming back isn't made twice", as
   expect(document.querySelector(".editor")).toBeNull();
 });
 
+test("nor if nobody could say so until it is saved again, with another name by then", async () => {
+  await open();
+  await press(OVER_BILLS);
+  await fill("School");
+  const reach = world.fetch;
+  let isGone = false;
+  world.fetch = async (input, init) => {
+    const isOfRules = input === `${API}${RULES}`;
+    const answer = isGone && isOfRules ? undefined : await reach(input, init);
+    isGone ||= isOfRules && init?.method === "POST";
+    if (!answer || (isGone && isOfRules)) {
+      throw new TypeError("no network");
+    }
+    return answer;
+  };
+  await press("Save");
+  await press("Save");
+  expect(wrongs()).toHaveLength(1);
+  world.fetch = reach;
+  await write("Name", "Kura");
+  await press("Move up: Kura");
+  // It is still the same one after a refusal.
+  world.next.set(`${RULES}/school`, () =>
+    Response.json({ error: { kind: "invalid", fields: [] } }, { status: 400 }),
+  );
+  await press("Save");
+  expect(wrongs()).toEqual(["“Kura” wasn’t saved. jmail doesn’t take it like this."]);
+  await press("Save");
+  expect(ids()).toEqual(["school", "join", "bills"]);
+  expect(cards()).toEqual(["Kura", "Join", "Bills", "No place yet"]);
+  await press("Undo");
+  expect(ids()).toEqual(["join", "bills"]);
+});
+
 test("undo deletes it, unless it was changed since", async () => {
   await open();
   await press(OVER_BILLS);
