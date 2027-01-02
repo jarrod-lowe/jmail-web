@@ -738,8 +738,11 @@ function moved(lists: Lists, id: string, position: RulePosition): Lists {
     : lists;
 }
 
-function isAt(lists: Lists, id: string, { before, after }: RulePosition): boolean {
+function isAt(lists: Lists, id: string, { before, after, at }: RulePosition): boolean {
   const { above, below } = spotIn(lists, id);
+  if (at !== undefined) {
+    return (at === "first" ? above : below).length === 0;
+  }
   return (
     (before ?? after) !== undefined &&
     (before === undefined ? above : below)[0] === (before ?? after)
