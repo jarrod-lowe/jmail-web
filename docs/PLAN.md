@@ -146,7 +146,7 @@ sketches. In a long thread they had to scroll all the way up to reach the contro
 worked. The swipe came after that. That works in `test` too, on the
 owner's phone.
 
-- **Tabs:** Sweep, Now, Waiting (Listen, Desk, Think, and since [Web 17](#web-17-put-a-thread-off-until-a-day) Coming back) and Everything (All, Unread, Archive, Trash, Spam).
+- **Tabs:** Sweep, Now, Waiting (Listen, Desk, Think, and since [Web 17](#web-17-put-a-thread-off-until-a-day) Later) and Everything (All, Unread, Archive, Trash, Spam).
 - **The first place is called Sweep** (the owner, 2026-12-31). "Inbox", which the app said until then, was only a stand-in.
   Core's ID for it is still `inbox`.
 - **Each place has its icon wherever the user picks one** (the owner, 2027-01-02): in the row of places, the parts of
@@ -171,7 +171,7 @@ owner's phone.
 - **An undo waits for core's answer to the move,** though it shows at once. If core refused the move, no undo is sent.
 - **The line stays** when the user goes to another list or opens a thread. An undo has no undo of its own.
 - **"Refresh" in an open thread** gets that thread again too.
-- **Not in it:** "A day", keyboard shortcuts, batches and folding. They are in
+- **Not in it:** "A day" (now "Later"), keyboard shortcuts, batches and folding. They are in
   [step 6](#step-6-rules-a-day-batches-shortcuts-and-notes).
 
 ### Step 3: older mail and counts
@@ -435,11 +435,14 @@ Agreed with the owner on 2027-01-01, from sketches. **Done** (2027-01-01): the o
 
 #### Web 17: put a thread off until a day
 
-Agreed with the owner on 2027-01-02, from sketches. Two PRs. **Both are built, and not tried in `test` yet.**
+Agreed with the owner on 2027-01-02, from sketches. Two PRs. **Both are built, and the owner is trying them in `test`.**
+
+- **The place is called "Later",** in the row and as a part of Waiting (the owner, 2027-01-02, after seeing it in `test`). It was "A
+  day" in the row and "Coming back" in Waiting, which took two lines on a phone.
 
 **The first PR: put it off, and see what is coming back.**
 
-- **"A day" is in the row of places,** between Think and Archive, on a card, a folded card, an open thread and for chosen
+- **"Later" is in the row of places,** between Think and Archive, on a card, a folded card, an open thread and for chosen
   threads. It opens "Which day?".
 - **Two weeks of buttons, from tomorrow.** Pressing one puts the thread off at once. A line says "Put off until Friday 8
   January", with Undo.
@@ -447,10 +450,10 @@ Agreed with the owner on 2027-01-02, from sketches. Two PRs. **Both are built, a
   says what is wrong. Core takes up to 400 days ahead.
 - **A day starts when the account says it does,** in the account's time zone. The dialog says "Its time comes at 7 am that day".
   If chosen threads are of accounts with different hours, it leaves out the hour.
-- **"Coming back" is the fourth part of Waiting.** It is in groups by day, the soonest first. A thread whose time has passed is
+- **"Later" is the fourth part of Waiting.** It is in groups by day, the soonest first. A thread whose time has passed is
   under "Today" until a rule moves it, which takes up to an hour. One without a time is last, under "No day".
 - **The number on the Waiting tab leaves these out,** as there is nothing to do for them yet. The part has its own number.
-- **In a thread that waits, "A day" says which day,** and pressing it changes that. In Everything and in a search, its card
+- **In a thread that waits, "Later" says which day,** and pressing it changes that. In Everything and in a search, its card
   says "Coming back 4 Jan".
 - **Undo puts back the day too,** after any move. A thread that waited without a day has no Undo when it is moved out, as core
   takes none back without a time.
@@ -458,13 +461,13 @@ Agreed with the owner on 2027-01-02, from sketches. Two PRs. **Both are built, a
   do, so a warning would be "so unreliable as to be useless and noisy". That is why the dialog says only when its time comes,
   and not where it goes.
 - **A timer on a thread in another place doesn't show.** Rules can set those.
-- **A calendar to jump to a day in "Coming back"** isn't there, and can come if the list gets long.
+- **A calendar to jump to a day in "Later"** isn't there, and can come if the list gets long.
 
 **The second PR: what came back is on top of Now.**
 
 - **It is under "Back today" and "Came back earlier",** the last to come back first. The others are below, under "The rest", in
   the order they had. If nothing came back, there are no headings.
-- **It is any thread that a rule moved from Coming back to Now,** as its time came or as somebody answered. One that the user
+- **It is any thread that a rule moved from Later to Now,** as its time came or as somebody answered. One that the user
   moved to Now isn't back, and that includes an Undo.
 - **A thread stays there until it is moved again.** "Today" is by the account's own clock, from midnight to midnight.
 - **The app gets all of Now,** as what came back can be on any page.
