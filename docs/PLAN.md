@@ -85,7 +85,7 @@ order](https://github.com/jarrod-lowe/jmail-core/blob/main/docs/design/IMPLEMENT
 | 4 | [Use your own labels and flags](#step-4-labels-and-flags), and [change many threads at once](#many-threads-at-once) | Core 5.5, done | |
 | 5 | Have your own rules label and move new mail, through core's API and not in the app | Core 6.14, 6.15, 6.23 and 6.18 | |
 | 6 | [Work with your rules, put a thread off until a date, sweep in batches, use the keyboard, and write notes and next steps](#step-6-rules-a-day-batches-shortcuts-and-notes) | Core 6.12, 6.24, 6.25, 11.1 to 11.3, 11.7 and 11.8, and note 11.4 | |
-| 7. Web 22 | [Search](#web-22-search) by text, and then with filters too | Core 6.1 to 6.6, done, and 6.8 for the filters | |
+| 7. Web 22 | [Search](#web-22-search) by text, and then with filters too | Core 6.1 to 6.6, and 6.8 for the filters, done | |
 | 8 | [Write drafts, reply and send](#step-8-write-and-send) | Core 12.1, 12.4 and 12.8 to 12.10, `ses-mail` 12.11, and email 12.5 | R34, for core 12.10 |
 
 - **5, 7 and 8 were settled later that day** (the owner, 2026-12-31), and 6 on 2027-01-01.
@@ -94,8 +94,8 @@ order](https://github.com/jarrod-lowe/jmail-core/blob/main/docs/design/IMPLEMENT
   for them (the owner, 2026-12-31). The editor is in step 6.
 - **A status such as "Failed" is a label that a rule puts on,** and not a mark of its own in the app
   ([why](BACKLOG.md#a-status-beside-the-labels)).
-- **Step 7 is Web 22,** in two PRs (the owner, 2027-01-02): first [the text](#web-22-search), which is built, and then the
-  filters.
+- **Step 7 is Web 22,** in two PRs (the owner, 2027-01-02): first [the text](#web-22-search), which is in `test`, and then
+  the filters, which are built.
 - **Sending waits for R34,** which lets core tell `jmail-email` to send. R17 to R23 are released. The numbers are from [core's
   list](https://github.com/jarrod-lowe/jmail-core/blob/main/docs/design/RDK-REQUIREMENTS.md).
 - **Writing a note comes before sending** (the owner, 2027-01-02). Both create a message in the same way, and a note needs
@@ -375,8 +375,8 @@ Agreed with the owner on 2027-01-01, from sketches. **Done** (2027-01-01): the o
 
 ### Web 22: search
 
-Agreed with the owner on 2027-01-02, from sketches. **Built** (2027-01-02), and still to be tried in `test`. It needs
-core 6.6.
+Agreed with the owner on 2027-01-02, from sketches. Searching by words (the first PR) is in `test`, and
+still to be confirmed by the owner. **The filters are built** (the second PR, 2027-01-02). They need core 6.8.
 
 - **A button in the band, on every page, puts the cursor in the search box.** The box is at the top of Everything, over
   its parts, and "Search all mail" is in it. On a phone the parts hide while the results show. The cross empties the box,
@@ -399,9 +399,21 @@ core 6.6.
   bring it back in that tab, until you log out.
 - **With several accounts, each is searched,** and its results are under its name. One that fails hides nothing of the
   others.
-- **Filters are the second PR:** by date, sender, place, label, unread and flagged, once core has them in `test` (core
-  6.8).
 - **Showing which words matched waits for core 6.28.**
+
+**The filters** are in a row under the box, once something was searched for:
+
+- **From, time, place, label, Unread and Flagged.** One that is set is filled in, and says to what. An email has to fit
+  them all.
+- **Unread and Flagged search at once.** The others open a dialog, and search once when it closes, if anything changed.
+- **From** has the people in the results to tick, and takes any whole address. It can be any of up to 10. With a sender
+  the box can be empty, and then the newest mail from them is listed.
+- **Time** is any, the last 7 days, 30 days or 12 months, or days that you choose.
+- **Place** is any of those that you tick, Trash and Spam too. Without those two ticked, nothing in them is found.
+- **Label** is all of those that you tick. They have to be of one account, and only that one is searched.
+- **They stay while you search for other words.** The cross clears them too. If nothing fits, "Clear the filters" does.
+- **If core didn't look at everything,** a line under the results says so, with "Search further back" when it can. That
+  adds what is older under what is there. It never does so by itself.
 
 [How it works](ARCHITECTURE.md#search).
 

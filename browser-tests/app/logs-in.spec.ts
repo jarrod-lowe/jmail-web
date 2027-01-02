@@ -31,6 +31,18 @@ async function changed(page: Page, words: string): Promise<void> {
   expect(answer.status()).toBe(200);
 }
 
+/** Does what makes the app search, and gives what it sent and what core answered. */
+async function searched(page: Page, press: () => Promise<void>) {
+  const answer = page.waitForResponse(
+    (response) => response.request().method() === "POST" && response.url().endsWith("/search"),
+  );
+  await press();
+  const reply = await answer;
+  expect(reply.status()).toBe(200);
+  const found = JSON.stringify(await reply.json());
+  return { sent: reply.request().postData() ?? "", isNothing: found.includes('"results":[]') };
+}
+
 /**
  * Searches for the email, and checks that the page shows what core answers. Core may have stored the email before it had an
  * index to search, and then it finds nothing. So that is right too, as long as the page says so.
@@ -38,23 +50,39 @@ async function changed(page: Page, words: string): Promise<void> {
 async function search(page: Page): Promise<void> {
   const box = page.getByRole("searchbox", { name: "Search all mail" });
   await box.fill(SUBJECT);
-  const answer = page.waitForResponse(
-    (response) => response.request().method() === "POST" && response.url().endsWith("/search"),
-  );
-  await box.press("Enter");
-  const reply = await answer;
-  expect(reply.status()).toBe(200);
-  const found: unknown = await reply.json();
-  if (JSON.stringify(found).includes('"results":[]')) {
-    await expect(page.getByText("No email matches this")).toBeVisible();
+  const { isNothing } = await searched(page, () => box.press("Enter"));
+  await expectFound(page, isNothing);
+  if (isNothing) {
     return;
   }
-  // Nothing else is in the account.
-  await expect(emailIn(page)).toHaveCount(1);
   await emailIn(page).getByRole("link").click();
   await expect(page.getByRole("heading", { name: SUBJECT })).toBeVisible();
   await page.getByRole("link", { name: "Search", exact: true }).click();
   await expect(box).toHaveValue(SUBJECT);
+}
+
+/** Nothing else is in the account. */
+async function expectFound(page: Page, isNothing: boolean): Promise<void> {
+  if (isNothing) {
+    await expect(page.getByText("No email matches this")).toBeVisible();
+  }
+  await expect(emailIn(page)).toHaveCount(isNothing ? 0 : 1);
+}
+
+/** Searches again, in all places where an earlier run may have left the email. */
+async function filter(page: Page): Promise<void> {
+  await page.getByRole("button", { name: "Place: Any place" }).click();
+  const dialog = page.getByRole("dialog", { name: "Place" });
+  const places = ["Sweep", "Now", "Listen", "Desk", "Think", "Archive"];
+  for (const name of places) {
+    await dialog.getByRole("checkbox", { name }).check();
+  }
+  const { sent, isNothing } = await searched(page, () =>
+    dialog.getByRole("button", { name: "Close" }).click(),
+  );
+  expect(sent).toContain('"filters":{"places":["inbox","now","listen","desk","think","archive"]}');
+  await expect(page.getByRole("button", { name: "Place: 6 places" })).toBeVisible();
+  await expectFound(page, isNothing);
 }
 
 test("someone logs in, and reads and moves an email", async ({ page, login, problems }) => {
@@ -70,6 +98,7 @@ test("someone logs in, and reads and moves an email", async ({ page, login, prob
   await expect(email).toHaveCount(1);
 
   await search(page);
+  await filter(page);
   await tabs.getByRole("link", { name: "Everything" }).click();
   await expect(page.getByRole("heading", { level: 1, name: "Everything" })).toBeAttached();
 
