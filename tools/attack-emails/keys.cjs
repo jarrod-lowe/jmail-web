@@ -112,6 +112,10 @@ async function lists({ page, press, see }) {
   await press("/");
   await page.keyboard.type("gs?");
   prove("/ goes to the search box, and not into it", [see.at(), await page.locator(".find input").inputValue()], ["/everything", "gs?"]);
+  await press("Escape");
+  const typed = await page.locator(".find input").inputValue();
+  await press("g", "s");
+  prove("Esc leaves the box as it was, and the keys work again", [typed, see.at()], ["gs?", "/"]);
 }
 
 async function inAnEmail({ page, press, see }) {

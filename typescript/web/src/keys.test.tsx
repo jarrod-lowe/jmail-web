@@ -338,6 +338,18 @@ test("/ goes to the search box, where the keys only type", async () => {
   expect(list()).toBeNull();
 });
 
+test("Escape leaves the search box with what is in it, and the keys work again", async () => {
+  await open([T(1)]);
+  await keys("/");
+  const box = screen.getByRole<HTMLInputElement>("searchbox");
+  await after(() => fireEvent.change(box, { target: { value: "boat" } }));
+  await keys("Escape");
+  expect(document.activeElement).not.toBe(box);
+  expect(box.value).toBe("boat");
+  await keys("g", "s");
+  expect(where()).toBe("/");
+});
+
 test.each([{ ctrlKey: true }, { metaKey: true }, { altKey: true }])(
   "a key does nothing together with %o",
   async (held) => {

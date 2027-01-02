@@ -475,6 +475,7 @@ Agreed with the owner on 2027-01-02. **Built,** and to be tried in `test`. It ch
 - **`E` takes two presses,** as it archives a single conversation in Gmail. Holding it down counts as one.
 - **They do nothing while the user types,** while a dialog or the menu is open, or together with Ctrl, Cmd or Alt. On the pages
   of the rules and the contacts only `G`, `Z`, `/` and `?` work.
+- **`Esc` leaves the search box,** and what was typed stays there.
 - **One switch turns them all off,** at the top of the list, as single keys can go off by accident, above all with voice
   typing. They are on until then. Each browser remembers it, also after a log out, until core can keep settings (core 10.9).
 - **The list is in the menu too,** but not on a device that has only touch, unless they are off.
