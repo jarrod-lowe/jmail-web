@@ -286,6 +286,31 @@ test("nor if nobody could say so until it is saved again, with another name by t
   expect(ids()).toEqual(["join", "bills"]);
 });
 
+test("the only rule of a list is found again after two lost answers", async () => {
+  has([]);
+  await open();
+  await press("New rule in “Message arrives”");
+  await fill("School");
+  const reach = world.fetch;
+  let isGone = true;
+  world.fetch = async (input, init) => {
+    const isOfRules = input === `${API}${RULES}` || input === `${API}${RULES}/school`;
+    const answer = await reach(input, init);
+    if (isOfRules && (isGone || init?.method === "PATCH")) {
+      throw new TypeError("no network");
+    }
+    return answer;
+  };
+  await press("Save");
+  expect(wrongs()).toHaveLength(1);
+  isGone = false;
+  await write("Name", "Kura");
+  await press("Save");
+  expect(ids()).toEqual(["school"]);
+  expect(cards()).toEqual(["Kura", "No place yet"]);
+  expect(document.querySelector(".editor")).toBeNull();
+});
+
 test("undo deletes it, unless it was changed since", async () => {
   await open();
   await press(OVER_BILLS);
