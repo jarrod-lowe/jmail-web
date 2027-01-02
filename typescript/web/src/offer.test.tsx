@@ -308,6 +308,31 @@ test("a rule that another device made with the same ID isn't taken for the added
   expect(kept()).toContain("back-2");
 });
 
+test("an undo before core has refused to add a rule deletes nobody else's", async () => {
+  has([copyOf(join), copyOf(answers2)]);
+  await open();
+  await press(LACK);
+  await press(/^Back/);
+  const other = rule("back", { name: "Somebody’s own", steps: [{ stop: true }] });
+  has([copyOf(join), copyOf(answers2), other]);
+  let refuse: (() => void) | undefined;
+  const wait = new Promise<void>((resolve) => {
+    refuse = resolve;
+  });
+  world.next.set("/v1/accounts/home/rules", async () => {
+    await wait;
+    return Response.json(
+      { error: { kind: "conflict", fields: [{ in: "body", name: "/id" }] } },
+      { status: 409 },
+    );
+  });
+  await press("Add: Back");
+  await press("Undo");
+  await after(() => refuse?.());
+  expect(kept()).toEqual(["join", "answers", "back"]);
+  expect(isThere(/^Somebody/)).toBe(true);
+});
+
 test("a deleted copy is there to be added", async () => {
   await open("/rules/home/back");
   expect(isThere(LACK)).toBe(false);

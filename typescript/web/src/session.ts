@@ -1730,7 +1730,7 @@ export function createSession(page: Document, browser: Browser): Session {
         says: `Added the rule “${rule.name}”`,
         undo: () =>
           doToRule({ says: `Took out the rule “${rule.name}” again` }, () =>
-            rules.remove(account, rule),
+            rules.takeOut(account, rule),
           ),
       },
       () => rules.add(account, rule, spotFor(starting, lists, all)),

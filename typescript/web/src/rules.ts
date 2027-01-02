@@ -71,6 +71,8 @@ export interface Rules {
   putBack: (account: string, rule: Rule, spot: Spot) => Promise<string | undefined>;
   /** Adds a copy of a starting rule. If nothing that it goes beside is there, it goes last. */
   add: (account: string, rule: Rule, spot: Spot) => Promise<string | undefined>;
+  /** Deletes a rule that was added just now, if it was. */
+  takeOut: (account: string, rule: Rule) => Promise<string | undefined>;
   /** Gives a rule the steps and the description of its starting rule. */
   take: (account: string, rule: Rule, now: DefaultRule) => Promise<string | undefined>;
   /** Gives a rule back the steps and the description that it had. */
@@ -373,11 +375,7 @@ export function openRules(
       change({
         account,
         apply: (lists) => withSpot(lists, rule, spot, "last"),
-        // Another device can have made another rule with the same ID.
-        isDone: (lists) => {
-          const now = findRule(lists, rule.id);
-          return now?.from?.id === rule.from?.id && isSame(now?.steps ?? [], rule.steps);
-        },
+        isDone: (lists) => hasCopy(lists, rule),
         send: (to, now) => create(to, account, rule, spot, now, "last"),
         says: (error) =>
           trouble(error, rule.name, "added", {
@@ -385,6 +383,20 @@ export function openRules(
               ? "It has changed just now. Look at its new steps."
               : "jmail doesn’t take it.",
           }),
+      }),
+    takeOut: (account, rule) =>
+      change({
+        account,
+        apply: (lists) => (hasCopy(lists, rule) ? without(lists, rule.id) : lists),
+        isDone: (lists) => !hasCopy(lists, rule),
+        send: async (to, now) => {
+          // By now core has answered the call that added it, and may have refused.
+          if (hasCopy(now.lists(), rule)) {
+            await to.deleteRule(account, rule.id);
+          }
+          return undefined;
+        },
+        says: (error) => trouble(error, rule.name, "taken out"),
       }),
     take: (account, { id, name }, { id: source, rev, steps, description }) =>
       change({
@@ -500,6 +512,12 @@ function described({ description: _was, ...rule }: Rule, description: string | u
 
 const findRule = (lists: Lists, id: string): Rule | undefined =>
   lists.flatMap(({ rules }) => rules).find((rule) => rule.id === id);
+
+/** Whether this copy of a starting rule is there. Another device can have made another rule with the same ID. */
+function hasCopy(lists: Lists, { id, from, steps }: Rule): boolean {
+  const now = findRule(lists, id);
+  return now !== undefined && now.from?.id === from?.id && isSame(now.steps, steps);
+}
 
 const withRule = (lists: Lists, id: string, become: (rule: Rule) => Rule): Lists =>
   lists.map((list) => ({
