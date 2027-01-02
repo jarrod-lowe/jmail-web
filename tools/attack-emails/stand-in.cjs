@@ -119,7 +119,7 @@ async function start({ mail, files = {}, web = {}, slow = 0, channel, change = (
       const [, , , account, kind, id] = at.pathname.split("/");
       if (at.pathname === "/v1/rule-parts") return json(RULE_PARTS);
       if (at.pathname === "/v1/default-rules") return json(mail.starting ?? { version: "none", lists: [] });
-      if (!account) return json({ accounts: mail.accounts, places });
+      if (!account) return json({ accounts: mail.accounts, places, defaultRules: mail.starting && { version: mail.starting.version } });
       if (kind === "files:link" && request.method === "POST" && request.headers["content-type"] === "application/json") {
         let text = "";
         request.on("data", (part) => (text += part)).on("end", () => {

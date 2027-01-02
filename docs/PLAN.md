@@ -318,7 +318,7 @@ thread. **Done** (2027-01-01): the owner tried both in `test`, and they work. Th
 #### Web 11: starting rules that are new or have changed
 
 Agreed with the owner on 2027-01-02, from sketches. Three PRs, which change only the app: the names that a rule gives to a timer's
-values, then the page of the rules, then the dot in the menu. **The first two are built.**
+values, then the page of the rules, then the dot in the menu. **All three are built.**
 
 - **Nothing in an account changes by itself.** The app compares its rules with core's [starting
   rules](https://github.com/jarrod-lowe/jmail-core/blob/main/docs/design/architecture/RULES.md#when-starting-rules-change), and
@@ -336,7 +336,7 @@ values, then the page of the rules, then the dot in the menu. **The first two ar
 - **Undoing a deletion keeps the rule a copy of its starting rule.** If that has changed since, the rule comes back as one that
   the user keeps as it is.
 - **A dot on the menu and beside "Rules"** says that there is something that this browser hasn't shown yet. Opening the page
-  clears it.
+  clears it, once the rules are there.
 
 #### Web 14: Sweep in batches
 

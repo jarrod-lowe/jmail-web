@@ -167,6 +167,7 @@ nav .some {
 }
 
 .tools button {
+  position: relative;
   display: grid;
   place-items: center;
   width: var(--touch);
@@ -178,6 +179,15 @@ nav .some {
 
 .tools button[aria-expanded="true"] {
   background: var(--band-press);
+}
+
+/* On the corner of the menu's icon, with an edge that sets it apart. */
+.tools button .dot {
+  position: absolute;
+  top: var(--space-small);
+  inset-inline-end: var(--space-small);
+  outline: var(--ring-gap) solid var(--band);
+  background: var(--band-count);
 }
 
 .menu {
@@ -203,6 +213,11 @@ nav .some {
   color: inherit;
   font-weight: var(--weight-strong);
   text-decoration: none;
+}
+
+.tools .menu a {
+  grid-template-columns: auto 1fr;
+  gap: var(--space-small);
 }
 
 .menu [aria-current] {
