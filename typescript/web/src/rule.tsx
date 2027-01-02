@@ -1,4 +1,5 @@
 import {
+  type ComponentProps,
   type ReactNode,
   useEffect,
   useEffectEvent,
@@ -7,20 +8,20 @@ import {
   useRef,
   useState,
 } from "react";
-import { type RuleAddress, rulesPath } from "./address";
+import { newRulePath, type RuleAddress, rulesPath } from "./address";
 import type { DefaultRule, Rule } from "./core";
 import { type Draft, isChanged } from "./draft";
 import { Editor } from "./edit";
 import { Icon } from "./icons";
 import { type Choice, type Known, StepsOf } from "./offer";
-import { Button, Failed, Link } from "./parts";
+import { Button, Failed, Link, Ways } from "./parts";
 import type { RuleNames, StartingSeen, Way } from "./rules";
 import type { Listed, Session } from "./session";
 import { type Side, Smooth } from "./smooth";
-import { missingFrom, newCopy, offerFor } from "./starting";
+import { missingFrom, newCopy, nthAt, offerFor, spotAt } from "./starting";
 import { eventName, saysProblem } from "./words";
 
-/** Something on the page that gets the focus once it is there, by the path of its rule. */
+/** Something on the page that gets the focus once it is there, by the path of its rule or its line with a +. */
 interface Next {
   path: string;
   what: string;
@@ -60,6 +61,7 @@ export function RulesPage({
     | "takeSteps"
     | "keepSteps"
     | "editRule"
+    | "newRule"
     | "changeDraft"
     | "saveDraft"
     | "dropDraft"
@@ -118,6 +120,18 @@ export function RulesPage({
     }
     setOpen(now);
   };
+  const save = async (path: string) => {
+    const saved = await session.saveDraft(path);
+    if (saved === undefined) {
+      return;
+    }
+    setOpen((now) => new Set(now).add(saved));
+    const has = document.activeElement;
+    // The user can be somewhere else by now.
+    if (has === document.body || rowOf(main.current, saved) === has?.closest(".row")) {
+      setNext({ path: saved, what: ".open" });
+    }
+  };
   const looks = ["page", "rules", side && `from-${side}`];
 
   const rulesOf = ({ id: account, name: called, rules, labels }: Listed) => {
@@ -153,30 +167,20 @@ export function RulesPage({
       settleOn(rule);
       void session.addRule(account, one);
     };
-    const save = async (rule: Rule) => {
-      const isSaved = await session.saveDraft(pathTo(rule));
-      const has = document.activeElement;
-      // The user can be somewhere else by now.
-      if (
-        isSaved &&
-        (has === document.body || rowOf(main.current, pathTo(rule)) === has?.closest(".row"))
-      ) {
-        settleOn(rule);
-      }
-    };
-    const editorOf = (rule: Rule) => {
-      const path = pathTo(rule);
+    /** What shows in the card with this path, if the user is changing its rule. `heir` gets the focus if they cancel. */
+    const editorOf = (path: string, heir: Next, place?: ComponentProps<typeof Ways>) => {
       const draft = drafts.get(path);
       return (
         draft &&
         typeof names === "object" && (
           <Editor
             draft={draft}
-            given={{ names, labels, when: rule.when }}
+            given={{ names, labels, when: draft.when }}
+            place={place}
             onChange={(become) => session.changeDraft(path, become)}
-            onSave={() => void save(rule)}
+            onSave={() => void save(path)}
             onCancel={() => {
-              setNext({ path, what: ".edit" });
+              setNext(heir);
               session.dropDraft(path);
             }}
             onFocus={(what, top) => setNext({ path, what, ...(top !== undefined && { top }) })}
@@ -185,15 +189,74 @@ export function RulesPage({
         )
       );
     };
-    const given = (rule: Rule) => ({
+    const given = (rule: Rule, path = pathTo(rule)) => ({
       rule,
       labels,
       names,
       onAgain,
-      path: pathTo(rule),
-      isOpen: open.has(pathTo(rule)),
-      onToggle: () => toggle(pathTo(rule)),
+      path,
+      isOpen: open.has(path),
+      onToggle: () => toggle(path),
     });
+    /** There is one new rule at a time, and until it is saved there is no way to begin another. */
+    const fresh = newRulePath(account);
+    const made = typeof names === "object" ? drafts.get(fresh) : undefined;
+    const plusAt = (when: string, nth: number) => `${fresh}/${when}/${nth}`;
+    /** The new rule, in its place among the others. */
+    const newRow = (all: Rule[], { when, name, place }: Draft) => {
+      const nth = place ? nthAt(all, place) : all.length;
+      const title = name.trim() || "New rule";
+      const rule = { id: "", when, name: title, enabled: true, steps: [] };
+      const ways = {
+        name: title,
+        isFirst: nth === 0,
+        isLast: nth === all.length,
+        onMove: (way: Way, button: HTMLElement) => {
+          const to = way === "up" ? nth - 1 : nth + 1;
+          setSaid(`“${title}” is now ${to + 1} of ${all.length + 1}`);
+          setNext({ path: fresh, what: `.way.${way}`, top: button.getBoundingClientRect().top });
+          session.changeDraft(fresh, (now) => ({ ...now, place: spotAt(all, to) }));
+        },
+      };
+      const heir = { path: plusAt(when, nth), what: "button" };
+      const row = (
+        <Row
+          key={fresh}
+          {...given(rule, fresh)}
+          editor={editorOf(fresh, heir, ways)}
+          isUnsaved={isUnsaved(made)}
+        />
+      );
+      return { nth, row };
+    };
+    /** Puts the new rule between the cards of its list, or the lines that begin one. */
+    const withNew = (when: string, all: Rule[], rows: ReactNode[]) => {
+      if (made) {
+        const { nth, row } = newRow(all, made);
+        return made.when === when ? rows.toSpliced(nth, 0, row) : rows;
+      }
+      if (typeof names !== "object") {
+        return rows;
+      }
+      const list = eventName(when, names);
+      const plus = (nth: number) => {
+        const under = all[nth];
+        const end = all.length > 0 ? `at the end of “${list}”` : `in “${list}”`;
+        return (
+          <Plus
+            key={plusAt(when, nth)}
+            path={plusAt(when, nth)}
+            name={`New rule ${under ? `above “${under.name}”` : end}`}
+            onPress={() => {
+              setOpen((now) => new Set(now).add(fresh));
+              setNext({ path: fresh, what: '[name="name"]' });
+              session.newRule(account, when, spotAt(all, nth));
+            }}
+          />
+        );
+      };
+      return [...rows.flatMap((row, nth) => [plus(nth), row]), plus(all.length)];
+    };
     return (
       <>
         {rules.isOld && (
@@ -208,44 +271,48 @@ export function RulesPage({
               {all.length > 0 ? "In order, from the top." : "You have no rules here."}
             </p>
             <ul>
-              {all.map((rule, nth) => (
-                <Row
-                  key={rule.id}
-                  {...given(rule)}
-                  offer={offerOf(rule)}
-                  editor={editorOf(rule)}
-                  isUnsaved={isUnsaved(drafts.get(pathTo(rule)))}
-                  can={{
-                    isFirst: nth === 0,
-                    isLast: nth === all.length - 1,
-                    onTurn: (isOn) => void session.turnRule(account, rule, isOn),
-                    onMove: (way, button) => {
-                      const spot = way === "up" ? nth : nth + 2;
-                      setSaid(`“${rule.name}” is now ${spot} of ${all.length}`);
-                      const { top } = button.getBoundingClientRect();
-                      setNext({ path: pathTo(rule), what: `.${way}`, top });
-                      void session.moveRule(account, rule, way);
-                    },
-                    ...(typeof names === "object" && {
-                      onEdit: () => {
-                        settleOn(rule);
-                        session.editRule(account, rule);
+              {withNew(
+                when,
+                all,
+                all.map((rule, nth) => (
+                  <Row
+                    key={rule.id}
+                    {...given(rule)}
+                    offer={offerOf(rule)}
+                    editor={editorOf(pathTo(rule), { path: pathTo(rule), what: ".edit" })}
+                    isUnsaved={isUnsaved(drafts.get(pathTo(rule)))}
+                    can={{
+                      isFirst: nth === 0,
+                      isLast: nth === all.length - 1,
+                      onTurn: (isOn) => void session.turnRule(account, rule, isOn),
+                      onMove: (way, button) => {
+                        const spot = way === "up" ? nth : nth + 2;
+                        setSaid(`“${rule.name}” is now ${spot} of ${all.length}`);
+                        const { top } = button.getBoundingClientRect();
+                        setNext({ path: pathTo(rule), what: `.way.${way}`, top });
+                        void session.moveRule(account, rule, way);
                       },
-                    }),
-                    onDelete: () => {
-                      const heir = all[nth + 1] ?? all[nth - 1];
-                      setGone(pathTo(rule));
-                      setSaid("");
-                      if (heir) {
-                        setNext({ path: pathTo(heir), what: ".open" });
-                      } else {
-                        heading.current?.focus();
-                      }
-                      void session.deleteRule(account, rule);
-                    },
-                  }}
-                />
-              ))}
+                      ...(typeof names === "object" && {
+                        onEdit: () => {
+                          settleOn(rule);
+                          session.editRule(account, rule);
+                        },
+                      }),
+                      onDelete: () => {
+                        const heir = all[nth + 1] ?? all[nth - 1];
+                        setGone(pathTo(rule));
+                        setSaid("");
+                        if (heir) {
+                          setNext({ path: pathTo(heir), what: ".open" });
+                        } else {
+                          heading.current?.focus();
+                        }
+                        void session.deleteRule(account, rule);
+                      },
+                    }}
+                  />
+                )),
+              )}
             </ul>
           </section>
         ))}
@@ -328,6 +395,17 @@ export function RulesPage({
   );
 }
 
+/** A line between two rules, or at an end, that begins a new one there. */
+const Plus = ({ path, name, onPress }: { path: string; name: string; onPress: () => void }) => (
+  <li className="gap" data-path={path}>
+    <button type="button" aria-label={name} title="New rule" onClick={onPress}>
+      <span>
+        <Icon name="plus" />
+      </span>
+    </button>
+  </li>
+);
+
 /** The starting rules that an account doesn't have, out of the way until the user wants to see them. */
 function Missing({ number, children }: { number: number; children: ReactNode }) {
   const [isOpen, setOpen] = useState(false);
@@ -362,7 +440,7 @@ function Missing({ number, children }: { number: number; children: ReactNode }) 
 const isUnsaved = (draft: Draft | undefined) => draft !== undefined && isChanged(draft);
 
 const rowOf = (within: HTMLElement | null, path: string) =>
-  [...(within?.querySelectorAll<HTMLElement>(".row") ?? [])].find(
+  [...(within?.querySelectorAll<HTMLElement>("[data-path]") ?? [])].find(
     (row) => row.dataset["path"] === path,
   );
 
@@ -494,26 +572,9 @@ function Foot({
   onEdit,
   onDelete,
 }: Can & { name: string; isOn: boolean }) {
-  const ways = [
-    { way: "up", isEnd: isFirst },
-    { way: "down", isEnd: isLast },
-  ] as const;
   return (
     <div className="do">
-      {ways.map(({ way, isEnd }) => (
-        <button
-          key={way}
-          type="button"
-          className={`way ${way}`}
-          aria-label={`Move ${way}: ${name}`}
-          title={`Move ${way}`}
-          // It can still have the focus, which would be nowhere once the rule is at the end.
-          aria-disabled={isEnd}
-          onClick={({ currentTarget }) => !isEnd && onMove(way, currentTarget)}
-        >
-          <Icon name={way} />
-        </button>
-      ))}
+      <Ways name={name} isFirst={isFirst} isLast={isLast} onMove={onMove} />
       <button
         type="button"
         role="switch"

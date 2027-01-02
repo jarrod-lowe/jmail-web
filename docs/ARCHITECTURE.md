@@ -136,6 +136,9 @@ on core's API, which needs no login. `web` is this client's name there. Any othe
 - **"Save" sends only what the user changed,** and is the one change that waits for core. Core says where a mistake is with a
   path, such as `/steps/2/args/place`, and a code for why. The app finds the step by that, and has words of its own for a code
   that it doesn't know. The mistake goes once the user changes that step.
+- **A new rule is a draft too,** one for each account. Its place is kept as the IDs of the rules around it, so it stays right when
+  another device changes the list. The app makes its ID from its name, in `src/starting.ts`. If another rule has that, or core
+  keeps it for itself, the app tries the next by itself. `newRule` of the session can begin one that has something in it already.
 - **Core keeps nothing of a deleted rule,** so "Undo" makes it again, beside the rules that were around it. Core takes only the
   newest version of the starting rule that it was a copy of. So if that has changed, it comes back with its own steps, as a copy
   of the newest. If the undo fails, it can be pressed again.

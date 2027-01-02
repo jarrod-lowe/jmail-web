@@ -1,5 +1,6 @@
 import {
   type RulesAddress,
+  newRulePath,
   rulesAt,
   rulesPath,
   type ThreadAddress,
@@ -45,8 +46,17 @@ import {
   Unsure,
   Wrong,
 } from "./core";
-import { changesOf, type Draft, isChanged, openDraft, refused as withRefusals } from "./draft";
 import { dayOf, longDay, momentOf, soonest, type Zone } from "./days";
+import {
+  changesOf,
+  type Content,
+  contentOf,
+  type Draft,
+  isChanged,
+  newDraft,
+  openDraft,
+  refused as withRefusals,
+} from "./draft";
 import { searchesIn, threadEntry, threadFrom } from "./entry";
 import { accountsFor, isSearchable, keyOf, queryOf, type Wanted } from "./filters";
 import {
@@ -81,6 +91,7 @@ import { type Browser, type Login, LoginEnded, openLogin } from "./login";
 import { createPace } from "./pace";
 import {
   openRules,
+  type Refused,
   type RuleEdit,
   type RuleNames,
   type RulesSeen,
@@ -329,10 +340,15 @@ export interface Session {
   takeSteps: (account: string, rule: Rule, now: DefaultRule) => Promise<void>;
   /** Begins to change a rule. What the user does to it stays here until they save it or cancel. */
   editRule: (account: string, rule: Rule) => void;
+  /**
+   * Begins to make a rule in the list for an event, with what it has already if anything. An account has one at a time, by
+   * `newRulePath`. It gives whether it began, as there can be one that isn't saved.
+   */
+  newRule: (account: string, when: string, place: Spot, has?: Partial<Content>) => boolean;
   /** Changes what isn't saved yet of the rule with this path. */
   changeDraft: (path: string, become: (draft: Draft) => Draft) => void;
-  /** Gives the rule what the user changed in it, and gives whether core took that. It can be undone. */
-  saveDraft: (path: string) => Promise<boolean>;
+  /** Saves what the user changed, or the new rule. It gives the path of the rule if core took it. It can be undone. */
+  saveDraft: (path: string) => Promise<string | undefined>;
   /** Forgets what the user changed. */
   dropDraft: (path: string) => void;
   /** Leaves the steps of a rule as they are, so that those of its starting rule aren't offered again. */
@@ -2142,12 +2158,26 @@ export function createSession(page: Document, browser: Browser): Session {
   /** Whether another device deleted the rule that the user is changing. */
   function isDeleted({ account, was }: Draft): boolean {
     const seen = rules.of(account);
-    return seen.state === "shown" && !everyRule(seen.rules.lists).some(({ id }) => id === was.id);
+    return (
+      was !== undefined &&
+      seen.state === "shown" &&
+      !everyRule(seen.rules.lists).some(({ id }) => id === was.id)
+    );
   }
 
   function editRule(account: string, rule: Rule): void {
     drafts.set(rulesPath({ at: { account, rule: rule.id } }), openDraft(account, rule));
     redraw();
+  }
+
+  function newRule(...[account, when, place, content]: Parameters<Session["newRule"]>): boolean {
+    const path = newRulePath(account);
+    if (drafts.has(path)) {
+      return false;
+    }
+    drafts.set(path, newDraft(account, when, place, content));
+    redraw();
+    return true;
   }
 
   /** What is on its way to core stays as it was sent. */
@@ -2164,45 +2194,64 @@ export function createSession(page: Document, browser: Browser): Session {
     redraw();
   }
 
-  async function saveDraft(path: string): Promise<boolean> {
+  async function saveDraft(path: string): Promise<string | undefined> {
     const draft = drafts.get(path);
     if (!draft || draft.isSaving) {
-      return false;
+      return undefined;
     }
-    if (!isChanged(draft)) {
+    if (draft.was && !isChanged(draft)) {
       dropDraft(path);
-      return true;
+      return path;
     }
     const turn = turns.screen;
-    const { account, was } = draft;
-    const wanted = changesOf(draft);
     const sent = { ...draft, isSaving: true, problem: undefined };
     drafts.set(path, sent);
     dismiss();
-    const no = await rules.edit(account, was, wanted);
+    const answer = await sendDraft(draft);
     if (turn !== turns.screen || drafts.get(path) !== sent) {
-      return false;
+      return undefined;
     }
-    if (no) {
+    if ("why" in answer) {
       const isLost = isDeleted(draft);
-      drafts.set(path, withRefusals(draft, no.why, no.mistakes));
+      drafts.set(path, withRefusals(draft, answer.why, answer.mistakes));
       if (isLost) {
         drafts.delete(path);
       }
       // The editor says it too, if it is there.
       if (isLost || screen.name !== "loggedIn" || !screen.rules) {
-        tell(no.why);
+        tell(answer.why);
       }
       redraw();
-      return false;
+      return undefined;
     }
     drafts.delete(path);
-    const name = wanted.name ?? was.name;
-    await doToRule(
-      { says: `Saved the rule “${name}”`, undo: () => unsave(account, was, wanted) },
-      () => Promise.resolve(undefined),
+    await doToRule({ says: `Saved the rule “${answer.name}”`, undo: answer.undo }, () =>
+      Promise.resolve(undefined),
     );
-    return true;
+    return rulesPath({ at: { account: draft.account, rule: answer.id } });
+  }
+
+  /** Has core save what the user wrote. It gives the rule's ID, and what takes it back. */
+  async function sendDraft(
+    draft: Draft,
+  ): Promise<Refused | { id: string; name: string; undo: () => Promise<void> }> {
+    const { account, was, when, place = { above: [], below: [] } } = draft;
+    if (was) {
+      const wanted = changesOf(draft);
+      const no = await rules.edit(account, was, wanted);
+      const { name = was.name } = wanted;
+      return no ?? { id: was.id, name, undo: () => unsave(account, was, wanted) };
+    }
+    const answer = await rules.make(account, { ...contentOf(draft), when }, place);
+    if ("why" in answer) {
+      return answer;
+    }
+    const { made } = answer;
+    const takeOut = () =>
+      doToRule({ says: `Took out the rule “${made.name}” again` }, () =>
+        rules.unmake(account, made),
+      );
+    return { id: made.id, name: made.name, undo: takeOut };
   }
 
   /** Gives a rule back only what the user had changed in it. */
@@ -2534,6 +2583,7 @@ export function createSession(page: Document, browser: Browser): Session {
     takeSteps,
     keepSteps,
     editRule,
+    newRule,
     changeDraft,
     saveDraft,
     dropDraft,
