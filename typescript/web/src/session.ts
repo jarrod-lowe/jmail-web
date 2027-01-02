@@ -1,4 +1,5 @@
 import {
+  CONTACTS,
   type RulesAddress,
   rulesAt,
   rulesPath,
@@ -27,11 +28,13 @@ import {
   type AccountRules,
   type Body,
   Busy,
+  type Contact,
   type Core,
   type DefaultRule,
   type LabelName,
   Limited,
   type Message,
+  type NewContact,
   NoAccount,
   NotThere,
   openCore,
@@ -45,6 +48,15 @@ import {
   Unsure,
   Wrong,
 } from "./core";
+import {
+  type Answer,
+  changesIn,
+  type ContactsSeen,
+  type Draft as ContactDraft,
+  type Mistakes,
+  openContacts,
+  titleOf,
+} from "./contacts";
 import { changesOf, type Draft, isChanged, openDraft, refused as withRefusals } from "./draft";
 import { dayOf, longDay, momentOf, soonest, type Zone } from "./days";
 import { searchesIn, threadEntry, threadFrom } from "./entry";
@@ -108,6 +120,8 @@ export interface Listed {
   older: Older;
   /** Core is asked for them only for their page. */
   rules: RulesSeen;
+  /** The same of these. */
+  contacts: ContactsSeen;
   /** What to say of the threads if the list is Sweep, as only a few of them show at a time. */
   batch?: BatchNow | undefined;
   /** What became of the search in this account, if the list is that of a search. */
@@ -167,6 +181,8 @@ export interface LoggedIn {
   thread: OpenThread | undefined;
   /** The page of the rules, if it shows in place of the list. */
   rules: RulesAddress | undefined;
+  /** The page of the contacts shows in place of the list. */
+  isContacts: boolean;
   /** What core calls all that a rule is made of, for that page. */
   ruleNames: RuleNames;
   /** The rules that the user is changing and hasn't saved, by their paths. */
@@ -337,6 +353,13 @@ export interface Session {
   dropDraft: (path: string) => void;
   /** Leaves the steps of a rule as they are, so that those of its starting rule aren't offered again. */
   keepSteps: (account: string, rule: Rule, now: DefaultRule) => Promise<void>;
+  /**
+   * Adds a contact, or gives one what the user changed in it, and waits for core. It gives what is wrong, or what says
+   * that it was done, with a way to undo that. That is for once the dialog is gone, as nobody hears what is behind it.
+   */
+  saveContact: (account: string, was: ContactDraft, now: NewContact) => Promise<SavedContact>;
+  /** Deletes a contact. It can be undone. */
+  deleteContact: (account: string, contact: Contact) => Promise<void>;
   /** Says what the user asked for and didn't happen. */
   tell: (says: string) => void;
   /** Takes back what the user did last. */
@@ -348,6 +371,9 @@ export interface Session {
   logIn: () => Promise<void>;
   logOut: () => Promise<void>;
 }
+
+/** What became of saving a contact. `id` is that of the contact then. */
+export type SavedContact = { mistakes: Mistakes } | { id: string | undefined; say: () => void };
 
 /** How long the page may hear nothing of changes before it says so. Most breaks are over sooner. */
 const PATIENCE = 60_000;
@@ -400,6 +426,11 @@ export function createSession(page: Document, browser: Browser): Session {
     redraw,
     (error) => endIfRefused(error, turns.screen),
   );
+  const contacts = openContacts(
+    () => jmail?.core,
+    redraw,
+    (error) => endIfRefused(error, turns.screen),
+  );
   const entries = searchesIn(() => browser.sessionStorage);
   const startingDot = openStartingDot(browser.localStorage);
   /** The last change to the labels of each account, as they go to core one after the other. */
@@ -426,6 +457,7 @@ export function createSession(page: Document, browser: Browser): Session {
       batches.clear();
       labels.clear();
       rules.clear();
+      contacts.clear();
       entries.forget();
       drafts.clear();
       startingDot.clear();
@@ -481,6 +513,7 @@ export function createSession(page: Document, browser: Browser): Session {
           found,
           older: next.older[id],
           rules: rules.of(id),
+          contacts: contacts.of(id),
         };
       }),
       opened: thread?.state === "shown" ? asOpened(thread) : undefined,
@@ -807,6 +840,7 @@ export function createSession(page: Document, browser: Browser): Session {
           onLabels: undefined,
           thread: undefined,
           rules: undefined,
+          isContacts: false,
           ruleNames: "loading",
           drafts: new Map(),
           starting: "loading",
@@ -1018,7 +1052,7 @@ export function createSession(page: Document, browser: Browser): Session {
     }
     const { core } = jmail;
     const { list, thread, search: shown } = screen;
-    const isBehind = thread !== undefined || screen.rules !== undefined;
+    const isBehind = thread !== undefined || screen.rules !== undefined || screen.isContacts;
     const wasThere = isThere(list);
     const { show, fail } = beginPart("again");
     const getSweep = async () => {
@@ -1108,6 +1142,9 @@ export function createSession(page: Document, browser: Browser): Session {
   /** Core says that these threads changed, or with none, that any may have. */
   function changed(threads: string[]): void {
     pace.changed();
+    if (threads.length === 0 && visible()) {
+      void getContacts();
+    }
     const thread = screen.name === "loggedIn" && screen.thread;
     if (thread && (threads.length === 0 || threads.includes(thread.thread))) {
       threadPace.changed();
@@ -1122,6 +1159,14 @@ export function createSession(page: Document, browser: Browser): Session {
       threadPace.look();
     }
     void getRules();
+    void getContacts();
+  }
+
+  /** Gets the contacts of every account, if their page shows. */
+  async function getContacts(): Promise<void> {
+    if (screen.name === "loggedIn" && screen.isContacts) {
+      await Promise.all(screen.given.map(({ id }) => contacts.load(id)));
+    }
   }
 
   /** Gets the rules and the names in them, if their page shows. Core doesn't say when they change. */
@@ -1188,8 +1233,18 @@ export function createSession(page: Document, browser: Browser): Session {
     const rulesPage = rulesAt(pathname);
     if (rulesPage) {
       const from = threadAt(String(browser.history.state));
-      show({ thread: undefined, rules: { ...rulesPage, ...(from && { from }) } });
+      show({
+        thread: undefined,
+        rules: { ...rulesPage, ...(from && { from }) },
+        isContacts: false,
+      });
       await getRules();
+      return;
+    }
+    const isContacts = pathname === CONTACTS;
+    if (isContacts) {
+      show({ thread: undefined, rules: undefined, isContacts });
+      await getContacts();
       return;
     }
     const list = (at ? cameFrom.list : listAt(pathname)) ?? SWEEP;
@@ -1207,14 +1262,22 @@ export function createSession(page: Document, browser: Browser): Session {
         found: Object.fromEntries(accounts.map((id) => [id, {}])),
       };
       const searches = new Map(screen.searches).set(key, now);
-      show({ thread: undefined, rules: undefined, list, waiting, sought: wanted, searches });
+      show({
+        thread: undefined,
+        rules: undefined,
+        isContacts,
+        list,
+        waiting,
+        sought: wanted,
+        searches,
+      });
       if (!had) {
         await lookFor(core, wanted, accounts);
       }
       return;
     }
     if (!at) {
-      show({ thread: undefined, rules: undefined, list, waiting });
+      show({ thread: undefined, rules: undefined, isContacts, list, waiting });
       // Sweep comes with the accounts, so it is here already.
       if (list !== SWEEP) {
         try {
@@ -1229,6 +1292,7 @@ export function createSession(page: Document, browser: Browser): Session {
     show({
       thread: { ...at, state: "loading" },
       rules: undefined,
+      isContacts,
       list,
       waiting,
       problem: undefined,
@@ -2221,6 +2285,123 @@ export function createSession(page: Document, browser: Browser): Session {
       rules.keepMine(account, rule, now),
     );
 
+  async function saveContact(
+    account: string,
+    was: ContactDraft,
+    now: NewContact,
+  ): Promise<SavedContact> {
+    const turn = turns.screen;
+    const { id } = was;
+    const change = changesIn(was, now);
+    if (id !== undefined && !change) {
+      return { id, say: () => undefined };
+    }
+    dismiss();
+    const answer = await (id !== undefined && change
+      ? contacts.change(account, id, change)
+      : contacts.create(account, now));
+    if ("mistakes" in answer) {
+      return answer;
+    }
+    const contact = { ...now, labels: now.labels ?? [], ...answer.contact };
+    const name = titleOf(contact);
+    /** What it had. Core takes a deleted label only if the contact has it still. */
+    const before = () => ({
+      ...(change?.name !== undefined && { name: was.name ?? "" }),
+      ...(change?.addresses && { addresses: was.addresses }),
+      ...(change?.labels && { labels: labelsThere(account, was.labels, contact.labels) }),
+    });
+    const line =
+      id === undefined
+        ? {
+            says: `Added “${name}” to your contacts`,
+            undo: () =>
+              doToContact(
+                `Took “${name}” out of your contacts again`,
+                `“${name}” is still in your contacts.`,
+                () => contacts.remove(account, contact.id ?? ""),
+              ),
+          }
+        : {
+            says: `Saved “${name}”`,
+            undo: () =>
+              doToContact(`Changed “${titleOf(was)}” back`, `“${name}” wasn’t changed back.`, () =>
+                contacts.change(account, id, before()),
+              ),
+          };
+    return {
+      id: contact.id,
+      say: () => {
+        if (turn === turns.screen) {
+          void sayAndDo(line, async () => ({}));
+        }
+      },
+    };
+  }
+
+  /** Those of these labels that core lets a contact have, which has `had` already. */
+  function labelsThere(account: string, ids: string[], had: string[] = []): string[] {
+    const there = new Set([...labelsOf(account).map(({ id }) => id), ...had]);
+    return ids.filter((id) => there.has(id));
+  }
+
+  /** Does something to a contact and says so, or what didn't happen and why. */
+  const doToContact = async (says: string, notDone: string, send: () => Promise<Answer>) => {
+    await sayAndDo(
+      { says },
+      async () => whyNot(await send()),
+      (why) => `${notDone} ${why}`,
+    );
+  };
+
+  async function deleteContact(account: string, contact: Contact): Promise<void> {
+    let isUndone = false;
+    const deleting = contacts.remove(account, contact.id);
+    const line = {
+      says: saysContactDeleted(contact),
+      undo: () => {
+        isUndone = true;
+        return restoreContact(account, contact, deleting);
+      },
+    };
+    await sayAndDo(
+      line,
+      // If it is to come back anyway, nobody has to know that it never went.
+      async () => {
+        const why = whyNot(await deleting);
+        return isUndone ? {} : why;
+      },
+      (why) => `“${titleOf(contact)}” wasn’t deleted. ${why}`,
+    );
+  }
+
+  /** Adds a contact again, and core gives it another ID. `deleting` has it as it was, as another device can have changed it. */
+  async function restoreContact(
+    account: string,
+    contact: Contact,
+    deleting: Promise<Answer>,
+  ): Promise<void> {
+    const turn = turns.screen;
+    const name = titleOf(contact);
+    let isBack = false;
+    await doToContact(`Brought back “${name}”`, `“${name}” wasn’t brought back.`, async () => {
+      const gone = await deleting;
+      const was = ("contact" in gone && gone.contact) || contact;
+      const answer = await contacts.putBack(account, {
+        ...was,
+        labels: labelsThere(account, was.labels),
+      });
+      isBack = "contact" in answer;
+      return answer;
+    });
+    if (!isBack && turn === turns.screen && screen.name === "loggedIn" && !screen.done) {
+      // Nothing else has it any more, so the user can try again, unless they have done something else since.
+      const tryAgain = () => restoreContact(account, contact, deleting);
+      const says = saysContactDeleted(contact);
+      put({ ...screen, done: { says, nth: changes.tick(), undo: tryAgain } });
+    }
+  }
+
   async function doToRule(
     line: Omit<Done, "nth">,
     send: () => Promise<string | undefined>,
@@ -2537,6 +2718,8 @@ export function createSession(page: Document, browser: Browser): Session {
     changeDraft,
     saveDraft,
     dropDraft,
+    saveContact,
+    deleteContact,
     tell,
     undo,
     forget,
@@ -2556,6 +2739,12 @@ const named =
     says: says(done, isOne ? "" : ` ${done.length}`),
     ...(isOne && done[0] && { subject: done[0].shown.subject }),
   });
+
+const saysContactDeleted = (contact: Contact) => `Deleted “${titleOf(contact)}” from your contacts`;
+
+/** Why core didn't do something to a contact, if so. */
+const whyNot = (answer: Answer): { why?: string } =>
+  "mistakes" in answer ? { why: Object.values(answer.mistakes).join(" ") } : {};
 
 const everyRule = (lists: AccountRules["lists"]) => lists.flatMap(({ rules }) => rules);
 

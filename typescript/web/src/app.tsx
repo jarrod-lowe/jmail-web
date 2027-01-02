@@ -8,8 +8,9 @@ import {
   useSyncExternalStore,
 } from "react";
 import { flushSync } from "react-dom";
-import { rulesPath, threadPath } from "./address";
+import { CONTACTS, rulesPath, threadPath } from "./address";
 import { MailBand } from "./band";
+import { ContactsPage } from "./contact";
 import { isChanged } from "./draft";
 import { dayOn, PickDay } from "./day";
 import { NO_FILTERS } from "./filters";
@@ -91,8 +92,19 @@ function Mail({
 }) {
   const [leftOf] = useState(keepLeft);
   const [notices, setNotices] = useState<HTMLElement | null>(null);
-  const { accounts, thread, rules, list, places, done, refreshing, opened, unread, onLabels } =
-    screen;
+  const {
+    accounts,
+    thread,
+    rules,
+    isContacts,
+    list,
+    places,
+    done,
+    refreshing,
+    opened,
+    unread,
+    onLabels,
+  } = screen;
   const { id: listId } = list;
   /** Each search is a list of its own, which starts from its top. */
   const listKey = screen.search ? `${listId}/${screen.search.nth}` : listId;
@@ -105,8 +117,14 @@ function Mail({
     account: string;
     on: string;
   }>();
-  const page = thread ? threadPath(thread) : rules ? rulesPath(rules) : listId;
-  const isList = !thread && !rules;
+  const page = thread
+    ? threadPath(thread)
+    : rules
+      ? rulesPath(rules)
+      : isContacts
+        ? CONTACTS
+        : listId;
+  const isList = !thread && !rules && !isContacts;
   /** The side that the page came from: all others are to the right of the lists, which are in one spot. */
   const [came, setCame] = useState<{ page: string; isList: boolean; side?: Side }>({
     page,
@@ -179,7 +197,8 @@ function Mail({
   return (
     <>
       <MailBand
-        list={rules ? undefined : list}
+        list={rules || isContacts ? undefined : list}
+        page={page}
         waiting={screen.waiting}
         isList={isList}
         counts={accounts.flatMap(({ counts }) => counts)}
@@ -248,6 +267,18 @@ function Mail({
           names={screen.ruleNames}
           drafts={screen.drafts}
           starting={screen.starting}
+          session={session}
+          onAgain={refresh}
+        />
+      ) : isContacts ? (
+        <ContactsPage
+          side={came.side}
+          back={{
+            path: list.path,
+            name: listName(list, all),
+            onPress: () => session.go(list.path),
+          }}
+          accounts={accounts}
           session={session}
           onAgain={refresh}
         />

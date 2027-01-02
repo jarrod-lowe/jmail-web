@@ -57,6 +57,7 @@ const page = (threads: Thread[], batch?: BatchNow) => (
         older: undefined,
         batch,
         rules: { state: "loading" },
+        contacts: { state: "loading" },
       },
     ]}
     now={new Date()}

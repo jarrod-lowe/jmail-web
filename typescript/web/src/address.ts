@@ -14,6 +14,9 @@ export function threadAt(path: string): ThreadAddress | undefined {
   return account !== undefined && thread !== undefined ? { account, thread } : undefined;
 }
 
+/** The page of the contacts. Which of them is open is in no address, as the browser keeps a history of them. */
+export const CONTACTS = "/contacts";
+
 /** A rule of an account. */
 export interface RuleAddress {
   account: string;

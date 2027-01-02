@@ -2054,8 +2054,8 @@ dialog input::placeholder,
   font-size: var(--small);
 }
 
-/* The page of the rules. Each is a card, which opens to its steps. */
-.rules .back {
+/* The page of the rules, each of which is a card that opens to its steps, and that of the contacts. */
+:is(.rules, .contacts) .back {
   display: inline-flex;
   align-items: center;
   gap: var(--space-tiny);
@@ -2067,22 +2067,22 @@ dialog input::placeholder,
   text-decoration: none;
 }
 
-.rules .back svg {
+:is(.rules, .contacts) .back svg {
   width: var(--icon-small);
   height: var(--icon-small);
 }
 
-.rules .of {
+:is(.rules, .contacts) .of {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   gap: var(--space-large);
 }
 
-.rules section {
+:is(.rules, .contacts) section {
   gap: var(--space-small);
 }
 
-.rules :is(h3, h4, h5) {
+:is(.rules, .contacts) :is(h3, h4, h5) {
   margin: 0;
   font-size: inherit;
 }
@@ -2092,7 +2092,7 @@ dialog input::placeholder,
   font-weight: var(--weight-strong);
 }
 
-.rules h3 {
+:is(.rules, .contacts) h3 {
   font-size: var(--subject);
 }
 
@@ -2541,6 +2541,104 @@ dialog input::placeholder,
 .after ol {
   background: none;
   box-shadow: inset 0 0 0 var(--hairline) var(--edge);
+}
+
+/* The contacts of a list are on one card. */
+.people {
+  gap: 0;
+  border-radius: var(--radius);
+  background: var(--card);
+  box-shadow: var(--lift);
+}
+
+.people li + li {
+  border-top: var(--hairline) solid var(--quiet-fill);
+}
+
+.people .open {
+  display: grid;
+  grid-template-columns: var(--mark) minmax(0, 1fr) fit-content(45%);
+  align-items: center;
+  gap: var(--space-row);
+  width: 100%;
+  padding: var(--space-row) var(--space);
+  border-radius: var(--radius);
+  background: none;
+  color: inherit;
+  text-align: start;
+}
+
+.people .mark {
+  grid-row: 1;
+}
+
+.chips {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: end;
+  gap: var(--space-hair);
+  min-width: 0;
+  color: var(--quiet-ink);
+  font-size: var(--label);
+}
+
+/* The dialog for one of them. */
+.contact {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space);
+}
+
+.contact fieldset {
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.contact legend {
+  margin-bottom: var(--space-hair);
+  padding: 0;
+  font-size: var(--small);
+  font-weight: var(--weight-strong);
+}
+
+.contact ul {
+  gap: 0;
+}
+
+.contact li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-small);
+  border-bottom: var(--hairline) solid var(--quiet-fill);
+  overflow-wrap: anywhere;
+}
+
+.contact li bdi {
+  min-width: 0;
+}
+
+.contact li button {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: var(--touch);
+  padding: 0;
+  border-radius: var(--radius-inner);
+  background: none;
+  color: var(--quiet-ink);
+}
+
+.contact li svg {
+  width: var(--icon-small);
+  height: var(--icon-small);
+}
+
+.contact [aria-invalid="true"] {
+  border-color: var(--new);
 }
 
 @media (min-width: 67.5rem) {
