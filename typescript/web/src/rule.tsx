@@ -8,10 +8,10 @@ import {
   useRef,
   useState,
 } from "react";
-import { newRulePath, type RuleAddress, rulesPath } from "./address";
+import { isNewRule, newRulePath, type RuleAddress, rulesPath } from "./address";
 import type { DefaultRule, Rule } from "./core";
 import { type Draft, isChanged } from "./draft";
-import { Editor } from "./edit";
+import { Editor, inStep } from "./edit";
 import { Icon } from "./icons";
 import { type Choice, type Known, StepsOf } from "./offer";
 import { Button, Failed, Link, Ways } from "./parts";
@@ -70,14 +70,20 @@ export function RulesPage({
 }) {
   const main = useRef<HTMLElement>(null);
   const heading = useRef<HTMLHeadingElement>(null);
-  const first = at && rulesPath({ at });
+  const wanted = at && rulesPath({ at });
+  /** A new rule that isn't there any more was saved or cancelled, or went with the tab, so nothing is wrong. */
+  const first = at && isNewRule(at) && !drafts.has(wanted ?? "") ? undefined : wanted;
   /** The paths of the rules that are open. */
   const [open, setOpen] = useState<ReadonlySet<string>>(
     new Set([...(first === undefined ? [] : [first]), ...drafts.keys()]),
   );
-  const [next, setNext] = useState<Next | undefined>(
-    first === undefined ? undefined : { path: first, what: ".open" },
-  );
+  const [next, setNext] = useState<Next | undefined>(() => {
+    const openStep = first === undefined ? undefined : drafts.get(first)?.open;
+    // In a new rule that is the next thing to fill in. Another starts at its name.
+    const isInStep = at && isNewRule(at) && openStep !== undefined;
+    const what = isInStep ? inStep(openStep) : ".open";
+    return first === undefined ? undefined : { path: first, what };
+  });
   /** What a screen reader says. */
   const [said, setSaid] = useState("");
   const isIn = (path: string) =>
@@ -112,6 +118,7 @@ export function RulesPage({
     // It can also be one that the user has deleted just now.
     next?.path === first &&
     accounts.every(({ id, rules }) => id !== at.account || rules.state === "shown") &&
+    !isNewRule(at) &&
     !isIn(first);
   const toggle = (path: string) => {
     const now = new Set(open);
@@ -175,7 +182,7 @@ export function RulesPage({
         typeof names === "object" && (
           <Editor
             draft={draft}
-            given={{ names, labels, when: draft.when }}
+            given={{ names, labels, when: draft.when, thread: draft.thread }}
             place={place}
             onChange={(become) => session.changeDraft(path, become)}
             onSave={() => void save(path)}

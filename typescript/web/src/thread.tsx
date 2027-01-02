@@ -57,6 +57,7 @@ export function ThreadPage({
   onTrust,
   onUnread,
   onMark,
+  onRule,
   onMove,
 }: {
   open: OpenThread;
@@ -94,6 +95,8 @@ export function ThreadPage({
   onTrust: Session["trust"];
   onUnread: () => void;
   onMark: OnMark;
+  /** The user wants to make a rule from a message. */
+  onRule: (message: Message) => void;
   onMove: (place: string) => void;
 }) {
   const heading = useRef<HTMLHeadingElement>(null);
@@ -193,6 +196,7 @@ export function ThreadPage({
                 onOlder={onOlder}
                 onTrust={onTrust}
                 onMark={onMark}
+                onRule={onRule}
               />
             </>
           )}
@@ -236,6 +240,7 @@ function Messages({
   onOlder,
   onTrust,
   onMark,
+  onRule,
 }: {
   topRef: RefObject<number>;
   account: string;
@@ -251,6 +256,8 @@ function Messages({
   onOlder: () => void;
   onTrust: Session["trust"];
   onMark: OnMark;
+  /** The user wants to make a rule from a message. */
+  onRule: (message: Message) => void;
 }) {
   const [newest] = messages;
   const isOpen = (message: Message) =>
@@ -378,6 +385,7 @@ function Messages({
             onLinks={onLinks}
             onTrust={onTrust}
             onMark={onMark}
+            onRule={onRule}
             onShown={isNew || above > 0 ? stay : settle}
           />
         ))}
@@ -411,6 +419,7 @@ function Card({
   onLinks,
   onTrust,
   onMark,
+  onRule,
   onShown,
 }: {
   ref: Ref<HTMLElement>;
@@ -423,6 +432,8 @@ function Card({
   onLinks: Session["links"];
   onTrust: Session["trust"];
   onMark: OnMark;
+  /** The user wants to make a rule from a message. */
+  onRule: (message: Message) => void;
   onShown: () => void;
 }) {
   const [open, setOpen] = useState(startsOpen);
@@ -464,9 +475,14 @@ function Card({
         <>
           <Addresses message={message} from={senders.map(({ value }) => value)}>
             {message.direction === "in" && (
-              <Button onPress={() => onMark(message, unread)} quiet>
-                {unread ? "Mark read" : "Mark unread"}
-              </Button>
+              <div className="acts">
+                <Button onPress={() => onRule(message)} quiet>
+                  Make a rule
+                </Button>
+                <Button onPress={() => onMark(message, unread)} quiet>
+                  {unread ? "Mark read" : "Mark unread"}
+                </Button>
+              </div>
             )}
           </Addresses>
           {message.suspect && (
@@ -506,7 +522,7 @@ function Card({
   );
 }
 
-/** Whose address it is from, and who it went to, with a button beside them. */
+/** Whose address it is from, and who it went to, with buttons beside them. */
 function Addresses({
   message,
   from,
