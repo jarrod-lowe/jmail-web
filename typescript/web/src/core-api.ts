@@ -1,5 +1,5 @@
 // Made by openapi-typescript 7.13.0 from api/openapi.yaml in jmail-core, at commit
-// 359894f4d4815469173cb4c2cda3acdf220d6314.
+// 667b1f153d7b08b61d9245ee88392b99e9ef1fa6.
 // docs/ARCHITECTURE.md says how to make it again.
 
 /**
@@ -112,8 +112,8 @@ export interface paths {
     /**
      * Lists what a rule can be made of, with names in one language
      * @description This is for an editor of rules, which needs no lists of its own. It has the events, modules, actions, comparisons and kinds
-     *     of value, and core checks a rule with the same lists when it is saved. It is the same for everyone, and only a release
-     *     changes it. Names come in the language that is asked for, and are filled as those of `words` are.
+     *     of value, and core checks a rule with the same lists when it is saved. It is the same for everyone. A release
+     *     changes it, and so does a type of message that registers with other values of its own. Names come in the language that is asked for, and are filled as those of `words` are.
      *
      *     A client may keep the reply, and has to ask whether it is still current before each use. A request with the `ETag` of the
      *     reply that it has, in `If-None-Match`, gets a 304 if so. A browser does that by itself. Startup gives the `version` too.
@@ -246,16 +246,26 @@ export interface paths {
     get?: never;
     put?: never;
     /**
-     * Moves threads, marks them read or unread, puts labels on them, and puts them off until a day
+     * Moves threads, marks them read or unread, puts labels on them, and puts them off until a time
      * @description Each thread has at least one of `place`, to move it there, `read`, `putOn`, `takeOff`, `timer`, and `clearTimer` that is
      *     true. The reply gives each one as it is now, which may not be as asked.
      *
      *     A thread is in one place at a time. To undo a move, move it back to where it was, which is `from` in its new place's
-     *     label, with the `timer` that it had. A thread that is in the place already stays there.
+     *     label, with the `timer` that it had, and with `read` as false if it was unread. A thread that is in the place already stays
+     *     there.
      *
-     *     A thread in any place can have a timer, which is a day. Moving a thread to another place clears its timer, whoever moves
-     *     it, unless the same change sets one. A new message clears it only if a rule then moves the thread. A thread can't be moved
-     *     to `day` without a timer. Nothing happens yet when the day comes.
+     *     When a thread's place has changed, whoever changed it, the account's rules for the event `thread.moved` run on it once, as
+     *     part of the same change. So the reply has what they did. An account's first rules mark a thread read that a person
+     *     moves to `archive`. If the change has `read`, no rule marks the thread.
+     *
+     *     A thread in any place can have a timer, which is a time and some values. Moving a thread to another place clears its timer,
+     *     whoever moves it, unless the same change sets one. A new message clears it only if a rule then moves the thread. A rule can
+     *     set one too, in place of the one that there is. But none that runs as the thread has moved replaces one that came with the
+     *     move. This call can't move a thread to `day` without a timer.
+     *
+     *     When the time comes, or up to an hour or so later, the account's rules for the event `time.comes` run on the thread once,
+     *     and its timer is gone. They can read its `values`, which mean nothing to core. An account's first rules move the thread to
+     *     the place whose ID is the value `next`, if it has one. If no rule moves it, it stays where it is, without a timer.
      *
      *     A thread is unread if any message that came in to it is. Marking it read marks every message that the client had, as
      *     `arrived` says, and those that came later stay as they are. So the thread stays unread if one of them is. Marking it
@@ -320,6 +330,49 @@ export interface paths {
      *     other changes kept getting in the way, and nothing was changed: try again.
      */
     post: operations["modifyMessages"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/v1/accounts/{acct}/search": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        /**
+         * @description The ID of the account that the call is for
+         * @example madeup1
+         */
+        acct: components["parameters"]["Account"];
+      };
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Finds threads by the words in their messages, and by what those mean
+     * @description Gives up to 50, the best first, and there is no next page: to find others, look for something else. Threads in trash or
+     *     spam are left out.
+     *
+     *     With `filters`, a message has to fit all of them to be found. The text can be left out if they name a sender. Then the
+     *     threads with messages from that sender are listed, those with the newest such message first. Messages from before core
+     *     kept a list for each address aren't there.
+     *
+     *     If the text has a code, an address or something in double quotes, the words count for more. A phrase in quotes isn't
+     *     always found as a whole.
+     *
+     *     By meaning, there is always something that is nearest, however far off it is. So a search can have results when nothing
+     *     fits, and `foundBy` says which of them don't have the words.
+     *
+     *     A new message can be found a little after it is stored, mostly within seconds. An account with no messages has no
+     *     results, and one that isn't the caller's gets a 404. What was looked for isn't kept.
+     *
+     *     Each person can search each account 200 times in a clock hour, in UTC. After that they get a 429 with the kind
+     *     `rateLimited`, and `Retry-After` says when the next hour starts. A 400 or a 404 doesn't count.
+     */
+    post: operations["search"];
     delete?: never;
     options?: never;
     head?: never;
@@ -539,6 +592,126 @@ export interface paths {
      *     try again.
      */
     patch: operations["changeRule"];
+    trace?: never;
+  };
+  "/v1/accounts/{acct}/contacts": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        /**
+         * @description The ID of the account that the call is for
+         * @example madeup1
+         */
+        acct: components["parameters"]["Account"];
+      };
+      cookie?: never;
+    };
+    /**
+     * Lists the contacts that somebody added to the account
+     * @description Gives all of them, in the order of their names, or of their first address if they have none. Capital letters make no
+     *     difference to that. Whoever only sent mail to the account isn't here. An account that isn't the caller's gets a 404.
+     */
+    get: operations["listContacts"];
+    put?: never;
+    /**
+     * Adds a contact
+     * @description A contact is a person, a shop or anything else with an address. Each address belongs to at most one contact of the
+     *     account. Two contacts can have the same name.
+     *
+     *     An address can be a whole domain, such as `@shop.example`. It is then for every address of that domain, and of those
+     *     under it, that no closer address of a contact fits. Core refuses only what isn't correctly written, so an app may want to
+     *     warn about a domain that strangers share, such as that of a big mail provider.
+     *
+     *     For 24 hours, a repeat with the same `Idempotency-Key` adds no other contact, and gives the one that was made, as it is
+     *     then. If that was deleted since, it gets a 404. After an error in the 500s, or no answer, the contact may have been made:
+     *     send it again with the same key.
+     *
+     *     A 400 names each thing that is wrong, such as `/addresses/0` or `/labels/2`. A 409 that names `/addresses/0` means that
+     *     another contact has that address, and `contact` is its ID. One that names `Idempotency-Key` means that the key was used for
+     *     another request. A 409 with the kind `conflict` and no `fields` means that other changes kept getting in the way, and
+     *     nothing was changed: try again. A 409 with the kind `overQuota` means that the account can't have more: it has 1,000
+     *     contacts, or they have 2,500 addresses in all. An account that isn't the caller's gets a 404.
+     */
+    post: operations["createContact"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  "/v1/accounts/{acct}/contacts/{contact}": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        /**
+         * @description The ID of the account that the call is for
+         * @example madeup1
+         */
+        acct: components["parameters"]["Account"];
+        /**
+         * @description The ID of a contact
+         * @example ct_mfrggzdfmztwq2lknnwg23tpob
+         */
+        contact: components["parameters"]["Contact"];
+      };
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    post?: never;
+    /**
+     * Deletes a contact for good
+     * @description Nothing keeps it, so the answer has all of it. To add it again, send that to createContact without `id`, and
+     *     without any label that is deleted. It then gets another ID. Mail that is here already stays as it is.
+     *
+     *     A contact that isn't there gets a 404, and so does a repeat, and an account that isn't the caller's. A 409 means that other
+     *     changes kept getting in the way, and nothing was changed: try again.
+     */
+    delete: operations["deleteContact"];
+    options?: never;
+    head?: never;
+    /**
+     * Changes a contact
+     * @description What isn't given stays as it is. `addresses` and `labels` are whole new lists, so send what is to stay too. That goes for
+     *     a label that the client doesn't know, as it may be a deleted one, which comes back if it is restored. A repeat changes
+     *     nothing. Mail that is here already stays as it is.
+     *
+     *     The 400s and 409s are as for createContact. A contact that isn't there gets a 404, and so does an account that isn't the
+     *     caller's.
+     */
+    patch: operations["changeContact"];
+    trace?: never;
+  };
+  "/v1/accounts/{acct}/contacts:find": {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        /**
+         * @description The ID of the account that the call is for
+         * @example madeup1
+         */
+        acct: components["parameters"]["Account"];
+      };
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Finds the contact that an address belongs to
+     * @description The closest match is the one that counts: a contact with that very address, then one with its domain, such as
+     *     `@mail.shop.example`, and then one with each domain above that, such as `@shop.example`. If no contact fits, the answer has
+     *     no `contact`, and that isn't an error. An account that isn't the caller's gets a 404.
+     *
+     *     It changes nothing. It is a POST so that no address is in a URL, as those are logged on the way.
+     */
+    post: operations["findContact"];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
     trace?: never;
   };
   "/v1/accounts/{acct}/files:link": {
@@ -832,9 +1005,10 @@ export interface components {
        *
        *     Listen to each account's `liveChannel`, as startup gives it. Each message is `{"threads":["<id>"]}`, with the IDs
        *     of the threads that changed and nothing else, so fetch those again. If it names none, something else that startup
-       *     gives changed, such as the account's labels, so ask for that again. More fields may come. A message can be lost,
-       *     come twice or come out of order. So fetch what you show each time that you have connected and listen, and again
-       *     after a while without a connection. AWS ends a connection after 24 hours at most. Close it when the person logs out
+       *     gives changed, such as the account's labels, or its contacts did, so ask for those again. More fields may come. A
+       *     message can be lost, come twice or come out of order. So fetch what you show each time that you have connected and
+       *     listen, and again after a while without a connection. AWS ends a connection after 24 hours at most. Close it when the
+       *     person logs out
        * @example {
        *       "url": "wss://live.madeup.example/event/realtime",
        *       "host": "events.madeup.example"
@@ -902,6 +1076,8 @@ export interface components {
        *         "id": "madeup1",
        *         "name": "Made up",
        *         "language": "en",
+       *         "timeZone": "Pacific/Auckland",
+       *         "dayStartsAt": 7,
        *         "liveChannel": "/madeup-live/changes/madeup1",
        *         "counts": [
        *           {
@@ -978,19 +1154,33 @@ export interface components {
        */
       name: string;
     };
-    /** @description When a thread is to come back, and where to. Nothing brings one back yet */
+    /** @description When the account's rules for the event `time.comes` are to run on a thread, and what whoever set it left for them */
     Timer: {
       /**
-       * Format: date
-       * @description The day, in the account's time zone. It may have passed
-       * @example 2027-01-08
+       * Format: date-time
+       * @description The time, in UTC. It may have passed
+       * @example 2027-01-08T18:00:00Z
        */
-      day: string;
+      at: string;
       /**
-       * @description The ID of the place that it then goes to
-       * @example now
+       * @description Who set it, which is `you` for a person with access to the account, or the ID of a rule
+       * @example you
        */
-      next: string;
+      by: string;
+      values: components["schemas"]["TimerValues"];
+    };
+    /**
+     * @description What the rules can read when the timer comes, by name, such as `timer.next`. None of the names means anything to core. Each
+     *     is a text, a number, a boolean, or an ID as `{"id": "archive"}`, which a rule never takes for a text
+     * @example {
+     *       "next": {
+     *         "id": "archive"
+     *       },
+     *       "what": "newsletter"
+     *     }
+     */
+    TimerValues: {
+      [key: string]: unknown;
     };
     /**
      * @description A place that threads can be in. Its name is in the words, as `label.` and its ID. There may be new ones. `icon`, `tab`
@@ -1021,8 +1211,7 @@ export interface components {
        */
       order: number;
       /**
-       * @description Whether to offer a person to move threads there. It is false for `day` for now, as nothing brings threads back from
-       *     it yet
+       * @description Whether to offer a person to move threads there. A move to `day` needs a timer
        * @example true
        */
       canMoveTo: boolean;
@@ -1133,6 +1322,18 @@ export interface components {
        */
       language: string;
       /**
+       * @description The time zone that the account goes by, as the IANA database names it. With `dayStartsAt`, it says at what time to set a
+       *     timer for a day. It is the same for every account so far
+       * @example Pacific/Auckland
+       */
+      timeZone: string;
+      /**
+       * Format: int64
+       * @description The hour there at which a day starts
+       * @example 7
+       */
+      dayStartsAt: number;
+      /**
        * @description How many threads its lists have, each list once: `unread`, and every place but `archive`, `trash` and `spam`. There
        *     may be new ones
        * @example [
@@ -1234,7 +1435,7 @@ export interface components {
      */
     RuleId: string;
     /**
-     * @description The event that the rule runs on. So far there is only `message.arrives`
+     * @description The event that the rule runs on. They are `message.arrives`, `time.comes` and `thread.moved`
      * @example message.arrives
      */
     RuleTrigger: string;
@@ -1274,7 +1475,8 @@ export interface components {
        *     `{"ref": "findThread.thread"}` for a value from a step above or from the event, and `{"id": "inbox"}` for the ID of
        *     something that whoever made the rule picked. A thread is usually a value from a step above. It can also be the ID of
        *     one thread, for a rule that always means that one, and nothing checks that it is there. If it isn't, no message
-       *     joins it, and the rules below decide. For `joinThread`, the ID can be `new`: a thread of its own for each message
+       *     joins it, and the rules below decide. For `joinThread`, the ID can be `new`: a thread of its own for each message.
+       *     An action can also take up to 10 more, under names that the rule chooses: see `takesOwn` in listRuleParts
        * @example {
        *       "message": {
        *         "ref": "trigger.message"
@@ -1510,7 +1712,7 @@ export interface components {
        *           {
        *             "key": "place",
        *             "name": "place",
-       *             "kind": "placeToMoveTo",
+       *             "kind": "place",
        *             "needed": true
        *           }
        *         ],
@@ -1642,6 +1844,34 @@ export interface components {
        *     ]
        */
       gives: components["schemas"]["RuleValue"][];
+      takesOwn?: components["schemas"]["RuleOwnArguments"];
+      /**
+       * @description Whether it also gives values under names that a rule or a client chose, which are of this kind. It is missing if not.
+       *     Nobody can tell which there are until the rule runs, so any name that `takesOwn` allows can be asked for
+       */
+      givesOwn?: components["schemas"]["RuleKindName"];
+    };
+    /**
+     * @description Says that a step can have more arguments in `args`, under names that the rule chooses, and what they can be. Each name
+     *     starts with a small letter, and has up to 40 letters and digits. It is missing if the step can't
+     */
+    RuleOwnArguments: {
+      kind: components["schemas"]["RuleKindName"];
+      /**
+       * Format: int64
+       * @description How many more a step can have
+       * @example 10
+       */
+      most: number;
+      /**
+       * @description The names that none of them can have
+       * @example [
+       *       "thread",
+       *       "at",
+       *       "by"
+       *     ]
+       */
+      notNamed: string[];
     };
     /** @description Something that a module or an action takes */
     RuleArgument: {
@@ -1727,8 +1957,9 @@ export interface components {
       compare: components["schemas"]["RuleComparisonName"][];
       written?: components["schemas"]["RuleWritten"];
       /**
-       * @description The kinds of value from above that fit where this kind is wanted, as `ref`. A `choice` fits only if the one that is wanted
-       *     has all its `values`
+       * @description The kinds of value from above that fit where this kind is wanted, as `ref`. Where a `choice` is wanted, another one fits
+       *     only if that has no other `values`. A value of the kind `value` can be of any sort when the rule runs, and where that
+       *     doesn't fit, the step does nothing or the rule ends there
        * @example [
        *       "thread"
        *     ]
@@ -1739,12 +1970,13 @@ export interface components {
     RuleWritten: {
       /**
        * @description `text`, `number`, `yesNo`, which is `true` or `false`, or `choice`, which is one of its `values`. With `id` it is an
-       *     object, such as `{ "id": "inbox" }`. There may be new ones
+       *     object, such as `{ "id": "inbox" }`. `any` is a text, a number, `true` or `false`, or an object with an `id`. There may
+       *     be new ones
        * @example id
        */
       as: string;
       /**
-       * @description Those that every account has, for `id`
+       * @description Those that every account has, for `id` and `any`
        * @example [
        *       {
        *         "id": "inbox",
@@ -1758,9 +1990,9 @@ export interface components {
        * @example label
        */
       of?: string;
-      /** @description The name of `true`, for `yesNo` */
+      /** @description The name of `true`, for `yesNo` and `any` */
       yes?: components["schemas"]["RulePhrase"];
-      /** @description The name of `false`, for `yesNo` */
+      /** @description The name of `false`, for `yesNo` and `any` */
       no?: components["schemas"]["RulePhrase"];
     };
     /** @description How much a rule can have. Names and descriptions have limits of their own */
@@ -1890,6 +2122,136 @@ export interface components {
        */
       afterEverything: components["schemas"]["Rule"][];
     };
+    /**
+     * @description The contact's ID, which never changes
+     * @example ct_mfrggzdfmztwq2lknnwg23tpob
+     */
+    ContactId: string;
+    /**
+     * @description What the contact is called, as plain text. Another can have the same name
+     * @example A shop
+     */
+    ContactName: string;
+    /**
+     * @description What to call the contact, as plain text. Core tidies it as it does a label's name. Then it has to have 1 to 100
+     *     characters, and none of them may be a control character
+     * @example A shop
+     */
+    WantedContactName: string;
+    /**
+     * @description Another name, as for a new contact. An empty one removes the name that there is
+     * @example A shop
+     */
+    ChangedContactName: string;
+    /**
+     * @description The kind of address. There is only one so far, and more may come
+     * @example email
+     * @enum {string}
+     */
+    ContactAddressKind: "email";
+    /** @description An address of a contact, in the one form that core keeps it in */
+    ContactAddress: {
+      kind: components["schemas"]["ContactAddressKind"];
+      /**
+       * @description A whole address, or a whole domain as `@shop.example`. It is in small letters, and an international domain is in its
+       *     ASCII form
+       * @example @shop.example
+       */
+      value: string;
+    };
+    /** @description An address for a contact, or to look for */
+    WantedContactAddress: {
+      kind: components["schemas"]["ContactAddressKind"];
+      /**
+       * @description A whole address, or a whole domain as `@shop.example`. Capital letters make no difference. As core keeps it, it can
+       *     have at most 254 bytes
+       * @example @shop.example
+       */
+      value: string;
+    };
+    /** @description A person, a shop or anything else with an address, that somebody added to the account */
+    Contact: {
+      id: components["schemas"]["ContactId"];
+      name?: components["schemas"]["ContactName"];
+      /**
+       * @description In the order that they were given
+       * @example [
+       *       {
+       *         "kind": "email",
+       *         "value": "@shop.example"
+       *       }
+       *     ]
+       */
+      addresses: components["schemas"]["ContactAddress"][];
+      /**
+       * @description The account's own labels that are on it, in the order of their IDs, for rules to go by. It can have one that the client
+       *     doesn't know, such as a deleted one, as a thread can. Leave that out of what you show
+       * @example [
+       *       "lb_mfrggzdfmztwq2lknnwg23tpob"
+       *     ]
+       */
+      labels: components["schemas"]["LabelId"][];
+    };
+    /** @description The contacts of an account */
+    ContactList: {
+      /**
+       * @description In the order of their names, or of their first address if they have none
+       * @example [
+       *       {
+       *         "id": "ct_mfrggzdfmztwq2lknnwg23tpob",
+       *         "name": "A shop",
+       *         "addresses": [
+       *           {
+       *             "kind": "email",
+       *             "value": "@shop.example"
+       *           }
+       *         ],
+       *         "labels": [
+       *           "lb_mfrggzdfmztwq2lknnwg23tpob"
+       *         ]
+       *       }
+       *     ]
+       */
+      contacts: components["schemas"]["Contact"][];
+    };
+    /**
+     * @description Its addresses, each once. None can be another contact's
+     * @example [
+     *       {
+     *         "kind": "email",
+     *         "value": "@shop.example"
+     *       }
+     *     ]
+     */
+    WantedContactAddresses: components["schemas"]["WantedContactAddress"][];
+    /**
+     * @description The labels to have on it, each once: the IDs of the account's own. None can be a deleted one, unless it is on the contact
+     *     already
+     * @example [
+     *       "lb_mfrggzdfmztwq2lknnwg23tpob"
+     *     ]
+     */
+    WantedContactLabels: components["schemas"]["LabelId"][];
+    /** @description A contact to add */
+    NewContact: {
+      name?: components["schemas"]["WantedContactName"];
+      addresses: components["schemas"]["WantedContactAddresses"];
+      labels?: components["schemas"]["WantedContactLabels"];
+    };
+    /** @description What to change about a contact. It has at least one of these */
+    ContactChange: {
+      name?: components["schemas"]["ChangedContactName"];
+      addresses?: components["schemas"]["WantedContactAddresses"];
+      labels?: components["schemas"]["WantedContactLabels"];
+    };
+    /** @description The address to look for */
+    WantedContact: {
+      address: components["schemas"]["WantedContactAddress"];
+    };
+    /** @description The contact that an address belongs to. It has nothing in it if there is none */
+    FoundContact: {
+      contact?: components["schemas"]["Contact"];
+    };
     /** @description A label to make */
     NewLabel: {
       name: components["schemas"]["WantedLabelText"];
@@ -1966,6 +2328,85 @@ export interface components {
      * @example 001798589700123-mfrggzdfmztwq2lknnwg23tpob
      */
     Next: string;
+    /** @description A search. It needs a `text`, or a `from` in its `filters` */
+    SearchQuery: {
+      /**
+       * @description What to look for, in any words. Something else than space has to be in it
+       * @example the quote for the roof
+       */
+      text?: string;
+      filters?: components["schemas"]["SearchFilters"];
+    };
+    /** @description What a message has to fit to be found. Times count in whole seconds, and the rest of each is cut off */
+    SearchFilters: {
+      /**
+       * @description Whole addresses, of which the message says it is from at least one. A forged one says so too
+       * @example [
+       *       {
+       *         "kind": "madeup",
+       *         "value": "someone@madeup.example"
+       *       }
+       *     ]
+       */
+      from?: components["schemas"]["Address"][];
+      /**
+       * Format: date-time
+       * @description The first time that its `sortAt` can have, in UTC and not before 1970
+       * @example 2026-12-01T00:00:00Z
+       */
+      since?: string;
+      /**
+       * Format: date-time
+       * @description The time that its `sortAt` has to be before, in UTC. It has to be later than `since`
+       * @example 2027-01-01T00:00:00Z
+       */
+      before?: string;
+    };
+    /** @description What a search found */
+    SearchResults: {
+      /**
+       * @description The best is first
+       * @example []
+       */
+      results: components["schemas"]["SearchResult"][];
+      /**
+       * @description Whether the search by meaning worked. If not, only threads with the words are here, and the same search may find more
+       *     later. It is false if there was no text
+       * @example true
+       */
+      searchedByMeaning: boolean;
+      /**
+       * Format: date-time
+       * @description How far back the search looked at all that fits the filters, if that isn't the whole time they allow. With a text,
+       *     messages from before then are still found by their words, but some may be missed by their meaning. Without one,
+       *     nothing from before then is here. To go on from there, search again with this as `before`. A thread can then come
+       *     again, for its older messages.
+       *
+       *     It is left out if the text has a code, an address or something in double quotes, and for a search with no filters
+       * @example 2026-12-01T00:00:00Z
+       */
+      completeBackTo?: string;
+    };
+    /** @description A thread that a search found */
+    SearchResult: {
+      thread: components["schemas"]["ListedThread"];
+      /**
+       * @description The IDs of the messages that fit, the best first. There can be more than these
+       * @example [
+       *       "mfrggzdfmztwq2lknnwg23tpob"
+       *     ]
+       */
+      messages: string[];
+      /**
+       * @description `words` if a message has words of the text, and `meaning` if one is among the nearest to what the text means. A
+       *     thread with only `meaning` may have nothing to do with it. Empty if there was no text
+       * @example [
+       *       "words",
+       *       "meaning"
+       *     ]
+       */
+      foundBy: ("words" | "meaning")[];
+    };
     /** @description What a list shows of a thread */
     ListedThread: {
       /**
@@ -2381,12 +2822,14 @@ export interface components {
        */
       cut?: boolean;
     };
-    /** @description How each try to pass the limits ended. Only ownRows and ownFilesListed should be allowed */
+    /** @description How each try to pass the limits ended. Only ownRows, ownFilesListed and ownIndexSearched should be allowed */
     LimitChecks: {
       ownRows: components["schemas"]["Outcome"];
       ownFilesListed: components["schemas"]["Outcome"];
+      ownIndexSearched: components["schemas"]["Outcome"];
       otherFileRead: components["schemas"]["Outcome"];
       otherFilesListed: components["schemas"]["Outcome"];
+      otherIndexSearched: components["schemas"]["Outcome"];
       otherAccount: components["schemas"]["Outcome"];
       directory: components["schemas"]["Outcome"];
       scan: components["schemas"]["Outcome"];
@@ -2474,15 +2917,33 @@ export interface components {
        */
       clearTimer?: boolean;
     };
-    /** @description Sets the thread's timer, in place of any that it has. When the day comes, the thread goes to `now` */
+    /**
+     * @description Sets the thread's timer, in place of any that it has. When its time comes, the account's rules say what happens, and can read
+     *     its `values`. To undo a change, give the `at` and the `values` that the timer had
+     */
     NewTimer: {
       /**
-       * Format: date
-       * @description The day, in the account's time zone, at most 400 days ahead. It can be one that has passed, such as when an undo is
-       *     late
-       * @example 2027-01-08
+       * Format: date-time
+       * @description The time in UTC, at most 400 days ahead. It can be one that has passed, such as when an undo is late, but not one before 1970.
+       *     For a day, use the hour when it starts, as `dayStartsAt` and `timeZone` of the account in startup say
+       * @example 2027-01-08T18:00:00Z
        */
-      day: string;
+      at: string;
+      /**
+       * @description What the rules can read then, by names that the client chooses, each of which starts with a small letter and has up to 40
+       *     letters and digits. It can't be `thread`, `at` or `by`. Each value is a text of up to 500 characters, a number, a
+       *     boolean, or `{"id": "archive"}` for the ID of a place or of a label. All the texts together have up to 2500 characters. An
+       *     account's first rules read only `next`, which is the place to move the thread to
+       * @example {
+       *       "next": {
+       *         "id": "archive"
+       *       },
+       *       "what": "newsletter"
+       *     }
+       */
+      values?: {
+        [key: string]: unknown;
+      };
     };
     /**
      * @description The ID of a label that a person can put on a thread
@@ -2691,6 +3152,20 @@ export interface components {
        */
       summarise: boolean;
       /**
+       * @description The values that a message of the type can have, for rules to use. `suspect` and `automatic` aren't among them, as every
+       *     type has those
+       * @example [
+       *       {
+       *         "key": "mood",
+       *         "kind": "choice",
+       *         "values": [
+       *           "calm"
+       *         ]
+       *       }
+       *     ]
+       */
+      variables?: components["schemas"]["Variable"][];
+      /**
        * @description What a person reads, by language: a tag of BCP 47 in its canonical form, with a language, and maybe a script and a
        *     region. `en` has to be there, with every phrase. Another language may leave some out.
        * @example {
@@ -2704,14 +3179,42 @@ export interface components {
         [key: string]: components["schemas"]["Phrases"];
       };
     };
-    /** @description A type's words in one language */
-    Phrases: {
-      name?: components["schemas"]["Phrase"];
-      count?: components["schemas"]["Phrase"];
+    /** @description A value that a message of the type can have */
+    Variable: {
+      /**
+       * @description Its name in the envelope and in a rule. No two have the same
+       * @example mood
+       */
+      key: string;
+      /**
+       * @description What sort of thing it is
+       * @example choice
+       * @enum {string}
+       */
+      kind: "text" | "choice" | "yesNo" | "number";
+      /**
+       * @description All that a choice can be. A choice has at least one, and nothing else has any
+       * @example [
+       *       "calm"
+       *     ]
+       */
+      values?: string[];
     };
     /**
-     * @description Plain text in ICU MessageFormat. `name` is what the type is called. `count` is how many messages there are, with
-     *     the plural `count`
+     * @description A type's words in one language. Each type has `name`, which is what it is called, and `count`, which is how many messages
+     *     there are, with the plural `count`. One with `variables` also has `about`, a sentence on them, and for each of them
+     *     `variable.<key>`, its name, `about.variable.<key>`, a sentence on it, and `variable.<key>.<value>`, the name of each value
+     *     of a choice. Any other is refused
+     * @example {
+     *       "name": "Made up",
+     *       "count": "{count, plural, one {# made-up message} other {# made-up messages}}"
+     *     }
+     */
+    Phrases: {
+      [key: string]: components["schemas"]["Phrase"];
+    };
+    /**
+     * @description Plain text in ICU MessageFormat. Only `count` has a placeholder
      * @example Made up
      */
     Phrase: string;
@@ -3135,7 +3638,29 @@ export interface components {
        */
       message: string;
     };
-    /** @description The place of a value that was wrong */
+    /** @description Why there is a 429. It has an `error` if core refused the request, and a `message` if AWS did */
+    RateLimited: {
+      /**
+       * @description The same as in an Error
+       * @example {
+       *       "kind": "rateLimited"
+       *     }
+       */
+      error?: {
+        /**
+         * @description The caller has reached the limit of this call
+         * @example rateLimited
+         * @enum {string}
+         */
+        kind: "rateLimited";
+      };
+      /**
+       * @description Only for a person who looks into it. A client needs just the status
+       * @example Too Many Requests
+       */
+      message?: string;
+    };
+    /** @description The place of a value that was wrong. If that is an address that another contact has, `contact` is the ID of that one */
     ErrorField: {
       /**
        * @description The part of the request that it is in
@@ -3149,14 +3674,17 @@ export interface components {
        */
       name: string;
       /**
-       * @description What is wrong there, as a code. So far only the calls that save a rule give it, and not if the value is of another
-       *     form than this document says. New ones may come, so a client needs an answer to one that it doesn't know:
+       * @description What is wrong there, as a code. So far only the calls that save a rule or a contact, or find one, give it, and not if
+       *     the value is of another form than this document says. New ones may come, so a client needs an answer to one that it
+       *     doesn't know:
        *
        *     - `missing`: it has to be there, and `empty`: there has to be something in it. `missing` at a step's `args` is for an
        *       action that needs at least one of several
        *     - `malformed`: it isn't in one of the forms that there are
        *     - `tooLong` and `tooMany`: it is over a limit
-       *     - `reserved`: the ID means something else to core, and `taken`: another rule has it
+       *     - `reserved`: the ID means something else to core, or the name of an argument does, and `taken`: another rule has the ID, or
+       *       another contact the address
+       *     - `repeated`: the list has it already, further up
        *     - `unknownEvent`: no rules run on that event yet
        *     - `unknownModule`, `unknownAction`, `unknownComparison`: there is none of that name, or rules for that event can't use it
        *     - `unknownArgument`: the module or the action doesn't take it
@@ -3166,10 +3694,10 @@ export interface components {
        *       rule of the list has it. For a `from`, no default rule has it
        *     - `notCurrent`: the default rule has another version now
        *     - `needsReference`: it is an ID, and has to be a value that a step above or the event gives
-       *     - `needsTimer`: nothing can be moved to that place without a timer, and no rule can set one yet
        * @example unknownValue
        */
       why?: string;
+      contact?: components["schemas"]["ContactId"];
     };
   };
   responses: {
@@ -3283,6 +3811,33 @@ export interface components {
         "application/json": components["schemas"]["Error"];
       };
     };
+    /**
+     * @description Things are not as the request takes them to be, and the kind is `conflict`. If another contact has an address, `contact`
+     *     says which. Or the account has as many as it can, and the kind is `overQuota`
+     */
+    AddressTakenOrFull: {
+      headers: {
+        [name: string]: unknown;
+      };
+      content: {
+        /**
+         * @example {
+         *       "error": {
+         *         "kind": "conflict",
+         *         "fields": [
+         *           {
+         *             "in": "body",
+         *             "name": "/addresses/0",
+         *             "why": "taken",
+         *             "contact": "ct_mfrggzdfmztwq2lknnwg23tpob"
+         *           }
+         *         ]
+         *       }
+         *     }
+         */
+        "application/json": components["schemas"]["Error"];
+      };
+    };
     /** @description The type isn't registered. The kind is `conflict` */
     NotRegistered: {
       headers: {
@@ -3317,6 +3872,26 @@ export interface components {
          *     }
          */
         "application/json": components["schemas"]["AWSRefusal"];
+      };
+    };
+    /**
+     * @description The caller has used this call as often as they may for now, and the kind is `rateLimited`. Or the whole API has too
+     *     many requests, so AWS refused this one before it reached core, and there is no `error`
+     */
+    RateLimited: {
+      headers: {
+        "Retry-After": components["headers"]["RetryAfter"];
+        [name: string]: unknown;
+      };
+      content: {
+        /**
+         * @example {
+         *       "error": {
+         *         "kind": "rateLimited"
+         *       }
+         *     }
+         */
+        "application/json": components["schemas"]["RateLimited"];
       };
     };
     /** @description Core failed. The kind is `serverFail` */
@@ -3363,6 +3938,11 @@ export interface components {
      */
     Rule: string;
     /**
+     * @description The ID of a contact
+     * @example ct_mfrggzdfmztwq2lknnwg23tpob
+     */
+    Contact: string;
+    /**
      * @description The `next` of the page before, exactly as it came. Without it, the first page comes, which has the newest
      * @example 001798589700123-mfrggzdfmztwq2lknnwg23tpob
      */
@@ -3401,6 +3981,11 @@ export interface components {
      * @example no-store
      */
     NoStore: "no-store";
+    /**
+     * @description In how many seconds the caller can try again. Only core gives it, and AWS's own refusal has none
+     * @example 1200
+     */
+    RetryAfter: number;
   };
   pathItems: never;
 }
@@ -3800,6 +4385,44 @@ export interface operations {
       500: components["responses"]["Failed"];
     };
   };
+  search: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        /**
+         * @description The ID of the account that the call is for
+         * @example madeup1
+         */
+        acct: components["parameters"]["Account"];
+      };
+      cookie?: never;
+    };
+    /** @description What to look for */
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["SearchQuery"];
+      };
+    };
+    responses: {
+      /** @description What was found, with each thread as it is now */
+      200: {
+        headers: {
+          "Cache-Control": components["headers"]["NoStore"];
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["SearchResults"];
+        };
+      };
+      400: components["responses"]["InvalidRequest"];
+      401: components["responses"]["NoLogin"];
+      403: components["responses"]["Forbidden"];
+      404: components["responses"]["NotFound"];
+      429: components["responses"]["RateLimited"];
+      500: components["responses"]["Failed"];
+    };
+  };
   listLabels: {
     parameters: {
       query?: never;
@@ -4148,6 +4771,201 @@ export interface operations {
       403: components["responses"]["Forbidden"];
       404: components["responses"]["NotFound"];
       409: components["responses"]["Conflict"];
+      429: components["responses"]["TooMany"];
+      500: components["responses"]["Failed"];
+    };
+  };
+  listContacts: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        /**
+         * @description The ID of the account that the call is for
+         * @example madeup1
+         */
+        acct: components["parameters"]["Account"];
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description The contacts */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["ContactList"];
+        };
+      };
+      400: components["responses"]["InvalidRequest"];
+      401: components["responses"]["NoLogin"];
+      403: components["responses"]["Forbidden"];
+      404: components["responses"]["NotFound"];
+      429: components["responses"]["TooMany"];
+      500: components["responses"]["Failed"];
+    };
+  };
+  createContact: {
+    parameters: {
+      query?: never;
+      header: {
+        /**
+         * @description The client makes up a random one for each new request, and sends the same one to repeat it. It is kept apart for
+         *     each account
+         * @example 01981c4e-7a55-7c1e-9f0e-2f6b8a3f5d10
+         */
+        "Idempotency-Key": components["parameters"]["IdempotencyKey"];
+      };
+      path: {
+        /**
+         * @description The ID of the account that the call is for
+         * @example madeup1
+         */
+        acct: components["parameters"]["Account"];
+      };
+      cookie?: never;
+    };
+    /** @description The contact to add */
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["NewContact"];
+      };
+    };
+    responses: {
+      /** @description The contact */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["Contact"];
+        };
+      };
+      400: components["responses"]["InvalidRequest"];
+      401: components["responses"]["NoLogin"];
+      403: components["responses"]["Forbidden"];
+      404: components["responses"]["NotFound"];
+      409: components["responses"]["AddressTakenOrFull"];
+      429: components["responses"]["TooMany"];
+      500: components["responses"]["Failed"];
+    };
+  };
+  deleteContact: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        /**
+         * @description The ID of the account that the call is for
+         * @example madeup1
+         */
+        acct: components["parameters"]["Account"];
+        /**
+         * @description The ID of a contact
+         * @example ct_mfrggzdfmztwq2lknnwg23tpob
+         */
+        contact: components["parameters"]["Contact"];
+      };
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description The contact as it was */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["Contact"];
+        };
+      };
+      400: components["responses"]["InvalidRequest"];
+      401: components["responses"]["NoLogin"];
+      403: components["responses"]["Forbidden"];
+      404: components["responses"]["NotFound"];
+      409: components["responses"]["Conflict"];
+      429: components["responses"]["TooMany"];
+      500: components["responses"]["Failed"];
+    };
+  };
+  changeContact: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        /**
+         * @description The ID of the account that the call is for
+         * @example madeup1
+         */
+        acct: components["parameters"]["Account"];
+        /**
+         * @description The ID of a contact
+         * @example ct_mfrggzdfmztwq2lknnwg23tpob
+         */
+        contact: components["parameters"]["Contact"];
+      };
+      cookie?: never;
+    };
+    /** @description What to change about the contact */
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["ContactChange"];
+      };
+    };
+    responses: {
+      /** @description The contact as it is now */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["Contact"];
+        };
+      };
+      400: components["responses"]["InvalidRequest"];
+      401: components["responses"]["NoLogin"];
+      403: components["responses"]["Forbidden"];
+      404: components["responses"]["NotFound"];
+      409: components["responses"]["AddressTakenOrFull"];
+      429: components["responses"]["TooMany"];
+      500: components["responses"]["Failed"];
+    };
+  };
+  findContact: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path: {
+        /**
+         * @description The ID of the account that the call is for
+         * @example madeup1
+         */
+        acct: components["parameters"]["Account"];
+      };
+      cookie?: never;
+    };
+    /** @description Which address */
+    requestBody: {
+      content: {
+        "application/json": components["schemas"]["WantedContact"];
+      };
+    };
+    responses: {
+      /** @description The contact, if there is one */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          "application/json": components["schemas"]["FoundContact"];
+        };
+      };
+      400: components["responses"]["InvalidRequest"];
+      401: components["responses"]["NoLogin"];
+      403: components["responses"]["Forbidden"];
+      404: components["responses"]["NotFound"];
       429: components["responses"]["TooMany"];
       500: components["responses"]["Failed"];
     };

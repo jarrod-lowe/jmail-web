@@ -273,7 +273,7 @@ Agreed with the owner on 2027-01-01, from what the [mock-up](../mockups/three-st
 | | What | Waits for |
 | --- | --- | --- |
 | Web 10 | See your rules, turn them on or off, reorder and delete them. An open thread says which rule moved or labelled it | |
-| Web 11 | Offer the starting rules that are new or have changed | Web 10 |
+| [Web 11](#web-11-starting-rules-that-are-new-or-have-changed) | Offer the starting rules that are new or have changed | Web 10 |
 | Web 12 | Make and change a rule, or start one from an email | Web 10 |
 | Web 13 | Show what a rule would match | Web 12, and core 6.24 |
 | [Web 14](#web-14-sweep-in-batches) | Sweep a few threads at a time, with "Archive these" for those that you didn't move | |
@@ -313,6 +313,26 @@ thread. **Done** (2027-01-01): the owner tried both in `test`, and they work. Th
 - **That is only what is so now:** the labels that are on the thread, its flag and its place. What the user did has no line, nor has
   a new thread that is in Sweep as no rule chose a place. If jmail itself brought it back from Trash, a line says so.
 - **Not in it:** making or changing a rule, which is Web 12.
+
+#### Web 11: starting rules that are new or have changed
+
+Agreed with the owner on 2027-01-02, from sketches. Three PRs, which change only the app: the names that a rule gives to a timer's
+values, then the page of the rules, then the dot in the menu. **The first is built.**
+
+- **Nothing in an account changes by itself.** The app compares its rules with core's [starting
+  rules](https://github.com/jarrod-lowe/jmail-core/blob/main/docs/design/architecture/RULES.md#when-starting-rules-change), and
+  the user decides.
+- **"Starting rules you don't have" are in a closed section,** over core's own, with how many there are. They aren't called new,
+  as core can't say whether jmail added one later or the user deleted it. There is no "No": one that isn't wanted stays there.
+- **"Add" puts one where a new account has it,** and turns it on.
+- **A rule whose starting rule has changed says "Changed".** It opens to the user's steps and the new ones, and the lines that
+  differ are marked in both. If the user had changed the steps, it says so first.
+- **"Use these steps" takes the new steps and their description.** The rule's name, its place and whether it is on stay.
+- **"Keep mine" is remembered by core,** so the rule isn't offered again until it next changes.
+- **A rule with other steps than its starting rule has a quiet "See the starting steps",** and can still change to them.
+- **All of these can be undone.** Undoing a deletion keeps the rule a copy of its starting rule, also if that has changed since.
+- **A dot on the menu and beside "Rules"** says that there is something that this browser hasn't shown yet. Opening the page
+  clears it.
 
 #### Web 14: Sweep in batches
 

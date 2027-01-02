@@ -105,6 +105,8 @@ export function account({
     id,
     name,
     language: "en",
+    timeZone: "Pacific/Auckland",
+    dayStartsAt: 7,
     counts: [{ list: "inbox", total, unread }],
     totals: { inbox: { total, unread } },
     inbox: { threads: list, more, ...(more && { next: cursorOf(list.at(-1)) }) },
