@@ -2,6 +2,7 @@ import { act, cleanup, fireEvent, render, screen, within } from "@testing-librar
 import { afterEach, beforeEach, expect, test } from "vitest";
 import { App } from "./app";
 import type { Account, Thread } from "./core";
+import { PickDay } from "./day";
 import { dayOf, longDay, momentOf, nextDays, shortDay } from "./days";
 import { account, device, message, ORIGIN, SAVED, services, type Tab, thread } from "./fakes";
 import { createSession } from "./session";
@@ -295,6 +296,26 @@ test("each account has its own time zone and hour", async () => {
     ["bike", momentOf(day(6), HOME)],
     ["roster", momentOf(day(6), { timeZone: "Europe/London", dayStartsAt: 9 })],
   ]);
+});
+
+test("a day that has begun in one of the accounts can't be chosen", async () => {
+  const picked: string[] = [];
+  const west = { timeZone: "Pacific/Pago_Pago", dayStartsAt: 7 };
+  // It is always a day or two later there.
+  const east = { timeZone: "Pacific/Kiritimati", dayStartsAt: 7 };
+  render(
+    <PickDay
+      threads={[bike(), gate()]}
+      zones={[west, east]}
+      onPick={(one) => picked.push(one)}
+      onClose={() => undefined}
+    />,
+  );
+  const [first = "", , , fourth = ""] = nextDays(now, west);
+  await press(longDay(first, now, west));
+  expect([picked, alert()]).toEqual([[], "Choose tomorrow or a later day."]);
+  await press(longDay(fourth, now, west));
+  expect(picked).toEqual([fourth]);
 });
 
 test("if core can't be reached, the thread stays and a line says so", async () => {

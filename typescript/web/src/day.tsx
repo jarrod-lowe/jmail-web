@@ -58,13 +58,17 @@ export function PickDay({
   const at = others.every(({ dayStartsAt }) => dayStartsAt === zone.dayStartsAt)
     ? ` at ${sayHour(zone.dayStartsAt)}`
     : "";
-  const submit = (event: FormEvent) => {
-    event.preventDefault();
-    const why = zones.map((one) => dayProblem(later, now, one)).find((one) => one !== undefined);
+  /** Tomorrow in one account can be today in another, so each has to take it. */
+  const pick = (day: string) => {
+    const why = zones.map((one) => dayProblem(day, now, one)).find((one) => one !== undefined);
     setProblem(why);
     if (why === undefined) {
-      onPick(later);
+      onPick(day);
     }
+  };
+  const submit = (event: FormEvent) => {
+    event.preventDefault();
+    pick(later);
   };
   return (
     <Dialog title="Which day?" onClose={onClose}>
@@ -83,7 +87,7 @@ export function PickDay({
             data-first={nth === 0 ? true : undefined}
             aria-label={longDay(day, now, zone)}
             aria-pressed={set === undefined ? undefined : day === set}
-            onClick={() => onPick(day)}
+            onClick={() => pick(day)}
           >
             <small>{weekday(day)}</small>
             {numberOf(day)}
