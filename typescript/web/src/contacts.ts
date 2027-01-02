@@ -5,12 +5,13 @@ import {
   type Core,
   type NewContact,
   NotThere,
+  type Person,
   TooMany,
   Unsure,
   Wrong,
 } from "./core";
 import { fold, type OwnLabel, tidy } from "./labels";
-import { shownName } from "./names";
+import { shownName, visible } from "./names";
 
 /** How many addresses and labels core lets a contact have. Deleted labels count too. */
 export const MOST_ADDRESSES = 10;
@@ -38,6 +39,73 @@ export type ContactsSeen =
   /** `isOld` says that they couldn't be got again. */
   | { state: "shown"; contacts: Contact[]; isOld: boolean };
 
+/** How many domains above its own core looks at for an address. */
+const MOST_ABOVE = 10;
+
+/** What a contact has for everyone at the domain of an address. Core keeps addresses in lower case, and gives them so. */
+export function domainOf(address: string): string | undefined {
+  const domain = address.slice(address.lastIndexOf("@"));
+  // That of a machine isn't a domain.
+  return /^@(\[|[\d.]+$)/.test(domain) ? undefined : domain;
+}
+
+/** What a contact can have for an address to be its own, the closest first, as core goes by it. */
+function matchesOf(address: string): string[] {
+  const parts = domainOf(address)?.slice(1).split(".") ?? [];
+  const domains = parts.map((_part, nth) => `@${parts.slice(nth).join(".")}`);
+  // Of very many, core looks only at the shortest.
+  return [
+    address,
+    ...domains.filter((_one, nth) => nth === 0 || domains.length - nth <= MOST_ABOVE),
+  ];
+}
+
+const withAddress = (all: Contact[], address: string) =>
+  all.find(({ addresses }) => addresses.some(({ value }) => value === address));
+
+/** The contact that an address belongs to. Only the closest match counts, so a person's own contact goes before their domain's. */
+export const contactOf = (address: string, all: Contact[]): Contact | undefined =>
+  matchesOf(address)
+    .map((one) => withAddress(all, one))
+    .find((one) => one !== undefined);
+
+/** What a contact has that an address belongs to it by: the address, or a domain. */
+export const matchIn = ({ addresses }: Contact, address: string): string | undefined =>
+  matchesOf(address).find((one) => addresses.some(({ value }) => value === one));
+
+/** A contact to add for somebody, with the name that came with their address. */
+export function draftFor({ name = "", value }: Person): Draft {
+  // Core takes no control characters in a name, and a mail can have them.
+  const plain = visible(name) ? tidy(name.replace(/\p{Cc}/gu, " ")) : "";
+  const called = Array.from(plain).slice(0, LONGEST).join("").trim();
+  return {
+    ...(called !== "" && { name: called }),
+    addresses: [{ kind: "email", value }],
+    labels: [],
+  };
+}
+
+/**
+ * The contacts that get a label for it to count for a sender, or for everyone at their domain, and that don't have it. One
+ * without an ID is to be added. The sender's own contact goes before that of their domain, so it gets the label too.
+ */
+export function toBlock(
+  sender: Person,
+  isEveryone: boolean,
+  all: Contact[],
+  label: string,
+): Draft[] {
+  const own = withAddress(all, sender.value);
+  const domain = isEveryone ? domainOf(sender.value) : undefined;
+  const wanted: (Draft | undefined)[] =
+    domain === undefined
+      ? [own ?? draftFor(sender)]
+      : [own, withAddress(all, domain) ?? draftFor({ kind: "email", value: domain })];
+  return [...new Set(wanted)].filter(
+    (one): one is Draft => one !== undefined && !one.labels.includes(label),
+  );
+}
+
 /** What is wrong with a contact that the user wrote, by the field that it is in, or `all` if it is in none. */
 export type Mistakes = Partial<Record<"name" | "addresses" | "labels" | "all", string>>;
 
@@ -49,7 +117,7 @@ export const addressName = (value: string) =>
   value.startsWith("@") ? `Everyone at ${value.slice(1)}` : value;
 
 /** The same in the middle of a sentence. */
-const inWords = (value: string) =>
+export const inWords = (value: string) =>
   value.startsWith("@") ? `everyone at ${value.slice(1)}` : value;
 
 /** What a contact is called. Without a name that is its first address. */
@@ -59,6 +127,12 @@ export function titleOf({ name, addresses }: Pick<Draft, "name" | "addresses">):
 }
 
 const values = (all: Contact["addresses"]) => JSON.stringify(all.map(({ value }) => value));
+
+/** What to call a contact in the middle of a sentence. */
+export const nameIn = (one: Pick<Draft, "name" | "addresses">) =>
+  one.name === undefined && one.addresses[0]?.value.startsWith("@")
+    ? inWords(one.addresses[0].value)
+    : `“${titleOf(one)}”`;
 
 /** What the user changed in a contact, or nothing. */
 export function changesIn(was: Draft, now: NewContact): ContactChange | undefined {
