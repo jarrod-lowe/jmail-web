@@ -1,5 +1,5 @@
 import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
-import { afterEach, beforeEach, expect, test } from "vitest";
+import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { App } from "./app";
 import type { Account, Thread } from "./core";
 import { PickDay } from "./day";
@@ -316,6 +316,28 @@ test("a day that has begun in one of the accounts can't be chosen", async () => 
   expect([picked, alert()]).toEqual([[], "Choose tomorrow or a later day."]);
   await press(longDay(fourth, now, west));
   expect(picked).toEqual([fourth]);
+});
+
+test("a day that has begun since the dialog opened can't be chosen", async () => {
+  const picked: string[] = [];
+  vi.useFakeTimers({ toFake: ["Date"], now });
+  try {
+    render(
+      <PickDay
+        threads={[bike()]}
+        zones={[HOME]}
+        onPick={(one) => picked.push(one)}
+        onClose={() => undefined}
+      />,
+    );
+    vi.setSystemTime(momentOf(day(1), HOME));
+    await press(long(1));
+    expect([picked, alert()]).toEqual([[], "Choose tomorrow or a later day."]);
+    await press(long(2));
+    expect(picked).toEqual([day(2)]);
+  } finally {
+    vi.useRealTimers();
+  }
 });
 
 test("if core can't be reached, the thread stays and a line says so", async () => {
