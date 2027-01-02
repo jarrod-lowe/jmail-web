@@ -424,12 +424,14 @@ function wrong(): Error {
 // that breaks.
 
 function isAccount(value: unknown): value is Account {
-  const { id, name, counts, inbox, labels, liveChannel } = fields(value);
+  const { id, name, timeZone, dayStartsAt, counts, inbox, labels, liveChannel } = fields(value);
   return (
     typeof id === "string" &&
     typeof name === "string" &&
     typeof liveChannel === "string" &&
     liveChannel !== "" &&
+    isText(timeZone) &&
+    typeof dayStartsAt === "number" &&
     isListOf(counts, isCount) &&
     isListOf(labels, isLabelName) &&
     isPage(inbox)
@@ -581,7 +583,7 @@ function isPage(value: unknown): value is ThreadPage {
 }
 
 function isThread(value: unknown): value is Thread {
-  const { id, subject, people, preview, unread, lastAt, count, arrived, place, labels } =
+  const { id, subject, people, preview, unread, lastAt, count, arrived, place, labels, timer } =
     fields(value);
   return (
     typeof id === "string" &&
@@ -592,9 +594,16 @@ function isThread(value: unknown): value is Thread {
     typeof count === "number" &&
     typeof arrived === "number" &&
     typeof place === "string" &&
+    (timer === undefined || isTimer(timer)) &&
     isListOf(labels, isOn) &&
     isListOf(people, isPerson)
   );
+}
+
+/** What is in its values is for the rules, and the app only gives it back. */
+function isTimer(value: unknown): value is Thread["timer"] {
+  const { at, values } = fields(value);
+  return isTime(at) && typeof values === "object" && values !== null;
 }
 
 function isSearchResults(value: unknown): value is SearchResults {

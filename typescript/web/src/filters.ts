@@ -114,13 +114,20 @@ function startOf(day: string, later = 0): Date {
   return new Date(year, month - 1, date + later);
 }
 
-/** Why these days can't be searched, or nothing if they can. An empty one doesn't count. */
-export function datesProblem(from: string, to: string): string | undefined {
-  if ([from, to].some((day) => day !== "" && !isDay(day))) {
-    return "jmail can’t search by that date.";
+/** Why these days can't be searched, and which one is wrong, or nothing if they can. An empty one doesn't count. */
+export function datesProblem(
+  from: string,
+  to: string,
+): { which: "from" | "to"; says: string } | undefined {
+  if (isWrong(from) || isWrong(to)) {
+    return { which: isWrong(from) ? "from" : "to", says: "jmail can’t search by that date." };
   }
-  return from !== "" && to !== "" && to < from ? "The last day is before the first." : undefined;
+  return from !== "" && to !== "" && to < from
+    ? { which: "to", says: "The last day is before the first." }
+    : undefined;
 }
+
+const isWrong = (day: string) => day !== "" && !isDay(day);
 
 function isDay(day: string): boolean {
   const at = /^\d{4}-\d\d-\d\d$/.test(day) ? new Date(`${day}T00:00:00Z`) : undefined;
