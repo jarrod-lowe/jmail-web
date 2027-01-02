@@ -95,7 +95,7 @@ order](https://github.com/jarrod-lowe/jmail-core/blob/main/docs/design/IMPLEMENT
 - **A status such as "Failed" is a label that a rule puts on,** and not a mark of its own in the app
   ([why](BACKLOG.md#a-status-beside-the-labels)).
 - **Step 7 is Web 22,** in two PRs (the owner, 2027-01-02): first [the text](#web-22-search), and then the filters.
-  Both are in `test`. A button to find the filters by came after that.
+  A button to find the filters by came after that. All of it works in `test`.
 - **Sending waits for R34,** which lets core tell `jmail-email` to send. R17 to R23 are released. The numbers are from [core's
   list](https://github.com/jarrod-lowe/jmail-core/blob/main/docs/design/RDK-REQUIREMENTS.md).
 - **Writing a note comes before sending** (the owner, 2027-01-02). Both create a message in the same way, and a note needs
@@ -378,9 +378,10 @@ Agreed with the owner on 2027-01-01, from sketches. **Done** (2027-01-01): the o
 
 ### Web 22: search
 
-Agreed with the owner on 2027-01-02, from sketches. Searching by words (the first PR) and
-the filters (the second) are in `test`. **The button for the filters** was agreed after the owner tried them there and didn't
-find them, as they only showed once something was searched for. It is built.
+**Done** (2027-01-02): the owner tried the search and its filters in `test`, and they work. Both are as agreed with them on
+that day, from sketches. Two things were agreed after they had tried them: **the button for the filters,** as they didn't find
+them while those only showed once something was searched for, and **"Done" in their dialogs,** as it was odd to accept a
+filter with the X.
 
 - **A button in the band, on every page, puts the cursor in the search box.** The box is at the top of Everything, over
   its parts, and "Search all mail" is in it. On a phone the parts hide while the results show. The cross empties the box,
@@ -413,8 +414,11 @@ find them, as they only showed once something was searched for. It is built.
   words, or choose who it's from." A reload forgets what waits.
 - **From, time, place, label, Unread and Flagged.** One that is set is filled in, and says to what. An email has to fit
   them all.
-- **Unread and Flagged search at once,** if there are words or a sender. The others open a dialog, and search once when it
-  closes, if anything changed.
+- **Unread and Flagged search at once,** if there are words or a sender. The others open a dialog.
+- **"Done" in a dialog uses what was chosen,** and searches once, if anything changed. The X, Escape, a press around the
+  dialog and the browser's Back change nothing.
+- **"Done" says what is wrong,** and the dialog stays, if the dates can't be searched or what was typed isn't a whole
+  address. Until then nothing is said about a date, as it may be half typed. An address that wasn't added yet is added.
 - **From** has the people in the results, or in the list that shows, to tick, and takes any whole address. It can be any
   of up to 10. With a sender the box can be empty, and then the newest mail from them is listed.
 - **Time** is any, the last 7 days, 30 days or 12 months, or days that you choose.
