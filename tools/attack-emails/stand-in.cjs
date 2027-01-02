@@ -95,6 +95,19 @@ function contact(all, method, id, wanted) {
   return [200, now];
 }
 
+/** Moves threads and nothing else. Each one that isn't in the inbox any more leaves the first page of the account. */
+function modify(mail, id, changes) {
+  const { inbox } = mail.accounts.find((one) => one.id === id);
+  return changes.map(({ id: thread, place }) => {
+    const read = mail.reads[thread];
+    if (!read) return { id: thread, problem: "notFound" };
+    if (place) read.thread = { ...read.thread, place };
+    const rest = inbox.threads.filter((one) => one.id !== thread);
+    inbox.threads = read.thread.place === "inbox" ? [read.thread, ...rest] : rest;
+    return { id: thread, thread: read.thread };
+  });
+}
+
 /**
  * `mail` has `accounts`, `reads` (threads by ID), `bodies` (by message ID) and perhaps `rules` and `contacts` (by account) and `starting` (rules). `files` has what core keeps, by the ID of
  * the file, and `web` the pictures of others, by their address without the https. `slow` is how many ms core takes to
@@ -156,6 +169,12 @@ async function start({ mail, files = {}, web = {}, slow = 0, channel, change = (
         let text = "";
         request.on("data", (part) => (text += part))
           .on("end", () => json(rule(mail.rules[account], mail.starting, request.method, id, text && JSON.parse(text))));
+        return undefined;
+      }
+      if (kind === "threads:modify") {
+        let text = "";
+        request.on("data", (part) => (text += part))
+          .on("end", () => json({ threads: modify(mail, account, JSON.parse(text).threads) }));
         return undefined;
       }
       if (kind === "contacts") {
