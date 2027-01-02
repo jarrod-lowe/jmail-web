@@ -22,7 +22,7 @@ import {
 import { Icon } from "./icons";
 import { FLAGGED, type List, placeName, UNREAD } from "./lists";
 import { visible } from "./names";
-import { Button } from "./parts";
+import { Button, Problem } from "./parts";
 import type { Listed } from "./session";
 
 /** What can be chosen from. */
@@ -455,15 +455,6 @@ function Tick({
       />
       {children}
     </label>
-  );
-}
-
-/** It is always there, as a screen reader says only what changes in it. */
-function Problem({ says }: { says: string | undefined }) {
-  return (
-    <p className="wrong" role="alert">
-      {says}
-    </p>
   );
 }
 

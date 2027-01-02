@@ -14,13 +14,14 @@ const opened = vi.fn<(path: string) => void>();
 const moved = vi.fn<(at: object, thread: object, place: string) => void>();
 const many = {
   moveAll: async () => undefined,
+  putOffAll: async () => undefined,
   flagAll: async () => undefined,
   readAll: async () => undefined,
   labelAll: async () => undefined,
   tell: () => undefined,
 };
 const onOlder = vi.fn<(account: string) => void>();
-const canMoveTo = new Set(["now", "listen", "desk", "think", "archive"]);
+const canMoveTo = new Set(["now", "listen", "desk", "think", "day", "archive"]);
 
 function show(
   accounts: Account[],
@@ -35,11 +36,12 @@ function show(
   return render(
     <ListPage
       list={listAt(state.path) ?? SWEEP}
-      accounts={accounts.map(({ id, name, counts, inbox, labels }) => ({
+      accounts={accounts.map(({ id, name, counts, inbox, labels, timeZone, dayStartsAt }) => ({
         id,
         name,
         counts,
         labels,
+        zone: { timeZone, dayStartsAt },
         page: state.none ? undefined : inbox,
         older: state.older,
         rules: { state: "loading" },
@@ -225,6 +227,7 @@ test("Waiting and Everything have their parts, and the others have none", () => 
     ["Listen", "/waiting/listen", null],
     ["Desk", "/waiting/desk", "page"],
     ["Think", "/waiting/think", null],
+    ["Coming back", "/waiting/coming-back", null],
   ]);
   cleanup();
   show([account()], { path: "/everything" });
@@ -239,7 +242,7 @@ test("Waiting and Everything have their parts, and the others have none", () => 
 });
 
 test.each([
-  ["/waiting/desk", "Waiting", 3],
+  ["/waiting/desk", "Waiting", 4],
   ["/everything", "Everything", 6],
 ])("at %s each part of %s has an icon of its own", (path, name, parts) => {
   show([account()], { path });
@@ -306,12 +309,14 @@ test("Move opens the row of places over its card, and only one is open", () => {
     "Listen",
     "DeskHere",
     "Think",
+    "A day",
     "Archive",
   ]);
   expect(boxes.map((one) => one.getAttribute("aria-disabled"))).toEqual([
     "false",
     "false",
     "true",
+    "false",
     "false",
     "false",
   ]);

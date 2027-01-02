@@ -1,10 +1,13 @@
 import { expect, test } from "vitest";
 import {
   type Change,
+  hasWayBack,
+  isAsAsked,
   type Mark,
   openChanges,
   opposite,
   type Page,
+  reversed,
   toSend,
   type What,
 } from "./changes";
@@ -312,4 +315,80 @@ test("marking a thread read is for the messages that the user had, and unread fo
   expect([...unread(at("one"), came)]).toEqual([]);
   begin(T("one", 5, { arrived: 3 }), { read: false });
   expect([...unread(at("one"), came)]).toEqual(["late"]);
+});
+
+const MONDAY = { at: "2027-01-03T18:00:00.000Z", by: "you", values: { next: { id: "now" } } };
+const FRIDAY = { at: "2027-01-07T18:00:00.000Z", by: "a-rule", values: { what: "bins" } };
+/** What is sent to take a timer back, which says nothing of who set it. */
+const again = ({ at: moment, values }: typeof MONDAY | typeof FRIDAY) => ({ at: moment, values });
+
+test("a thread that is put off has the timer at once, and any move takes it away", () => {
+  const { begin, list } = open();
+  const day = (given: Thread) => list("home", "day", page(0, [given])).threads[0]?.timer;
+  const one = T("one", 5, { place: "day", timer: FRIDAY });
+  expect(day(one)).toEqual(FRIDAY);
+  begin(one, { read: true });
+  begin(one, { place: "day" });
+  expect(day(one)).toEqual(FRIDAY);
+  begin(one, { place: "day", timer: again(MONDAY) });
+  expect(day(one)).toEqual(MONDAY);
+  begin(one, { clearTimer: true });
+  expect(day(one)).toBeUndefined();
+  const two = T("two", 5, { timer: FRIDAY });
+  begin(two, { place: "desk" });
+  expect(list("home", "desk", page(0, [])).threads.map(({ timer }) => timer)).toEqual([undefined]);
+});
+
+test.each<[string, Partial<Thread>, What, What]>([
+  [
+    "a move of a thread with a timer",
+    { place: "now", timer: FRIDAY },
+    { place: "desk" },
+    { place: "now", timer: again(FRIDAY) },
+  ],
+  [
+    "putting off one without",
+    { place: "now" },
+    { place: "day", timer: again(MONDAY) },
+    { place: "now" },
+  ],
+  [
+    "another day",
+    { place: "day", timer: FRIDAY },
+    { place: "day", timer: again(MONDAY) },
+    { place: "day", timer: again(FRIDAY) },
+  ],
+  // Core refuses a move to `day` without a timer, also of a thread that is there.
+  [
+    "the first day of one that had none",
+    { place: "day" },
+    { place: "day", timer: again(MONDAY) },
+    { clearTimer: true },
+  ],
+  ["marking one read", { place: "day", timer: FRIDAY }, { read: true }, { read: false }],
+])("what takes back %s", (_, shown, what, back) => {
+  const { putOn, takeOff, ...rest } = reversed({ at: at("one"), what, shown: T("one", 5, shown) });
+  expect([rest, putOn, takeOff]).toEqual([back, [], []]);
+});
+
+test("a thread that waits for no day can't be moved back there", () => {
+  const from = (place: string, to: string, timer?: typeof FRIDAY) =>
+    hasWayBack({ what: { place: to }, shown: T("one", 5, { place, ...(timer && { timer }) }) });
+  expect([from("day", "now"), from("day", "now", FRIDAY)]).toEqual([false, true]);
+  expect([from("day", "day"), from("now", "day")]).toEqual([true, true]);
+});
+
+test("a day counts as set if core has the same moment, however it is written", () => {
+  const change = (what: What, timer?: typeof MONDAY): Change => ({
+    at: at("one"),
+    what,
+    shown: T("one", 5),
+    result: { id: "one", thread: T("one", 5, { place: "day", ...(timer && { timer }) }) },
+  });
+  const what = { place: "day", timer: again(MONDAY) };
+  expect(isAsAsked(change(what, { ...MONDAY, at: "2027-01-03T18:00:00Z" }))).toBe(true);
+  expect(isAsAsked(change(what, { ...MONDAY, at: FRIDAY.at }))).toBe(false);
+  expect(isAsAsked(change(what))).toBe(false);
+  expect(isAsAsked(change({ clearTimer: true }))).toBe(true);
+  expect(isAsAsked(change({ clearTimer: true }, MONDAY))).toBe(false);
 });

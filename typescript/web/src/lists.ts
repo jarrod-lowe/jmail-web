@@ -9,6 +9,8 @@ export interface List {
   counted?: true;
   /** The name of its icon, if that isn't its `id`. */
   icon?: string;
+  /** The number on its tab leaves it out, as there is nothing to do with what is in it yet. */
+  isLater?: true;
 }
 
 /** How many threads a list has, by its ID, as core gives it. */
@@ -29,10 +31,18 @@ export const SWEEP: List = { id: "inbox", name: "Sweep", path: "/", counted: tru
 export const ARCHIVE: List = { id: "archive", name: "Archive", path: "/everything/archive" };
 const TRASH: List = { id: "trash", name: "Trash", path: "/everything/trash" };
 const SPAM: List = { id: "spam", name: "Spam", path: "/everything/spam" };
-const NOW: List = { id: "now", name: "Now", path: "/now", counted: true };
+export const NOW: List = { id: "now", name: "Now", path: "/now", counted: true };
 const LISTEN: List = { id: "listen", name: "Listen", path: "/waiting/listen", counted: true };
 const DESK: List = { id: "desk", name: "Desk", path: "/waiting/desk", counted: true };
 const THINK: List = { id: "think", name: "Think", path: "/waiting/think", counted: true };
+/** Where threads wait that were put off. Core has each there only with a timer, if a person moves it. */
+export const DAY: List = {
+  id: "day",
+  name: "Coming back",
+  path: "/waiting/coming-back",
+  counted: true,
+  isLater: true,
+};
 export const UNREAD: List = {
   id: "unread",
   name: "Unread",
@@ -54,7 +64,7 @@ export const ALL: List = { id: "all", name: "Everything", path: "/everything" };
  */
 export const SEARCH: List = { id: "search", name: "Search", path: "/everything/search" };
 
-export const WAITING: Tab = { name: "Waiting", lists: [LISTEN, DESK, THINK] };
+export const WAITING: Tab = { name: "Waiting", lists: [LISTEN, DESK, THINK, DAY] };
 export const EVERYTHING: Tab = {
   name: "Everything",
   lists: [ALL, UNREAD, FLAGGED, ARCHIVE, TRASH, SPAM],
@@ -66,8 +76,11 @@ export const TABS: readonly Tab[] = [
   EVERYTHING,
 ];
 
-/** Where the row of a "Move" button can send a thread, in its order. Nothing is sent back to Sweep. */
-export const ROW: readonly List[] = [NOW, LISTEN, DESK, THINK, ARCHIVE];
+/**
+ * Where the row of a "Move" button can send a thread, in its order. Nothing is sent back to Sweep. The button for a day
+ * says what the user chooses next.
+ */
+export const ROW: readonly List[] = [NOW, LISTEN, DESK, THINK, { ...DAY, name: "A day" }, ARCHIVE];
 
 /** Where only the quiet buttons of an open thread can send it. */
 export const QUIET: readonly List[] = [TRASH, SPAM];

@@ -65,6 +65,7 @@ export function ChooseBar({
   chosen,
   all,
   more,
+  day,
   canMoveTo,
   onAll,
   onEnd,
@@ -78,6 +79,8 @@ export function ChooseBar({
   all: number;
   /** Whether there are older ones that core hasn't given yet. */
   more: boolean;
+  /** In short, the day that they all wait for. */
+  day: string | undefined;
   canMoveTo: ReadonlySet<string>;
   onAll: () => void;
   onEnd: () => void;
@@ -139,7 +142,7 @@ export function ChooseBar({
       </div>
       {why !== undefined && <p className="quiet">{why}</p>}
       {isMoving ? (
-        <Boxes here={here} canMoveTo={canMoveTo} onMove={onMove} />
+        <Boxes here={here} day={day} canMoveTo={canMoveTo} onMove={onMove} />
       ) : (
         <fieldset className="boxes" aria-label="Do with the chosen threads">
           <Deed icon="move" onPress={() => setWent({ isMoving: true })}>

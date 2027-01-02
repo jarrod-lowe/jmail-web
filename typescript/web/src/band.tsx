@@ -52,7 +52,14 @@ export function MailBand({
                   onPress={() => onGo(to.path)}
                 >
                   {tab.name}
-                  {tab !== EVERYTHING && <HowMany count={sumOf(counts, tab.lists)} />}
+                  {tab !== EVERYTHING && (
+                    <HowMany
+                      count={sumOf(
+                        counts,
+                        tab.lists.filter(({ isLater }) => !isLater),
+                      )}
+                    />
+                  )}
                 </Link>
               </li>
             );

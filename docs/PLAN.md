@@ -146,12 +146,12 @@ sketches. In a long thread they had to scroll all the way up to reach the contro
 worked. The swipe came after that. That works in `test` too, on the
 owner's phone.
 
-- **Tabs:** Sweep, Now, Waiting (Listen, Desk, Think) and Everything (All, Unread, Archive, Trash, Spam).
+- **Tabs:** Sweep, Now, Waiting (Listen, Desk, Think, and since [Web 17](#web-17-put-a-thread-off-until-a-day) Coming back) and Everything (All, Unread, Archive, Trash, Spam).
 - **The first place is called Sweep** (the owner, 2026-12-31). "Inbox", which the app said until then, was only a stand-in.
   Core's ID for it is still `inbox`.
 - **Each place has its icon wherever the user picks one** (the owner, 2027-01-02): in the row of places, the parts of
   Waiting and Everything, and the filters. Sweep's is a broom. The tabs and the cards have words only, and so do the parts
-  on the narrowest phones, which don't have room for both.
+  on the narrowest phones, which don't have room for both. On a phone the icons of Waiting's parts are over the words.
 - **One "Move" button on each card** opens the row of places, as in the
   [mock-up](../mockups/three-stages/index.html). Archive is just one of them. The same row is at the bottom of an open
   thread. It shows the thread's own place greyed, marked "Here".
@@ -283,7 +283,7 @@ Agreed with the owner on 2027-01-01, from what the [mock-up](../mockups/three-st
 | [Web 14](#web-14-sweep-in-batches) | Sweep a few threads at a time, with "Archive these" for those that you didn't move | |
 | [Web 15](#web-15-one-senders-threads-in-one-card) | Fold together the threads from one sender | Web 14 |
 | Web 16 | Keyboard shortcuts, and a list of them | Web 14 |
-| Web 17 | Put a thread off until a date, with a calendar, and see what is coming back | Web 11, and core 6.12 and 6.25 |
+| [Web 17](#web-17-put-a-thread-off-until-a-day) | Put a thread off until a day, and see what is coming back | Web 11, and core 6.12 and 6.25 |
 | Web 18 | Write a note, change it and delete it. The form is made from what [the type says it needs](https://github.com/jarrod-lowe/jmail-core/blob/main/docs/design/architecture/TYPE-CONTRACT.md#fields-that-come-later), so that it works for any type that only saves | Web 11, core 11.8, 11.1, 11.2 and 11.7, and note 11.4 |
 | Web 19 | Next steps, in a thread and on its card | Web 18, and core 11.3 |
 
@@ -378,6 +378,38 @@ Agreed with the owner on 2027-01-01, from sketches. **Done** (2027-01-01): the o
 - **A batch has up to 13 cards** in place of 13 threads, and up to 100 threads. This changes Web 14. The numbers on the buttons
   are still of threads.
 - **New mail from the sender waits behind "Show 2 new",** and then joins the card.
+
+#### Web 17: put a thread off until a day
+
+Agreed with the owner on 2027-01-02, from sketches. Two PRs. **The first is built, and not tried in `test` yet.**
+
+**The first PR: put it off, and see what is coming back.**
+
+- **"A day" is in the row of places,** between Think and Archive, on a card, a folded card, an open thread and for chosen
+  threads. It opens "Which day?".
+- **Two weeks of buttons, from tomorrow.** Pressing one puts the thread off at once. A line says "Put off until Friday 8
+  January", with Undo.
+- **"Or a later day" is the browser's own date field.** An iPhone may ignore its limits, so the app checks the day itself and
+  says what is wrong. Core takes up to 400 days ahead.
+- **A day starts when the account says it does,** in the account's time zone. The dialog says "Its time comes at 7 am that day".
+  If chosen threads are of accounts with different hours, it leaves out the hour.
+- **"Coming back" is the fourth part of Waiting.** It is in groups by day, the soonest first. A thread whose time has passed is
+  under "Today" until a rule moves it, which takes up to an hour. One without a time is last, under "No day".
+- **The number on the Waiting tab leaves these out,** as there is nothing to do for them yet. The part has its own number.
+- **In a thread that waits, "A day" says which day,** and pressing it changes that. In Everything and in a search, its card
+  says "Coming back 4 Jan".
+- **Undo puts back the day too,** after any move. A thread that waited without a day has no Undo when it is moved out, as core
+  takes none back without a time.
+- **There is no warning if no rule would bring a thread back** (the owner, 2027-01-02). The app can't know what the rules will
+  do, so a warning would be "so unreliable as to be useless and noisy". That is why the dialog says only when its time comes,
+  and not where it goes.
+- **A timer on a thread in another place doesn't show.** Rules can set those.
+- **A calendar to jump to a day in "Coming back"** isn't there, and can come if the list gets long.
+
+**The second PR, still to come:** what came back is on top of Now, under "Back today" and "Came back earlier". That is any thread
+that a rule moved from `day` to `now`, until it is moved again. The app then gets all of Now.
+
+[How it works](ARCHITECTURE.md#threads-that-wait-for-a-day).
 
 ### Web 22: search
 

@@ -395,6 +395,7 @@ test("all places can be chosen, Trash and Spam too, and results there show", asy
     "Listen",
     "Desk",
     "Think",
+    "Coming back",
     "Archive",
     "Trash",
     "Spam",
@@ -402,7 +403,7 @@ test("all places can be chosen, Trash and Spam too, and results there show", asy
   const icons = screen
     .getAllByRole("checkbox")
     .map((one) => one.parentElement?.querySelector("svg")?.innerHTML);
-  expect([icons.includes(undefined), new Set(icons).size]).toEqual([false, 8]);
+  expect([icons.includes(undefined), new Set(icons).size]).toEqual([false, 9]);
   await tick("Trash");
   await done();
   expect([cards(), wheres()]).toEqual([
