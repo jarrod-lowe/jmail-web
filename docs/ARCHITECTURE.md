@@ -260,7 +260,7 @@ searched for.
   back sends the old timer's `at` and `values` again. Core takes a time that has passed, so a late Undo works.
 - **Core refuses a move to `day` without a timer,** also of a thread that is there. So Undo of the first day that such a thread
   got sends `clearTimer` and no place.
-- **"Coming back" and Now are fetched whole,** each time, as core has the thread with the latest message first, and the soonest or
+- **"Later" and Now are fetched whole,** each time, as core has the thread with the latest message first, and the soonest or
   the last that came back can be on any page. Leaving such a list keeps all its pages. `src/groups.ts` has the order and the
   groups of both, and a list that is there is fetched and kept like that.
 - **What came back is known by the label of Now on the thread:** its `from` is `day`, and its `by` isn't `you`. Its `at` is when.
@@ -284,7 +284,7 @@ sees](PLAN.md#step-3-older-mail-and-counts) was agreed on 2026-12-31.
   as there were, so what the user scrolled to doesn't go.
 - **A thread that is on two pages shows once,** as the later page has it.
 - **A page can be empty and still not be the last.** Then the app goes on to the next.
-- **Leaving a list for another leaves only its first page,** except for [Coming back and Now](#threads-that-wait-for-a-day). Opening a thread and going back leaves them all.
+- **Leaving a list for another leaves only its first page,** except for [Later and Now](#threads-that-wait-for-a-day). Opening a thread and going back leaves them all.
 - **The older messages of an open thread are put above it.** If so many came in while it was open that core's first page has
   none of those that show, the app gets the pages between too.
 

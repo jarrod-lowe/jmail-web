@@ -74,7 +74,7 @@ const press = (name: string | RegExp) =>
 const follow = (name: RegExp) => after(() => fireEvent.click(screen.getByRole("link", { name })));
 async function put(subject: string, nth: number): Promise<void> {
   await press(`Move: ${subject}`);
-  await press(/^A day/);
+  await press(/^Later/);
   await press(long(nth));
 }
 const line = () => document.querySelector(".moved p:not([role])")?.textContent;
@@ -82,7 +82,7 @@ const alert = () => screen.queryByRole("alert")?.textContent;
 const sent = () => world.changes.at(-1);
 const cardsIn = (list: Element | null | undefined) =>
   [...(list?.querySelectorAll(".subject bdi") ?? [])].map((one) => one.textContent);
-/** The days of "Coming back", with the threads under each. */
+/** The days in "Later", with the threads under each. */
 const groups = () =>
   [...document.querySelectorAll("main .day")].map((one) => [
     one.textContent,
@@ -104,7 +104,7 @@ const where = () => [...document.querySelectorAll(".where")].map((one) => one.te
 test("a thread is put off with one press on a day, and Undo brings it back", async () => {
   await open("/now", [bike()]);
   await press("Move: Bike");
-  await press("A day");
+  await press("Later");
   const dialog = screen.getByRole("dialog", { name: "Which day?" });
   expect(dialog.textContent).toMatch(/Its time comes at 7.(am|AM) that day\./);
   expect(within(dialog).queryByRole("button", { name: longDay(dayOf(now, HOME), now, HOME) })).toBe(
@@ -131,7 +131,7 @@ test("a thread is put off with one press on a day, and Undo brings it back", asy
 test("closing the dialog changes nothing, and the focus is on the thread", async () => {
   await open("/now", [bike()]);
   await press("Move: Bike");
-  await press("A day");
+  await press("Later");
   await press("Close");
   expect([world.changes, line()]).toEqual([[], undefined]);
   expect(cardsIn(document.activeElement)).toEqual(["Bike"]);
@@ -140,7 +140,7 @@ test("closing the dialog changes nothing, and the focus is on the thread", async
 test("a later day is checked by the app, as not every browser keeps to the limits", async () => {
   await open("/now", [bike()]);
   await press("Move: Bike");
-  await press("A day");
+  await press("Later");
   const field = screen.getByLabelText<HTMLInputElement>("Or a later day");
   expect(field.min).toBe(day(1));
   const set = async (value: string) => {
@@ -159,7 +159,7 @@ test("a later day is checked by the app, as not every browser keeps to the limit
 
 test("what is coming back is in groups by day, the soonest first, whatever page it is on", async () => {
   world.most = 1;
-  await open("/waiting/coming-back", [
+  await open("/waiting/later", [
     hall(),
     gate(),
     thread({ id: "none", subject: "None", lastAt: at(9), place: "day" }),
@@ -185,22 +185,20 @@ test("what is coming back is in groups by day, the soonest first, whatever page 
 });
 
 test("the tab's number leaves out what is coming back, and its own part has it", async () => {
-  await open("/waiting/coming-back", [hall(), gate(), bike({ place: "desk" })]);
+  await open("/waiting/later", [hall(), gate(), bike({ place: "desk" })]);
   expect(screen.getByRole("link", { name: /^Waiting/ }).textContent).toBe("Waiting 1 conversation");
-  expect(screen.getByRole("link", { name: /^Coming back/ }).textContent).toBe(
-    "Coming back 2 conversations",
-  );
+  expect(screen.getByRole("link", { name: /^Later/ }).textContent).toBe("Later 2 conversations");
 });
 
 test("another day moves a thread to its group at once, and Undo puts the old one back", async () => {
-  await open("/waiting/coming-back", [hall(), gate()]);
+  await open("/waiting/later", [hall(), gate()]);
   await press("Move: Gate");
-  const button = screen.getByRole("button", { name: /^A day/ });
+  const button = screen.getByRole("button", { name: /^Later/ });
   expect([button.textContent, button.getAttribute("aria-disabled")]).toEqual([
-    `A day${short(2)}`,
+    `Later${short(2)}`,
     "false",
   ]);
-  await press(/^A day/);
+  await press(/^Later/);
   expect(screen.getByRole("button", { pressed: true }).getAttribute("aria-label")).toBe(long(2));
   await press(long(9));
   expect(groups()).toEqual([[long(9), "Hall", "Gate"]]);
@@ -225,7 +223,7 @@ test("Undo of any move puts back the timer, also one that a rule set", async () 
 
 test("Undo is there for the same day too, as a rule may have meant something else by it", async () => {
   const values = { next: { id: "archive" } };
-  await open("/waiting/coming-back", [gate(timer(2, { by: "a-rule", values }))]);
+  await open("/waiting/later", [gate(timer(2, { by: "a-rule", values }))]);
   await put("Gate", 2);
   expect(sent()).toMatchObject({ place: "day", timer: { values: NEXT } });
   await press("Undo");
@@ -234,7 +232,7 @@ test("Undo is there for the same day too, as a rule may have meant something els
 
 test("a thread with no day can get one, and lose it again, but not be moved back once it left", async () => {
   const none = thread({ id: "none", subject: "None", place: "day" });
-  await open("/waiting/coming-back", [none]);
+  await open("/waiting/later", [none]);
   await put("None", 4);
   expect(groups()).toEqual([[long(4), "None"]]);
   await press("Undo");
@@ -248,13 +246,18 @@ test("a thread with no day can get one, and lose it again, but not be moved back
 });
 
 test("an open thread says its day, and another takes it back to the list", async () => {
-  await open("/waiting/coming-back", [gate()]);
+  await open("/waiting/later", [gate()]);
   await follow(/Gate/);
-  expect(screen.getByRole("button", { name: /^A day/ }).textContent).toBe(`A day${short(2)}`);
-  await press(/^A day/);
+  expect(screen.getByRole("button", { name: /^Later/ }).textContent).toBe(`Later${short(2)}`);
+  await press(/^Later/);
   await press(long(5));
   expect(groups()).toEqual([[long(5), "Gate"]]);
   expect(line()).toContain(`Put off until ${long(5)}`);
+});
+
+test("outside its own list, a thread in Later says its day, or only where it is", async () => {
+  await open("/everything", [gate(), thread({ id: "none", subject: "None", place: "day" })]);
+  expect(where()).toEqual(["In Later", `Coming back ${short(2)}`]);
 });
 
 test("chosen threads are put off together, each from where it was", async () => {
@@ -263,7 +266,7 @@ test("chosen threads are put off together, each from where it was", async () => 
     await press(`Choose: ${one}`);
   }
   await press("Move");
-  await press("A day");
+  await press("Later");
   expect(screen.getByRole("dialog").textContent).toContain("Their time comes at 7");
   await press(long(3));
   expect(line()).toBe(`Put off 3 until ${long(3)}`);
@@ -289,7 +292,7 @@ test("each account has its own time zone and hour", async () => {
   await press("Choose: Bike");
   await press("Choose: Roster");
   await press("Move");
-  await press("A day");
+  await press("Later");
   expect(screen.getByRole("dialog").textContent).toContain("Their time comes that day.");
   await press(long(6));
   expect(world.changes.map(({ id, timer: set }) => [id, set?.at])).toEqual([
@@ -353,14 +356,14 @@ test("if core can't be reached, the thread stays and a line says so", async () =
 test("a folded card puts all its threads off together", async () => {
   await open("/", [], [offer("one", 3), offer("two", 2)]);
   await press("Move all 2 from Shop");
-  await press("A day");
+  await press("Later");
   expect(screen.getByRole("dialog").textContent).toContain("Their time comes at 7");
   await press(long(1));
   expect(line()).toBe(`Put off 2 until ${long(1)}`);
   expect(world.changes.map(({ place }) => place)).toEqual(["day", "day"]);
 });
 
-/** A thread that a rule moved from "Coming back" to Now. */
+/** A thread that a rule moved from "Later" to Now. */
 const back = (id: string, minute: number, ago: number, more: Partial<Thread> = {}) =>
   thread({
     id,
@@ -409,7 +412,7 @@ test("Now has no headings if nothing came back, and the last that did takes them
 
 test("a thread that a person moves to Now isn't back, also before core answers", async () => {
   const labels = [{ id: "day", by: "a-rule", from: "day", at: now.toISOString() }];
-  await open("/waiting/coming-back", [gate({ labels })]);
+  await open("/waiting/later", [gate({ labels })]);
   await press("Move: Gate");
   let answer: (() => void) | undefined;
   world.next.set(

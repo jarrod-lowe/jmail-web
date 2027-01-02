@@ -13,7 +13,7 @@ test("the tabs, and what is in them", () => {
     "Listen",
     "Desk",
     "Think",
-    "A day",
+    "Later",
     "Archive",
   ]);
 });
@@ -44,7 +44,7 @@ test("a place has the app's name for it, or none", () => {
     "Sweep",
     "Desk",
     "Trash",
-    "Coming back",
+    "Later",
     undefined,
     undefined,
     undefined,
