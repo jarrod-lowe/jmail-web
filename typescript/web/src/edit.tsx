@@ -21,10 +21,12 @@ import {
   dropStep,
   eachOf,
   gapsOf,
+  isToName,
   LONGEST,
   type Mistake,
   mistakesIn,
   moveStep,
+  ownIn,
   partOf,
   partsFor,
   type Step,
@@ -33,6 +35,7 @@ import {
   valuesOver,
   withArg,
   withHow,
+  withOwn,
   withoutArg,
   withPart,
   withRef,
@@ -41,7 +44,7 @@ import {
 import { Icon } from "./icons";
 import { StepSays } from "./offer";
 import { Button, Ways } from "./parts";
-import { type Given, lineOf, nameOf, type Sort, sortOf, UNKNOWN, valueOf } from "./words";
+import { type Given, lineOf, namedIn, nameOf, type Sort, sortOf, UNKNOWN, valueOf } from "./words";
 
 /** In a step that is open, its first field, or what closes it if it has none. In another, the line that opens it. */
 export const inStep = (key: number) => `[data-step="${key}"] :is(.step, select, input, .close)`;
@@ -316,7 +319,9 @@ function StepLine({
           given,
         )}
         onStep={(next) => onChange((now) => changeStep(now, key, next))}
-        onArg={(arg) => onFocus(`[data-step="${key}"] [data-arg="${arg}"] :is(select, input)`)}
+        onArg={(arg) =>
+          onFocus(`[data-step="${key}"] [data-arg="${arg}"] :is(select, input, .add-own)`)
+        }
       />
       <Wrong mistakes={mistakes} />
       <button type="button" className="link close" aria-expanded onClick={() => openAt(undefined)}>
@@ -357,8 +362,8 @@ function PartFields({ step, given, values, onStep, onArg }: StepFields) {
   const { args = {} } = step;
   const takes = part?.takes ?? [];
   const spare = takes.filter(({ key, needed }) => !needed && !(key in args));
-  /** Those that the rule named, or that nobody knows. */
-  const others = Object.keys(part ? args : {}).filter(
+  /** Those that nobody knows. */
+  const others = Object.keys(part && !part.takesOwn ? args : {}).filter(
     (key) => !takes.some((one) => one.key === key),
   );
   const options = parts.map((one): Option => [one.id, one.name]);
@@ -409,6 +414,14 @@ function PartFields({ step, given, values, onStep, onArg }: StepFields) {
             )}
           </Line>
         ))}
+      {part?.takesOwn && (
+        <OwnFields
+          // Another action has others.
+          key={id}
+          own={part.takesOwn}
+          {...{ step, given, values, onStep, onArg }}
+        />
+      )}
       {others.map((key) => (
         <p key={key} className="fixed">
           <bdi>{argOf(step, key, given)}</bdi>
@@ -433,7 +446,120 @@ function PartFields({ step, given, values, onStep, onArg }: StepFields) {
   );
 }
 
-/** What the line of the step says of one argument, such as one whose name the rule chose. */
+/** The values that the rule names itself, each with what it is, and a button to add one. */
+function OwnFields({
+  own: { kind, most },
+  step,
+  given,
+  values,
+  onStep,
+  onArg,
+}: StepFields & { own: { kind: string; most: number } }) {
+  const all = ownIn(step, given);
+  const change = (next: [name: string, value: unknown][]) => onStep(withOwn(step, next, given));
+  return (
+    <>
+      {all.map(([name, value], nth) => (
+        // Its name is what the user changes, so it can't tell one from another.
+        <fieldset key={nth} aria-label={name || "New value"} className="fields">
+          <Line arg={`own ${nth}`} label="name">
+            {(field) => (
+              <>
+                <OwnName
+                  field={field}
+                  name={name}
+                  names={given.own}
+                  onName={(text) => change(all.with(nth, [text, value]))}
+                />
+                <button
+                  type="button"
+                  className="tool"
+                  aria-label={`Take out: ${name || "New value"}`}
+                  title="Take out"
+                  onClick={() => {
+                    change(all.toSpliced(nth, 1));
+                    onArg("own");
+                  }}
+                >
+                  <Icon name="close" />
+                </button>
+              </>
+            )}
+          </Line>
+          <Line label="value">
+            {(field) => (
+              <Arg
+                // One that is taken out leaves its place to the next, and the text that is being written with it.
+                key={`${all.length} ${nth}`}
+                field={field}
+                sort={{ key: name, name: name || "New value", kind }}
+                value={value}
+                given={given}
+                values={values}
+                onValue={(next) => change(all.with(nth, [name, next]))}
+              />
+            )}
+          </Line>
+        </fieldset>
+      ))}
+      {all.length < most && (
+        <div data-arg="own" className="adds">
+          <button
+            type="button"
+            className="add-own"
+            onClick={() => {
+              change([...all, ["", undefined]]);
+              onArg(`own ${all.length}`);
+            }}
+          >
+            <Icon name="plus" />A value of its own
+          </button>
+        </div>
+      )}
+    </>
+  );
+}
+
+/** The name that a rule gives a value, or that it asks for one by. `names` are some to choose from. */
+function OwnName({
+  field,
+  label,
+  name,
+  names,
+  onName,
+}: {
+  field: Field;
+  label?: string;
+  name: string;
+  names?: string[] | undefined;
+  onName: (name: string) => void;
+}) {
+  const list = useId();
+  return (
+    <>
+      <input
+        {...field}
+        aria-label={label}
+        autoComplete="off"
+        autoCapitalize="off"
+        spellCheck={false}
+        maxLength={LONGEST.ownName}
+        list={names && list}
+        value={name}
+        onChange={({ target }) => onName(target.value.trim())}
+      />
+      {names && (
+        <datalist id={list}>
+          {names.map((one) => (
+            <option key={one}>{one}</option>
+          ))}
+        </datalist>
+      )}
+    </>
+  );
+}
+
+/** What the line of the step says of one argument that the app doesn't know. */
 function argOf(step: Step, key: string, given: Given): string {
   const { parts } = lineOf({ ...step, args: { [key]: step.args?.[key] } }, given);
   return parts
@@ -459,38 +585,49 @@ function Arg({
   values: Value[];
   onValue: (value: unknown) => void;
 }) {
-  const { fixed, refs, typed } = choicesFor(sort, values, given);
+  const { fixed, refs, typed: can } = choicesFor(sort, values, given);
+  /** Which of the two the user writes, where either can be. */
+  const [either, setEither] = useState<Typed>(typeof value === "number" ? "number" : "text");
+  const typed = can === "any" ? either : can;
   const says = (one: unknown) => valueOf(one, sort, given);
   if (!canChoose(sort, given)) {
     return <span className="fixed">{says(value)}</span>;
   }
   const isTyped = typeof value === "string" || typeof value === "number";
-  const isOwn = typed !== undefined && (isTyped || refs.length === 0);
+  const isOnly = refs.length === 0 && fixed.length === 0;
+  const isOwn = typed !== undefined && (isTyped || isOnly);
   const write = typed && (
     <Type
-      field={refs.length > 0 ? { ...field, id: `${field.id}-own` } : field}
-      label={refs.length > 0 ? `${sort.name}, written here` : undefined}
+      key={typed}
+      field={isOnly ? field : { ...field, id: `${field.id}-own` }}
+      label={isOnly ? undefined : `${sort.name}, written here`}
       value={isTyped ? value : ""}
       typed={typed}
       most={given.names.limits.text}
       onType={onValue}
     />
   );
-  if (typed && refs.length === 0 && (isTyped || value === undefined)) {
+  if (typed && isOnly && (isTyped || value === undefined)) {
     return write;
   }
   return (
     <div className="stack">
       <Choose
         field={field}
-        value={isOwn ? WRITE : value}
+        value={isOwn ? (can === "any" ? typed : WRITE) : value}
         says={says}
         options={[
-          ...(typed ? [[WRITE, "Written here"] satisfies Option] : []),
+          ...(can === "any" ? EITHER : typed ? [[WRITE, "Written here"] satisfies Option] : []),
           ...fixed.map((one): Option => [one, says(one)]),
         ]}
-        refs={refs.map((ref): Option => [{ ref }, nameOf(ref, given)])}
-        onChoose={(chosen) => onValue(chosen === WRITE ? "" : chosen)}
+        refs={refs.map((ref): Option => [{ ref }, optionOf(ref, given)])}
+        onChoose={(chosen) => {
+          if (chosen === "text" || chosen === "number") {
+            setEither(chosen);
+          }
+          // What is written in a step is never one of these, as it has an entry of its own.
+          onValue(typeof chosen === "string" ? "" : chosen);
+        }}
       />
       {isOwn && write}
     </div>
@@ -504,17 +641,21 @@ function IfFields({ step, given, values, onStep }: StepFields) {
   const sort = typeof ref === "string" ? sortOf(ref, given) : undefined;
   const compares = given.names.comparisons.find(({ id }) => id === how);
   const compared = comparedIn(step);
-  const choices = toCheck(values, given).map((one): Option => [one.ref, nameOf(one.ref, given)]);
+  const isNamed = typeof ref === "string" && namedIn(ref, given) !== undefined;
+  const choices = toCheck(values, given).map((one): Option => [
+    { ref: one.ref },
+    optionOf(one.ref, given),
+  ]);
   return (
     <div className="fields">
       <Line label="value" about={sort?.about}>
         {(field) => (
           <Choose
             field={field}
-            value={ref}
+            value={isOpen ? undefined : { ref }}
             says={() => nameOf(String(ref), given)}
             options={choices}
-            onChoose={(chosen) => onStep(withRef(step, String(chosen), values, given))}
+            onChoose={(chosen) => onStep(withRef(step, refOf(chosen) ?? "", values, given))}
           />
         )}
       </Line>
@@ -534,7 +675,7 @@ function IfFields({ step, given, values, onStep }: StepFields) {
       {sort && compared && (
         <Compared
           // What was being written for another value has nothing to do with this one.
-          key={keyOf(ref)}
+          key={keyOf(isNamed ? sort.kind : ref)}
           sort={eachOf(sort, given)}
           compared={compared}
           given={given}
@@ -563,14 +704,21 @@ function Compared({
   values: Value[];
   onValues: (values: unknown[]) => void;
 }) {
-  const { fixed, refs, typed } = choicesFor(sort, values, given);
+  const { fixed, refs: fromAbove, typed: can } = choicesFor(sort, values, given);
+  // The name of one to compare with can only be chosen.
+  const refs = fromAbove.filter((ref) => !isToName(ref));
   const last = compared.at(-1);
+  /** Which of the two the user writes, where either can be. */
+  const [either, setEither] = useState<Typed>(Number.isNaN(last) ? "number" : "text");
+  const typed = can === "any" ? either : can;
   /**
    * What the user is writing. If that is another value, it is already the last one, so Save never misses it. So is what isn't
-   * the number that it has to be, which is still here after the step was closed.
+   * the number that it has to be, which is still here after the step was closed. Where a text can be too, it is NaN.
    */
   const [{ text, isLast }, setOwn] = useState(() =>
-    typed === "number" && typeof last === "string" ? { text: last, isLast: true } : NOTHING,
+    typed === "number" && (typeof last === "string" || Number.isNaN(last))
+      ? { text: String(last), isLast: true }
+      : NOTHING,
   );
   const held = isLast ? compared.slice(0, -1) : compared;
   const says = (one: unknown) => valueOf(one, sort, given);
@@ -581,10 +729,11 @@ function Compared({
     setOwn(NOTHING);
     onValues([...(isNoValue(text, typed) ? held : compared), one]);
   };
+  const or = can === "any" ? "Or something else" : "Or from a step above";
   const box = useRef<HTMLDivElement>(null);
   const isFull = held.length >= given.names.limits.values;
   // Yes or no: both would say nothing, so another takes the place of the one that is there.
-  const isOne = fixed.includes(true) && compared.length <= 1;
+  const isOne = !typed && fixed.includes(true) && compared.length <= 1;
   if (!canChoose(sort, given)) {
     return (
       <Line label="any of">
@@ -636,9 +785,10 @@ function Compared({
               value={text}
               typed={typed}
               most={given.names.limits.text}
-              placeholder={held.length > 0 ? "Another, then Enter" : "Write one, then Enter"}
+              placeholder={`${can === "any" ? `A ${typed}` : held.length > 0 ? "Another" : "Write one"}, then Enter`}
               onText={(next) => {
-                const now = isNoValue(next, typed) ? next : written(next, typed);
+                const wrong = can === "any" ? Number.NaN : next;
+                const now = isNoValue(next, typed) ? wrong : written(next, typed);
                 const isNew = now !== undefined && !has(held, now);
                 setOwn({ text: next, isLast: isNew });
                 onValues(isNew ? [...held, now] : held);
@@ -649,12 +799,23 @@ function Compared({
           {(fixed.length > 0 || from.length > 0) && !isFull && (
             <Choose
               field={typed ? { ...field, id: `${field.id}-from` } : field}
-              label={typed ? "Or from a step above" : undefined}
+              label={typed ? or : undefined}
               value={undefined}
-              empty={typed ? "Or from a step above…" : held.length > 0 ? "Another…" : "Choose…"}
-              options={options(fixed)}
+              empty={typed ? `${or}…` : held.length > 0 ? "Another…" : "Choose…"}
+              options={[
+                ...(can === "any" ? EITHER.filter(([one]) => one !== typed) : []),
+                ...options(fixed),
+              ]}
               refs={from}
-              onChoose={add}
+              onChoose={(chosen) => {
+                if (chosen === "text" || chosen === "number") {
+                  setEither(chosen);
+                  setOwn(NOTHING);
+                  onValues(compared.filter((one) => !Number.isNaN(one)));
+                } else {
+                  add(chosen);
+                }
+              }}
             />
           )}
           {isFull && <p className="quiet">These are as many as there can be.</p>}
@@ -666,6 +827,13 @@ function Compared({
 
 /** Stands for what the user writes themselves, among what they can pick. */
 const WRITE = "write";
+
+type Typed = "text" | "number";
+/** The same, where a text can be, and also a number. */
+const EITHER: Option[] = [
+  ["text", "Text, written here"],
+  ["number", "A number, written here"],
+];
 
 /**
  * What a text that the user writes is as a value, if it is one. The spaces around it go: nobody sees them, a phone's keyboard
@@ -744,6 +912,15 @@ const has = (list: unknown[], one: unknown) => list.some((other) => keyOf(other)
 type Option = [value: unknown, name: string];
 const keyOf = (value: unknown) => JSON.stringify(value) ?? "";
 
+const refOf = (value: unknown): string | undefined =>
+  typeof value === "object" && value !== null && "ref" in value && typeof value.ref === "string"
+    ? value.ref
+    : undefined;
+
+/** What a value from above is called in a list. The last of those that a rule named is for another name. */
+const optionOf = (ref: string, given: Given) =>
+  isToName(ref) ? nameOf(ref, given).replace(/…$/, "another name…") : nameOf(ref, given);
+
 /** A list to pick from. What is chosen now is in it, even if nobody could choose it any more. */
 function Choose({
   field,
@@ -768,7 +945,16 @@ function Choose({
 }) {
   const isOpen = value === undefined || value === "";
   const all = [...options, ...refs];
-  const now = isOpen ? "" : keyOf(value);
+  /** The user is writing a name, which can be one of the list on the way to another. */
+  const [isNaming, setNaming] = useState(false);
+  const ref = refOf(value);
+  const isIn = all.some(([one]) => keyOf(one) === keyOf(value));
+  const toName = all.find(([one]) => {
+    const start = refOf(one) ?? "";
+    return isToName(start) && ref?.startsWith(start) === true;
+  })?.[0];
+  const named = isNaming || !isIn || keyOf(toName) === keyOf(value) ? refOf(toName) : undefined;
+  const now = isOpen ? "" : keyOf(named === undefined ? value : toName);
   const isThere = isOpen || all.some(([one]) => keyOf(one) === now);
   const draw = (some: Option[]) =>
     some.map(([one, name]) => (
@@ -776,7 +962,7 @@ function Choose({
         {name}
       </option>
     ));
-  return (
+  const list = (
     <select
       {...field}
       aria-label={label}
@@ -784,6 +970,7 @@ function Choose({
       onChange={({ target }) => {
         const chosen = all.find(([one]) => keyOf(one) === target.value);
         if (chosen) {
+          setNaming(false);
           onChoose(chosen[0]);
         }
       }}
@@ -793,6 +980,25 @@ function Choose({
       {draw(options)}
       {refs.length > 0 && <optgroup label="From a step above">{draw(refs)}</optgroup>}
     </select>
+  );
+  // Only where there can be a name, so that the list stays the same one when its field comes.
+  return all.some(([one]) => isToName(refOf(one) ?? "")) ? (
+    <div className="stack">
+      {list}
+      {named !== undefined && (
+        <OwnName
+          field={{ id: `${field.id}-name` }}
+          label="Name of the value"
+          name={ref?.slice(named.length) ?? ""}
+          onName={(name) => {
+            setNaming(true);
+            onChoose({ ref: `${named}${name}` });
+          }}
+        />
+      )}
+    </div>
+  ) : (
+    list
   );
 }
 

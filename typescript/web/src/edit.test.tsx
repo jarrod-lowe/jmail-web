@@ -471,7 +471,7 @@ test("what the app doesn't know shows, and stays as it is", async () => {
   expect(chosen("thread")).toBe("one certain thread");
   expect(options("thread")).toContain("New thread");
   await press(/^4 Do/);
-  expect(document.querySelector(".fixed")?.textContent).toBe("next: Renew");
+  expect(screen.getByLabelText<HTMLInputElement>("name").value).toBe("next");
   await press(/^5/);
   expect(wrongs()).toEqual([]);
   await press("Add a step: Stop");

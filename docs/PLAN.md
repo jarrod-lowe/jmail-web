@@ -350,7 +350,7 @@ Agreed with the owner on 2027-01-02, from sketches. Four PRs, which change only 
 | 1 | Change a rule | Built |
 | 2 | Make a rule, with a **+** in the list | Built |
 | 3 | Start a rule from an email | Built |
-| 4 | Set and read the values that a rule names itself, for a timer | Not built yet |
+| 4 | Set and read the values that a rule names itself, for a timer | Built |
 
 Changing a rule:
 
@@ -368,7 +368,6 @@ Changing a rule:
 - **There are no warnings** of what a rule could do. Core's explanations are there to read.
 - **One certain thread shows, and can't be searched for.** Only a rule that starts from an email can have "This conversation".
 - **The editor makes no labels,** so far.
-- **Timers' own values show, and stay as they are,** until the fourth PR.
 - **If a rule is changed on two devices, the last one saved wins,** as core doesn't check. Only what the user changed is sent, so
   a new name on one device and new steps on another both stay.
 
@@ -394,6 +393,17 @@ Starting a rule from an email:
   as nothing says what that thread is about.
 - **Of the rules that join a message to a thread, the first wins.** The app doesn't work out what rules mean (the owner), so it says
   nothing of that. The user can move the rule.
+
+A timer's own values:
+
+- **"Set timer" has "A value of its own",** up to 10 times. The user writes a name for it, and says what it is: a text, a number, yes
+  or no, a place, a label, or a value from a step above. It can be renamed, changed and taken out.
+- **A value is read under the name that it was set with,** such as "Timer › next" (the owner).
+- **After "Run Timer" the names that the account's rules set or read can be chosen,** and another can be written. Nothing says whether
+  any rule sets that one, as a timer can also be set by hand.
+- **Nobody can tell what sort such a value is before the rule runs,** not even core. So it can be compared with anything, and used
+  wherever core says that it may be. If rules set one name to different sorts, it is in the list once.
+- **Where anything can be, a text has quotes,** so that “3” isn't taken for 3.
 
 #### Web 14: Sweep in batches
 
