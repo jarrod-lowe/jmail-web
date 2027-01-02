@@ -165,6 +165,7 @@ function Mail({
         counts={accounts.flatMap(({ counts }) => counts)}
         refreshing={refreshing}
         updating={screen.updating}
+        hasStartingDot={screen.hasStartingDot}
         onGo={session.go}
         onSearch={() => {
           if (!enterBox()) {

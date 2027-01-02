@@ -59,8 +59,10 @@ export interface Rules {
   /** Gets the rules of an account. */
   load: (account: string) => Promise<void>;
   of: (account: string) => RulesSeen;
-  /** Gets the names and the starting rules again. The browser keeps the names, and core only says whether they are still current. */
-  loadShared: () => Promise<void>;
+  /** Gets the names again. The browser keeps them, and core only says whether they are still current. */
+  loadNames: () => Promise<void>;
+  /** Gets the starting rules again. It gives them only if core just did. */
+  loadStarting: () => Promise<StartingRules | undefined>;
   names: () => RuleNames;
   starting: () => StartingSeen;
   turn: (account: string, rule: Rule, isOn: boolean) => Promise<string | undefined>;
@@ -170,26 +172,27 @@ export function openRules(
   /** Something that is the same for every account. What there is of it stays if it can't be got again. */
   function share<T extends object>(ask: (to: Core) => Promise<T>) {
     let has: Shared<T> = "loading";
-    let getting: Promise<void> | undefined;
-    const getNow = async (mine: object): Promise<void> => {
-      let now: Shared<T>;
+    let getting: Promise<T | undefined> | undefined;
+    const getNow = async (mine: object): Promise<T | undefined> => {
+      let came: T | undefined;
       try {
         // Not at once, as `getting` has to be there before this can end.
         await Promise.resolve();
-        now = await ask(core());
+        came = await ask(core());
       } catch (error) {
         report(mine, error);
-        now = typeof has === "object" ? has : "failed";
       }
-      if (mine === login) {
-        getting = undefined;
-        has = now;
-        redraw();
+      if (mine !== login) {
+        return undefined;
       }
+      getting = undefined;
+      has = came ?? (typeof has === "object" ? has : "failed");
+      redraw();
+      return came;
     };
     return {
       has: () => has,
-      load: (): Promise<void> => {
+      load: (): Promise<T | undefined> => {
         if (getting) {
           return getting;
         }
@@ -290,9 +293,10 @@ export function openRules(
 
   return {
     load,
-    loadShared: async () => {
-      await Promise.all([names.load(), starting.load()]);
+    loadNames: async () => {
+      await names.load();
     },
+    loadStarting: starting.load,
     names: names.has,
     starting: starting.has,
     of: (account) => {

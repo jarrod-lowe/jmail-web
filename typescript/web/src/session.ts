@@ -66,6 +66,7 @@ import { openRules, type RuleNames, type RulesSeen, type StartingSeen, type Way 
 import type { Found, Search } from "./search";
 import { loadSettings } from "./settings";
 import { newCopy, type Spot, spotFor } from "./starting";
+import { openStartingDot } from "./starting-dot";
 import { rulesOn } from "./which";
 
 /** An account as the user sees it, with the changes that core hasn't answered yet. */
@@ -141,6 +142,10 @@ export interface LoggedIn {
   ruleNames: RuleNames;
   /** The rules that a new account starts with, for that page. */
   starting: StartingSeen;
+  /** Which starting rules core has now, if it says so. */
+  startingVersion: string | undefined;
+  /** There are starting rules that this browser hasn't shown yet, and that an account could have. */
+  hasStartingDot: boolean;
   /** The open thread as it is now, once core has given it. */
   opened: Thread | undefined;
   /** Its messages that show as unread, by their IDs. A new one that isn't in sight yet mostly doesn't. */
@@ -350,6 +355,7 @@ export function createSession(page: Document, browser: Browser): Session {
     (error) => endIfRefused(error, turns.screen),
   );
   const texts = textsIn(() => browser.sessionStorage);
+  const startingDot = openStartingDot(browser.localStorage);
   /** The last change to the labels of each account, as they go to core one after the other. */
   const queue = new Map<string, Promise<unknown>>();
   /** Whether the page shows how many threads each label is on. */
@@ -373,6 +379,7 @@ export function createSession(page: Document, browser: Browser): Session {
       labels.clear();
       rules.clear();
       texts.forget();
+      startingDot.clear();
       // The next person here has no use for the address of a thread.
       browser.history.replaceState(null, "", "/");
     }
@@ -398,6 +405,7 @@ export function createSession(page: Document, browser: Browser): Session {
       search: now,
       ruleNames: rules.names(),
       starting: rules.starting(),
+      hasStartingDot: startingDot.shows(),
       accounts: given.map(({ id, name, counts, inbox, labels: named }) => {
         // An account that is new has no earlier counts.
         const base = counted.given.find((one) => one.id === id);
@@ -480,12 +488,13 @@ export function createSession(page: Document, browser: Browser): Session {
   /** Gets the accounts, each with the first page of its Sweep, and the places. */
   async function getStartup(
     core: Core,
-  ): Promise<Pick<LoggedIn, "given" | "asked" | "counted" | "places">> {
+  ): Promise<Pick<LoggedIn, "given" | "asked" | "counted" | "places" | "startingVersion">> {
     const asked = changes.tick();
-    const { accounts, places } = await core.startup();
+    const { accounts, places, startingVersion } = await core.startup();
     const came = { given: accounts, asked };
     const had = screen.name === "loggedIn" ? screen.counted : came;
-    return { ...came, counted: changes.quietSince(asked) ? came : had, places };
+    const counted = changes.quietSince(asked) ? came : had;
+    return { ...came, counted, places, startingVersion };
   }
 
   /**
@@ -738,11 +747,13 @@ export function createSession(page: Document, browser: Browser): Session {
           rules: undefined,
           ruleNames: "loading",
           starting: "loading",
+          hasStartingDot: false,
           opened: undefined,
           unread: new Set(),
         };
         if (show(mail)) {
           await arrive();
+          void checkStarting();
         }
       } else if (arrival === "none") {
         show({ name: "loggedOut" });
@@ -853,6 +864,7 @@ export function createSession(page: Document, browser: Browser): Session {
       settleCounts(false);
       if (isShown) {
         await getList(core, SWEEP, startup);
+        void checkStarting();
       }
       // A label that was made on another device, or is back.
       if (isShown && !thread && !wasThere && isThere(list)) {
@@ -959,7 +971,27 @@ export function createSession(page: Document, browser: Browser): Session {
   /** Gets the rules and the names in them, if their page shows. Core doesn't say when they change. */
   async function getRules(): Promise<void> {
     if (screen.name === "loggedIn" && screen.rules) {
-      await Promise.all([rules.loadShared(), ...screen.given.map(({ id }) => rules.load(id))]);
+      await Promise.all([rules.loadNames(), lookAtStarting()]);
+    }
+  }
+
+  /** Looks for something to offer, if core has other starting rules than this browser has shown. Nothing waits for it. */
+  async function checkStarting(): Promise<void> {
+    if (screen.name === "loggedIn" && startingDot.isDue(screen.startingVersion)) {
+      await lookAtStarting();
+    }
+  }
+
+  /** Gets the starting rules, and those of every account, and works out the dot. If their page shows by then, so do they. */
+  async function lookAtStarting(): Promise<void> {
+    if (screen.name !== "loggedIn") {
+      return;
+    }
+    const ids = screen.given.map(({ id }) => id);
+    const [starting] = await Promise.all([rules.loadStarting(), ...ids.map(rules.load)]);
+    if (screen.name === "loggedIn") {
+      startingDot.look(starting, ids.map(rules.of), screen.rules !== undefined);
+      redraw();
     }
   }
 

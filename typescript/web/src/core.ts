@@ -37,6 +37,8 @@ export interface Startup {
   /** Each with its inbox. */
   accounts: Account[];
   places: Place[];
+  /** Which starting rules core has now, if it says so. */
+  startingVersion: string | undefined;
 }
 
 /** This login belongs to nobody who has a jmail account. */
@@ -214,14 +216,15 @@ export function openCore(api: string, token: Login["token"], get: typeof fetch):
 
   const opened: Core = {
     startup: async () => {
-      const { accounts, places } = fields(await ask("startup"));
+      const { accounts, places, defaultRules } = fields(await ask("startup"));
+      const { version } = fields(defaultRules);
       if (!isListOf(accounts, isAccount) || !isListOf(places, isPlace)) {
         throw wrong();
       }
       if (accounts.length === 0) {
         throw new NoAccount();
       }
-      return { accounts, places };
+      return { accounts, places, startingVersion: isText(version) ? version : undefined };
     },
     list: async (account, list, before) => {
       const page = await ask(`accounts/${account}/threads?list=${list}${from(before)}`);

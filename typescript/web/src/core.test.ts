@@ -31,7 +31,7 @@ const sent = (call: Parameters<typeof fetch> | undefined) =>
 
 test("core gives the accounts and their inboxes, and the places", async () => {
   const { get, ask } = core(answer);
-  expect(await ask()).toEqual({ accounts, places });
+  expect(await ask()).toEqual({ accounts, places, startingVersion: undefined });
   expect(get.mock.calls[0]?.[0]).toBe(`${API}/v1/startup`);
   expect(sent(get.mock.calls[0])).toBe("Bearer one");
 });
@@ -678,3 +678,15 @@ test.each<[string, unknown]>([
     "isn't as its document says",
   );
 });
+
+test.each([
+  ["a1", { version: "a1" }],
+  [undefined, undefined],
+  [undefined, { version: 5 }],
+])(
+  "the version of the starting rules is %s if core says %j",
+  async (startingVersion, defaultRules) => {
+    const { ask } = core(() => Response.json({ accounts, places, defaultRules }));
+    expect(await ask()).toEqual({ accounts, places, startingVersion });
+  },
+);

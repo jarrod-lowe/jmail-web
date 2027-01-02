@@ -124,8 +124,9 @@ on core's API, which needs no login. `web` is this client's name there. Any othe
 [What the user sees](PLAN.md#web-10-your-rules) was agreed on 2027-01-01. The page is at `/rules`, and one rule is at
 `/rules/<account>/<rule>`, which opens it there.
 
-- **Core is asked for the rules only while their page shows:** when it opens, when the user comes back, and with "Refresh". Core
-  sends no live update when they change.
+- **Core is asked for the rules while their page shows:** when it opens, when the user comes back, and with "Refresh". Core
+  sends no live update when they change. Apart from that, it is asked only for the dot, and for the name of a rule that a thread
+  tells of.
 - **A change shows at once, and then as core answers it.** All calls about the rules of an account go one after the other, so
   no answer is older than what the app knows. That is in `src/rules.ts`.
 - **If a change fails, the app gets the rules again.** They say whether it was done all the same. If not, a line says why.
@@ -135,6 +136,11 @@ on core's API, which needs no login. `web` is this client's name there. Any othe
 - **The app works out what to offer of [the starting rules](PLAN.md#web-11-starting-rules-that-are-new-or-have-changed),** in
   `src/starting.ts`. It gets them from `GET /v1/default-rules` with the rules, each time. It compares the steps, so a rule that
   has the newest ones is offered nothing, whatever version core has noted for it. Without them, the rest of the page works.
+- **The dot is worked out once for each version of the starting rules,** in `src/starting-dot.ts`. `GET /v1/startup` gives the
+  version. If the browser has noted another, the app gets the starting rules and those of every account, once the page shows, and
+  nothing waits for that. There is a dot if an account lacks a starting rule, or has one whose newest steps its user hasn't
+  seen. The version is noted if there is neither, or when the page of the rules has shown them all. If any can't be had, nothing
+  is noted, and the next refresh tries again. The note is for the browser, whoever logs in, and holds nothing of an account.
 - **If core says that a starting rule isn't the newest,** the app gets them again, changes nothing, and says so.
 - **Core can make a label that an added rule names,** so the app then gets the accounts again.
 - **The words come from the steps alone,** and every name in them from core: modules, values, actions, comparisons, events,

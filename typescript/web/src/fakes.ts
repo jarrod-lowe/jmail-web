@@ -546,8 +546,9 @@ export function services() {
     labelChanges: [] as unknown[][],
     /** The rules, by the account. */
     rules: new Map<string, AccountRules>(),
-    /** The starting rules as they are now, in their order. */
+    /** The starting rules as they are now, in their order, and what core calls that version. */
     starting: [] as DefaultRule[],
+    startingVersion: "a1",
     /** What core was asked of the rules, but for getting them: how, of which one, and with what. */
     ruleChanges: [] as [string, unknown, Record<string, unknown>][],
     /** How core was asked for the names of what a rule is made of. */
@@ -670,6 +671,9 @@ export function services() {
                 })),
                 places,
                 types: [],
+                ...(world.starting.length > 0 && {
+                  defaultRules: { version: world.startingVersion },
+                }),
               })
             : json({ message: "Unauthorized" }, 401);
         default:
@@ -743,7 +747,7 @@ export function services() {
   }
 
   const startingLists = () => ({
-    version: "0123456789abcdef",
+    version: world.startingVersion,
     lists: [...new Set(world.starting.map(({ when }) => when))].map((when) => ({
       when,
       rules: world.starting.filter((one) => one.when === when),
