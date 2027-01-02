@@ -45,6 +45,7 @@ function show(
         page: state.none ? undefined : inbox,
         older: state.older,
         rules: { state: "loading" },
+        contacts: { state: "loading" },
       }))}
       now={new Date()}
       refreshing={state.refreshing ?? false}
@@ -233,7 +234,7 @@ test("Waiting and Everything have their parts, and the others have none", () => 
     ["Listen", "/waiting/listen", null],
     ["Desk", "/waiting/desk", "page"],
     ["Think", "/waiting/think", null],
-    ["Coming back", "/waiting/coming-back", null],
+    ["Later", "/waiting/later", null],
   ]);
   cleanup();
   show([account()], { path: "/everything" });
@@ -315,7 +316,7 @@ test("Move opens the row of places over its card, and only one is open", () => {
     "Listen",
     "DeskHere",
     "Think",
-    "A day",
+    "Later",
     "Archive",
   ]);
   expect(boxes.map((one) => one.getAttribute("aria-disabled"))).toEqual([

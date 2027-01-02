@@ -103,7 +103,8 @@ warnings, only core's explanations, so neither do the points here that say what 
 
 ## Contacts, search and unsubscribing
 
-- On taking "Blocked" off somebody, say that they are still a contact, and so skip the spam check.
+- On taking "Blocked" off somebody, say that they are still a contact. [Agreed](PLAN.md#web-23-contacts-and-blocking), but without
+  "and so skip the spam check", as that is up to the rules (the owner, 2027-01-02).
 - When a search by meaning stopped early, offer "search further back".
 - Unsubscribe only when the user taps. If the one-click way isn't there, show the link.
 

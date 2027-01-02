@@ -812,7 +812,7 @@ function Row({
   const path = threadPath(at);
   const place = saysWhere ? placeName(thread.place) : undefined;
   const day = dayOn([thread], zone, now);
-  const where = thread.place === DAY.id ? `${place} ${day ?? "on no day"}` : `In ${place}`;
+  const where = thread.place === DAY.id && day ? `Coming back ${day}` : `In ${place}`;
   const ticked = tickedOf([path], chosen);
   const looks = [
     "row",

@@ -27,6 +27,10 @@ export type DefaultRule = components["schemas"]["DefaultRule"];
 export type NewRule = components["schemas"]["NewRule"];
 export type RuleChange = components["schemas"]["RuleChange"];
 export type RulePosition = components["schemas"]["RulePosition"];
+/** A person, a shop or anything else with an address, that somebody added to the account. */
+export type Contact = components["schemas"]["Contact"];
+export type NewContact = components["schemas"]["NewContact"];
+export type ContactChange = components["schemas"]["ContactChange"];
 /** What a search found, the best first. */
 export type SearchResults = components["schemas"]["SearchResults"];
 /** What to search for: a text, or senders in its filters, or both. */
@@ -61,7 +65,7 @@ export class NameTaken extends Error {}
 /** Another rule of the account has the ID. */
 export class IdTaken extends Error {}
 
-/** The account has as many labels, or rules, as it can. */
+/** The account has as many labels, rules or contacts as it can. */
 export class TooMany extends Error {}
 
 /** Something that is wrong in what core was sent. */
@@ -70,6 +74,8 @@ export interface RuleMistake {
   at: string;
   /** The code for what is wrong there, if core gave one. There can be new ones. */
   why?: string;
+  /** If it is an address that another contact has, the ID of that one. */
+  contact?: string;
 }
 
 /** Core doesn't take what it was sent. */
@@ -130,6 +136,13 @@ export interface Core {
   changeRule: (account: string, rule: string, change: RuleChange) => Promise<Rule>;
   /** Deletes a rule for good, and gives it as it was, or nothing if it was gone already. */
   deleteRule: (account: string, rule: string) => Promise<Rule | undefined>;
+  /** All contacts, in the order of their names. */
+  contacts: (account: string) => Promise<Contact[]>;
+  /** Adds a contact. Without an answer, asking again with the same `key` adds no other. */
+  createContact: (account: string, contact: NewContact, key: string) => Promise<Contact>;
+  changeContact: (account: string, contact: string, change: ContactChange) => Promise<Contact>;
+  /** Deletes a contact for good, and gives it as it was, or nothing if it was gone already. */
+  deleteContact: (account: string, contact: string) => Promise<Contact | undefined>;
 }
 
 /** How long a text to search for can be. Core counts characters, and `length` counts an emoji as two or more. */
@@ -169,6 +182,27 @@ async function ruleIn(answer: Promise<unknown>): Promise<Rule> {
     throw wrong();
   }
   return rule;
+}
+
+/** The contact that core answered with. */
+async function contactIn(answer: Promise<unknown>): Promise<Contact> {
+  const contact = await answer;
+  if (!isContact(contact)) {
+    throw wrong();
+  }
+  return contact;
+}
+
+/** What was deleted. It is nothing if it was gone, as it is when the first of two calls did it and its answer was lost. */
+async function unlessGone<T>(deleting: Promise<T>): Promise<T | undefined> {
+  try {
+    return await deleting;
+  } catch (error) {
+    if (error instanceof NotThere) {
+      return undefined;
+    }
+    throw error;
+  }
 }
 
 export function openCore(api: string, token: Login["token"], get: typeof fetch): Core {
@@ -222,9 +256,13 @@ export function openCore(api: string, token: Login["token"], get: typeof fetch):
   }
 
   /** For a POST that changes something. The key lets it be sent twice, and done once. */
-  function askOnce(path: string, body: unknown, most?: number): Promise<unknown> {
-    const key = { "Idempotency-Key": crypto.randomUUID() };
-    return twice(() => ask(path, body, key), most);
+  function askOnce(
+    path: string,
+    body: unknown,
+    most?: number,
+    key: string = crypto.randomUUID(),
+  ): Promise<unknown> {
+    return twice(() => ask(path, body, { "Idempotency-Key": key }), most);
   }
 
   const opened: Core = {
@@ -341,19 +379,27 @@ export function openCore(api: string, token: Login["token"], get: typeof fetch):
     createRule: (account, rule) => ruleIn(askOnce(`accounts/${account}/rules`, rule)),
     changeRule: (account, rule, change) =>
       ruleIn(twice(() => ask(`accounts/${account}/rules/${rule}`, change, {}, "PATCH"))),
-    deleteRule: async (account, rule) => {
-      try {
-        return await ruleIn(
-          twice(() => ask(`accounts/${account}/rules/${rule}`, undefined, {}, "DELETE")),
-        );
-      } catch (error) {
-        // So it is when the first of two calls did it, and its answer was lost.
-        if (error instanceof NotThere) {
-          return undefined;
-        }
-        throw error;
+    deleteRule: (account, rule) =>
+      unlessGone(
+        ruleIn(twice(() => ask(`accounts/${account}/rules/${rule}`, undefined, {}, "DELETE"))),
+      ),
+    contacts: async (account) => {
+      const { contacts } = fields(await ask(`accounts/${account}/contacts`));
+      if (!isListOf(contacts, isContact)) {
+        throw wrong();
       }
+      return contacts;
     },
+    createContact: (account, contact, key) =>
+      contactIn(askOnce(`accounts/${account}/contacts`, contact, 2, key)),
+    changeContact: (account, contact, change) =>
+      contactIn(twice(() => ask(`accounts/${account}/contacts/${contact}`, change, {}, "PATCH"))),
+    deleteContact: (account, contact) =>
+      unlessGone(
+        contactIn(
+          twice(() => ask(`accounts/${account}/contacts/${contact}`, undefined, {}, "DELETE")),
+        ),
+      ),
   };
   return opened;
 
@@ -384,8 +430,10 @@ function unsure(cause: unknown): never {
 async function refusal(response: Response): Promise<{ kind: unknown; mistakes: RuleMistake[] }> {
   const { kind, fields: all } = fields(fields(await response.json().catch(() => null))["error"]);
   const mistakes = (Array.isArray(all) ? all : []).flatMap((one): RuleMistake[] => {
-    const { name, why } = fields(one);
-    return isText(name) ? [{ at: name, ...(isText(why) && { why }) }] : [];
+    const { name, why, contact } = fields(one);
+    return isText(name)
+      ? [{ at: name, ...(isText(why) && { why }), ...(isText(contact) && { contact }) }]
+      : [];
   });
   return { kind, mistakes };
 }
@@ -396,6 +444,9 @@ async function conflict(response: Response): Promise<Error> {
   const says = "core gave a 409";
   if (kind === "overQuota") {
     return new TooMany(says);
+  }
+  if (mistakes.some(({ contact }) => contact !== undefined)) {
+    return new Wrong(says, mistakes);
   }
   if (kind === "conflict" && mistakes.some(({ at }) => at === "/id")) {
     return new IdTaken(says);
@@ -446,6 +497,19 @@ function isLabelName(value: unknown): value is LabelName {
 function isLabel(value: unknown): value is Label {
   const { total, unseen } = fields(value);
   return isLabelName(value) && typeof total === "number" && typeof unseen === "number";
+}
+
+function isContact(value: unknown): value is Contact {
+  const { id, name, addresses, labels } = fields(value);
+  return (
+    isText(id) &&
+    isMaybeText(name) &&
+    isListOf(labels, isText) &&
+    isListOf(addresses, (one): one is Contact["addresses"][number] => {
+      const { kind, value: address } = fields(one);
+      return isText(kind) && isText(address);
+    })
+  );
 }
 
 function isAccountRules(value: unknown): value is AccountRules {

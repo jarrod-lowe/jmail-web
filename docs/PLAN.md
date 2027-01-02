@@ -153,7 +153,7 @@ sketches. In a long thread they had to scroll all the way up to reach the contro
 worked. The swipe came after that. That works in `test` too, on the
 owner's phone.
 
-- **Tabs:** Sweep, Now, Waiting (Listen, Desk, Think, and since [Web 17](#web-17-put-a-thread-off-until-a-day) Coming back) and Everything (All, Unseen, Archive, Trash, Spam).
+- **Tabs:** Sweep, Now, Waiting (Listen, Desk, Think, and since [Web 17](#web-17-put-a-thread-off-until-a-day) Later) and Everything (All, Unseen, Archive, Trash, Spam).
 - **The first place is called Sweep** (the owner, 2026-12-31). "Inbox", which the app said until then, was only a stand-in.
   Core's ID for it is still `inbox`.
 - **Each place has its icon wherever the user picks one** (the owner, 2027-01-02): in the row of places, the parts of
@@ -178,7 +178,7 @@ owner's phone.
 - **An undo waits for core's answer to the move,** though it shows at once. If core refused the move, no undo is sent.
 - **The line stays** when the user goes to another list or opens a thread. An undo has no undo of its own.
 - **"Refresh" in an open thread** gets that thread again too.
-- **Not in it:** "A day", keyboard shortcuts, batches and folding. They are in
+- **Not in it:** "A day" (now "Later"), keyboard shortcuts, batches and folding. They are in
   [step 6](#step-6-rules-a-day-batches-shortcuts-and-notes).
 
 ### Step 3: older mail and counts
@@ -293,6 +293,7 @@ Agreed with the owner on 2027-01-01, from what the [mock-up](../mockups/three-st
 | [Web 17](#web-17-put-a-thread-off-until-a-day) | Put a thread off until a day, and see what is coming back | Web 11, and core 6.12 and 6.25 |
 | Web 18 | Write a note, change it and delete it. The form is made from what [the type says it needs](https://github.com/jarrod-lowe/jmail-core/blob/main/docs/design/architecture/TYPE-CONTRACT.md#fields-that-come-later), so that it works for any type that only saves | Web 11, core 11.8, 11.1, 11.2 and 11.7, and note 11.4 |
 | Web 19 | Next steps, in a thread and on its card | Web 18, and core 11.3 |
+| [Web 23](#web-23-contacts-and-blocking) | See your contacts, add and change them, and block whoever sent an email | |
 
 - **Two lines of work can go side by side,** as they change different files: Web 10 to 13, and Web 14 to 19. Each is in the
   order of its numbers, and the first of each can start now.
@@ -442,11 +443,14 @@ Agreed with the owner on 2027-01-01, from sketches. **Done** (2027-01-01): the o
 
 #### Web 17: put a thread off until a day
 
-Agreed with the owner on 2027-01-02, from sketches. Two PRs. **Both are built, and not tried in `test` yet.**
+Agreed with the owner on 2027-01-02, from sketches. Two PRs. **Both are built, and the owner is trying them in `test`.**
+
+- **The place is called "Later",** in the row and as a part of Waiting (the owner, 2027-01-02, after seeing it in `test`). It was "A
+  day" in the row and "Coming back" in Waiting, which took two lines on a phone.
 
 **The first PR: put it off, and see what is coming back.**
 
-- **"A day" is in the row of places,** between Think and Archive, on a card, a folded card, an open thread and for chosen
+- **"Later" is in the row of places,** between Think and Archive, on a card, a folded card, an open thread and for chosen
   threads. It opens "Which day?".
 - **Two weeks of buttons, from tomorrow.** Pressing one puts the thread off at once. A line says "Put off until Friday 8
   January", with Undo.
@@ -454,10 +458,10 @@ Agreed with the owner on 2027-01-02, from sketches. Two PRs. **Both are built, a
   says what is wrong. Core takes up to 400 days ahead.
 - **A day starts when the account says it does,** in the account's time zone. The dialog says "Its time comes at 7 am that day".
   If chosen threads are of accounts with different hours, it leaves out the hour.
-- **"Coming back" is the fourth part of Waiting.** It is in groups by day, the soonest first. A thread whose time has passed is
+- **"Later" is the fourth part of Waiting.** It is in groups by day, the soonest first. A thread whose time has passed is
   under "Today" until a rule moves it, which takes up to an hour. One without a time is last, under "No day".
 - **The number on the Waiting tab leaves these out,** as there is nothing to do for them yet. The part has its own number.
-- **In a thread that waits, "A day" says which day,** and pressing it changes that. In Everything and in a search, its card
+- **In a thread that waits, "Later" says which day,** and pressing it changes that. In Everything and in a search, its card
   says "Coming back 4 Jan".
 - **Undo puts back the day too,** after any move. A thread that waited without a day has no Undo when it is moved out, as core
   takes none back without a time.
@@ -465,18 +469,62 @@ Agreed with the owner on 2027-01-02, from sketches. Two PRs. **Both are built, a
   do, so a warning would be "so unreliable as to be useless and noisy". That is why the dialog says only when its time comes,
   and not where it goes.
 - **A timer on a thread in another place doesn't show.** Rules can set those.
-- **A calendar to jump to a day in "Coming back"** isn't there, and can come if the list gets long.
+- **A calendar to jump to a day in "Later"** isn't there, and can come if the list gets long.
 
 **The second PR: what came back is on top of Now.**
 
 - **It is under "Back today" and "Came back earlier",** the last to come back first. The others are below, under "The rest", in
   the order they had. If nothing came back, there are no headings.
-- **It is any thread that a rule moved from Coming back to Now,** as its time came or as somebody answered. One that the user
+- **It is any thread that a rule moved from Later to Now,** as its time came or as somebody answered. One that the user
   moved to Now isn't back, and that includes an Undo.
 - **A thread stays there until it is moved again.** "Today" is by the account's own clock, from midnight to midnight.
 - **The app gets all of Now,** as what came back can be on any page.
 
 [How it works](ARCHITECTURE.md#threads-that-wait-for-a-day).
+
+#### Web 23: contacts, and blocking
+
+Agreed with the owner on 2027-01-02, from sketches. Two PRs, which change only the app:
+
+| | What | |
+| --- | --- | --- |
+| 1 | The page of your contacts, to add, change and delete them | Built |
+| 2 | Block from an email, and get from an email to the contact | Not built yet |
+
+The page of the contacts:
+
+- **"Contacts" in the menu, beside "Rules", opens it.** Each row has the name, the addresses and the labels of a contact, in core's
+  order. A contact without a name has its first address as its title.
+- **A whole domain is an address too.** `@shop.example` shows as "Everyone at shop.example". There is no warning about a domain that
+  strangers share, such as that of a big mail provider.
+- **Contacts with the label "Blocked" are in a list of their own,** at the end, under the name that the label has now. If the account
+  doesn't have that label, there is no such list. The app knows the label by its ID, and a label of the user's own that has the same
+  name isn't it. **Choosing another label for this is to be a user setting,** kept in core's app settings (core step 10.9), which
+  aren't built.
+- **Pressing a contact opens it in a dialog,** with its name, its addresses and the account's labels to tick. "Add a contact" opens the
+  same, empty.
+- **The app says only what it does itself.** So the dialog says that the labels are "For your rules to go by", and that they aren't put
+  on mail. The app never looks at the rules in connection with this, and says nothing about them: what they do with a label is theirs.
+- **Nothing changes until "Save", which waits for core.** An address that is typed and not added yet counts too. What is wrong shows
+  at its field, and what was typed stays. If another contact has an address, the dialog says which one.
+- **The app checks an address only loosely,** and core makes the final check.
+- **Saving, adding and deleting each give an "Undo".** "Delete" doesn't ask first. Undoing it adds the contact again, without the labels
+  that were deleted since.
+- **A deleted label that is still on a contact never shows,** but counts as one of the 9 that it can have, as on a thread.
+
+Blocking, which isn't built yet:
+
+- **Each message that came in has "Block", or "Unblock",** if the account has the label.
+- **It opens a dialog to choose whom:** the sender's address, which is chosen at first, or everyone at its domain.
+- **If they are a contact already, the label goes on that contact,** so it covers all its addresses. The dialog lists those first.
+- **A tick box, which is ticked, moves this conversation to Spam too.** One "Undo" is for both.
+- **After "Unblock" they are still a contact,** and the app says so.
+- **The sender's address is a link,** to the contact that has it, or to a new one that is filled in.
+
+Left out: blocking from a card in a list, a search box on the page, and your own name for somebody in place of the one that came with
+the mail.
+
+[How it works](ARCHITECTURE.md#contacts).
 
 ### Web 22: search
 

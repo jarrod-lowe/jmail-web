@@ -176,6 +176,24 @@ on core's API, which needs no login. `web` is this client's name there. Any othe
   such values, and which names they can't have.
 - **An ID is never shown.** For a label that isn't there, or anything that core gives no name for, the page says so.
 
+### Contacts
+
+[What the user sees](PLAN.md#web-23-contacts-and-blocking) was agreed on 2027-01-02. The page is at `/contacts`. Which contact is open,
+and what is in it, is in no address, and nothing of the contacts is kept on the device.
+
+- **Core is asked for them while their page shows:** when it opens, when the user comes back, with "Refresh", and when a [live
+  update](#live-updates) names no thread, as that is also how core says that contacts changed.
+- **All calls about the contacts of an account go one after the other,** in `src/contacts.ts`, as with the rules. Each change waits for
+  core's answer. Only a deletion shows at once.
+- **"Save" sends only what changed.** The addresses and the labels are whole lists for core. So a label of the contact that the app
+  doesn't know is sent back with the others, as it may be a deleted one, which comes back if it is restored.
+- **Core makes the final check,** and names each mistake by its path, such as `/addresses/1`. If another contact has the address, core
+  gives that one's ID, and the app gets the contacts again if it doesn't know it.
+- **A new contact goes to core with a key,** and if there was no answer, saving the same again uses the same key. So it is never
+  added twice.
+- **Undoing a deletion adds the contact again,** and it gets another ID. If it turns out that it was never deleted, it just stays.
+- **Which label says "blocked" is decided in one place,** `blockedLabel` in `src/contacts.ts`, by its fixed ID.
+
 ### Search
 
 [What the user sees](PLAN.md#web-22-search) was agreed on 2027-01-02. The results are at `/everything/search`, whatever was
@@ -250,7 +268,7 @@ searched for.
   back sends the old timer's `at` and `values` again. Core takes a time that has passed, so a late Undo works.
 - **Core refuses a move to `day` without a timer,** also of a thread that is there. So Undo of the first day that such a thread
   got sends `clearTimer` and no place.
-- **"Coming back" and Now are fetched whole,** each time, as core has the thread with the latest message first, and the soonest or
+- **"Later" and Now are fetched whole,** each time, as core has the thread with the latest message first, and the soonest or
   the last that came back can be on any page. Leaving such a list keeps all its pages. `src/groups.ts` has the order and the
   groups of both, and a list that is there is fetched and kept like that.
 - **What came back is known by the label of Now on the thread:** its `from` is `day`, and its `by` isn't `you`. Its `at` is when.
@@ -274,7 +292,7 @@ sees](PLAN.md#step-3-older-mail-and-counts) was agreed on 2026-12-31.
   as there were, so what the user scrolled to doesn't go.
 - **A thread that is on two pages shows once,** as the later page has it.
 - **A page can be empty and still not be the last.** Then the app goes on to the next.
-- **Leaving a list for another leaves only its first page,** except for [Coming back and Now](#threads-that-wait-for-a-day). Opening a thread and going back leaves them all.
+- **Leaving a list for another leaves only its first page,** except for [Later and Now](#threads-that-wait-for-a-day). Opening a thread and going back leaves them all.
 - **The older messages of an open thread are put above it.** If so many came in while it was open that core's first page has
   none of those that show, the app gets the pages between too.
 

@@ -38,8 +38,8 @@ const THINK: List = { id: "think", name: "Think", path: "/waiting/think", counte
 /** Where threads wait that were put off. Core has each there only with a timer, if a person moves it. */
 export const DAY: List = {
   id: "day",
-  name: "Coming back",
-  path: "/waiting/coming-back",
+  name: "Later",
+  path: "/waiting/later",
   counted: true,
   isLater: true,
 };
@@ -76,11 +76,8 @@ export const TABS: readonly Tab[] = [
   EVERYTHING,
 ];
 
-/**
- * Where the row of a "Move" button can send a thread, in its order. Nothing is sent back to Sweep. The button for a day
- * says what the user chooses next.
- */
-export const ROW: readonly List[] = [NOW, LISTEN, DESK, THINK, { ...DAY, name: "A day" }, ARCHIVE];
+/** Where the row of a "Move" button can send a thread, in its order. Nothing is sent back to Sweep. */
+export const ROW: readonly List[] = [NOW, LISTEN, DESK, THINK, DAY, ARCHIVE];
 
 /** Where only the quiet buttons of an open thread can send it. */
 export const QUIET: readonly List[] = [TRASH, SPAM];
