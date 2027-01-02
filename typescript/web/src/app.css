@@ -1463,7 +1463,8 @@ dialog::backdrop {
 }
 
 /* A phone zooms in on a field whose text is smaller than this. */
-dialog input:not([type="checkbox"], [type="radio"]) {
+dialog input:not([type="checkbox"], [type="radio"]),
+.editor :is(input, textarea, select) {
   width: 100%;
   min-width: 0;
   min-height: var(--touch);
@@ -1475,7 +1476,8 @@ dialog input:not([type="checkbox"], [type="radio"]) {
   font: inherit;
 }
 
-dialog input::placeholder {
+dialog input::placeholder,
+.editor ::placeholder {
   color: var(--quiet-ink);
   opacity: 1;
 }
@@ -2183,9 +2185,233 @@ dialog input::placeholder {
   background: var(--button-ink);
 }
 
-.do .delete {
-  margin-inline-start: auto;
+.do :is(.edit, .delete) {
   padding: 0 var(--space-hair);
+}
+
+.do .edit,
+.do .delete:not(.edit + *) {
+  margin-inline-start: auto;
+}
+
+/* A rule that the user is changing. Its steps are lines, and one of them opens to its fields. */
+.editor {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-row);
+}
+
+.written {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-tiny);
+}
+
+.written label {
+  font-size: var(--small);
+  font-weight: var(--weight-strong);
+}
+
+.editor textarea {
+  field-sizing: content;
+  resize: vertical;
+}
+
+.editor [aria-invalid="true"] {
+  border-color: var(--new);
+}
+
+/* The browser draws the list and its arrow, so that each device has its own. */
+.editor select {
+  padding-inline-end: var(--space-small);
+  background: var(--card);
+  font-weight: var(--weight-strong);
+  text-overflow: ellipsis;
+}
+
+.rules .editor li {
+  display: block;
+  padding: 0;
+}
+
+.editor .step {
+  display: grid;
+  grid-template-columns: var(--step-number) var(--step-kind) minmax(0, 1fr);
+  align-items: baseline;
+  align-content: center;
+  gap: var(--space-small);
+  width: 100%;
+  min-height: var(--touch);
+  padding: var(--space-small) var(--space-row);
+  background: none;
+  color: inherit;
+  font-weight: inherit;
+  text-align: start;
+}
+
+/* The list cuts off what is outside it. */
+.editor .step:focus-visible {
+  outline-offset: calc(-1 * var(--ring));
+}
+
+/* Under what the line says, past its number and its kind. */
+.editor .step + div {
+  padding-inline-start: calc(
+    var(--space-row) + var(--step-number) + var(--step-kind) + 2 * var(--space-small)
+  );
+  padding-inline-end: var(--space-row);
+}
+
+.rules .editor .step-open {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-row);
+  padding: var(--space-row);
+  border-radius: var(--radius-inner);
+  background: var(--card);
+  box-shadow: inset 0 0 0 var(--edge-strong) var(--button);
+}
+
+.editor .step-head {
+  display: flex;
+  align-items: center;
+  gap: var(--space-small);
+}
+
+.editor .step-head .kind {
+  flex: 1;
+}
+
+.editor .tool {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: var(--touch);
+  padding: 0;
+  border-radius: var(--radius-inner);
+  background: none;
+  color: var(--quiet-ink);
+}
+
+.editor .tool[aria-disabled="true"] {
+  color: var(--edge);
+  cursor: default;
+}
+
+.editor :is(.tool, .adds) svg {
+  width: var(--icon-small);
+  height: var(--icon-small);
+}
+
+.fields {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-small);
+}
+
+.set {
+  display: grid;
+  grid-template-columns: var(--step-label) minmax(0, 1fr);
+  align-items: center;
+  gap: var(--space-tiny) var(--space-small);
+}
+
+.set > label {
+  color: var(--quiet-ink);
+  font-size: var(--small);
+}
+
+/* It is beside the first of what is there, if that is more than one line. */
+.set:has(.values, .stack) > label {
+  align-self: start;
+  padding-top: var(--space-row);
+}
+
+.set > .quiet {
+  grid-column: 2;
+}
+
+.set > .with {
+  display: flex;
+  align-items: center;
+}
+
+.stack {
+  display: grid;
+  flex: 1;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-small);
+}
+
+.values {
+  display: flex;
+  flex: 1;
+  flex-wrap: wrap;
+  gap: var(--space-small);
+  min-width: 0;
+}
+
+.editor .values > :is(input, select) {
+  flex: 1 1 var(--filter-width);
+  width: auto;
+}
+
+.picked {
+  display: inline-flex;
+  align-items: center;
+  max-width: 100%;
+  min-height: var(--touch);
+  padding-inline-start: var(--space-row);
+  border-radius: var(--radius-small);
+  background: var(--quiet-fill);
+  font-weight: var(--weight-strong);
+}
+
+.picked bdi {
+  min-width: 0;
+}
+
+.fixed {
+  font-weight: var(--weight-strong);
+}
+
+.rules .editor .wrong {
+  padding-bottom: var(--space-tiny);
+}
+
+.editor .close {
+  justify-self: end;
+}
+
+.adds {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-small);
+}
+
+.adds button {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-tiny);
+  padding: 0 var(--space-row);
+  border-radius: var(--radius-inner);
+  background: none;
+  box-shadow: inset 0 0 0 var(--edge-strong) var(--edge);
+  color: inherit;
+  font-weight: var(--weight-strong);
+}
+
+.editor + .wrong:empty {
+  position: absolute;
+}
+
+.editor ~ .do {
+  gap: var(--space-large);
+}
+
+.editor ~ .do [aria-disabled="true"] {
+  opacity: 0.6;
+  cursor: default;
 }
 
 /* Core's own are set apart, as nobody can change them. */

@@ -275,7 +275,7 @@ Agreed with the owner on 2027-01-01, from what the [mock-up](../mockups/three-st
 | --- | --- | --- |
 | Web 10 | See your rules, turn them on or off, reorder and delete them. An open thread says which rule moved or labelled it | |
 | [Web 11](#web-11-starting-rules-that-are-new-or-have-changed) | Offer the starting rules that are new or have changed | Web 10 |
-| Web 12 | Make and change a rule, or start one from an email | Web 10 |
+| [Web 12](#web-12-make-and-change-a-rule) | Make and change a rule, or start one from an email | Web 10 |
 | Web 13 | Show what a rule would match | Web 12, and core 6.24 |
 | [Web 14](#web-14-sweep-in-batches) | Sweep a few threads at a time, with "Archive these" for those that you didn't move | |
 | [Web 15](#web-15-one-senders-threads-in-one-card) | Fold together the threads from one sender | Web 14 |
@@ -318,7 +318,7 @@ thread. **Done** (2027-01-01): the owner tried both in `test`, and they work. Th
 #### Web 11: starting rules that are new or have changed
 
 Agreed with the owner on 2027-01-02, from sketches. Three PRs, which change only the app: the names that a rule gives to a timer's
-values, then the page of the rules, then the dot in the menu. **All three are built.**
+values, then the page of the rules, then the dot in the menu. **Done** (2027-01-02): the owner tried it in `test`, and it works.
 
 - **Nothing in an account changes by itself.** The app compares its rules with core's [starting
   rules](https://github.com/jarrod-lowe/jmail-core/blob/main/docs/design/architecture/RULES.md#when-starting-rules-change), and
@@ -337,6 +337,50 @@ values, then the page of the rules, then the dot in the menu. **All three are bu
   the user keeps as it is.
 - **A dot on the menu and beside "Rules"** says that there is something that this browser hasn't shown yet. Opening the page
   clears it, once the rules are there.
+
+#### Web 12: make and change a rule
+
+Agreed with the owner on 2027-01-02, from sketches. Four PRs, which change only the app:
+
+| | What | |
+| --- | --- | --- |
+| 1 | Change a rule | Built |
+| 2 | Make a rule, with a **+** in the list | Not built yet |
+| 3 | Start a rule from an email | Not built yet |
+| 4 | Set and read the values that a rule names itself, for a timer | Not built yet |
+
+Changing a rule:
+
+- **"Edit" turns the card of a rule into its editor.** It has the name, the description and the steps. Each step stays a line, and
+  one at a time opens to its fields. Steps can be added, moved and deleted. The rules that an account started with can be changed
+  like any other.
+- **Nothing changes until "Save", which waits for core.** Then the editor closes, and there is an "Undo" for the name, the
+  description and the steps. "Cancel" throws the changes away.
+- **What isn't saved stays while the user looks at something else in the app.** Closing or reloading the tab loses it, after the
+  browser's own warning, and so does logging out.
+- **All that can be chosen comes from core,** with core's explanations. The app has no list of its own. What the app doesn't know
+  shows, and stays as it is.
+- **Core makes the final check,** and what it finds wrong shows at its step. The app only finds what is empty, and a value that
+  no step above gives.
+- **There are no warnings** of what a rule could do. Core's explanations are there to read.
+- **One certain thread shows, and can't be searched for.** Only a rule that starts from an email can have "This conversation".
+- **The editor makes no labels,** so far.
+- **Timers' own values show, and stay as they are,** until the fourth PR.
+- **If a rule is changed on two devices, the last one saved wins,** as core doesn't check. Only what the user changed is sent, so
+  a new name on one device and new steps on another both stay.
+
+Making a rule, which isn't built yet:
+
+- **A line with a + is between the rules, before the first and after the last** (the owner's idea). It makes a rule there, with no
+  steps. So there is no "New rule" button, and no question of where it goes.
+- **There is one unsaved new rule at a time.** The lines are hidden until it is saved or cancelled. It can be moved up and down
+  before that.
+- **"Make a rule" is on each message that came in.** It lists what the message has: who it is from, the domains, who it is to, the
+  subject and the kind of sender. Nothing is ticked, and each tick becomes an `if`. If it isn't proven who sent the message, it
+  offers what the message claims.
+- **The editor then opens with an empty "Do",** under the sender's name. The rule goes just below the last one that has a "Join
+  thread" step, as a rule above that can't label or move the thread.
+- **A new rule is on once it is saved,** and acts only on what happens from then on.
 
 #### Web 14: Sweep in batches
 

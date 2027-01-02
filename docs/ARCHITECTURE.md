@@ -127,9 +127,15 @@ on core's API, which needs no login. `web` is this client's name there. Any othe
 - **Core is asked for the rules while their page shows:** when it opens, when the user comes back, and with "Refresh". Core
   sends no live update when they change. Apart from that, it is asked only for the dot, and for the name of a rule that a thread
   tells of.
-- **A change shows at once, and then as core answers it.** All calls about the rules of an account go one after the other, so
+- **A change to the list shows at once, and then as core answers it.** All calls about the rules of an account go one after the other, so
   no answer is older than what the app knows. That is in `src/rules.ts`.
 - **If a change fails, the app gets the rules again.** They say whether it was done all the same. If not, a line says why.
+- **A rule that the user is changing is a draft,** which `src/session.ts` keeps in memory until they save or cancel. So it stays
+  while another page shows, and goes at logout. `src/draft.ts` has all that can be done to one and what can be chosen in it, and
+  `src/edit.tsx` shows it. While there are changes, the page has the browser ask before it closes.
+- **"Save" sends only what the user changed,** and is the one change that waits for core. Core says where a mistake is with a
+  path, such as `/steps/2/args/place`, and a code for why. The app finds the step by that, and has words of its own for a code
+  that it doesn't know. The mistake goes once the user changes that step.
 - **Core keeps nothing of a deleted rule,** so "Undo" makes it again, beside the rules that were around it. Core takes only the
   newest version of the starting rule that it was a copy of. So if that has changed, it comes back with its own steps, as a copy
   of the newest. If the undo fails, it can be pressed again.
@@ -147,7 +153,8 @@ on core's API, which needs no login. `web` is this client's name there. Any othe
   places, "yes" and "no". `GET /v1/rule-parts` gives them in the language that the app asks for, which is that of its page. So far
   that is English. `src/words.ts` puts them together. This supersedes "the app puts spaces in core's names" (2027-01-01).
 - **The names are asked for with the rules,** each time. The browser keeps them, and core then only says that they are still
-  current. Until they come, or if they don't, the rules show and can be changed all the same. Only the steps are missing.
+  current. Until they come, or if they don't, the rules show, and can be turned on or off, moved and deleted. Only the steps and "Edit"
+  are missing.
 - **The tests and the stand-in use what core really gave,** in `src/rule-parts.sample.json`.
 - **Which rule did something to an open thread** comes from the thread's labels, each of which says who put it on. That is in
   `src/which.tsx`. The app gets the rules only if such a line needs a name, once each time that a thread is opened, and again if

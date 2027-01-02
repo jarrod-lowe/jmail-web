@@ -10,6 +10,7 @@ import {
 import { flushSync } from "react-dom";
 import { rulesPath, threadPath } from "./address";
 import { MailBand } from "./band";
+import { isChanged } from "./draft";
 import { NO_FILTERS } from "./filters";
 import { enterBox } from "./find";
 import { keepLeft, ListPage } from "./list";
@@ -135,6 +136,16 @@ function Mail({
     session.countLabels(true);
     return () => session.countLabels(false);
   }, [isCounting, session]);
+  const hasUnsaved = [...screen.drafts.values()].some(isChanged);
+  useEffect(() => {
+    if (!hasUnsaved) {
+      return undefined;
+    }
+    // The browser asks in its own words whether to leave.
+    const warn = (event: Event) => event.preventDefault();
+    window.addEventListener("beforeunload", warn);
+    return () => window.removeEventListener("beforeunload", warn);
+  }, [hasUnsaved]);
   // A list that is left for another starts from its top again, as only its newest page is kept.
   useLayoutEffect(() => () => left.set({ top: 0 }), [left]);
   const canMoveTo = useMemo(
@@ -223,6 +234,7 @@ function Mail({
           }
           accounts={accounts}
           names={screen.ruleNames}
+          drafts={screen.drafts}
           starting={screen.starting}
           session={session}
           onAgain={refresh}

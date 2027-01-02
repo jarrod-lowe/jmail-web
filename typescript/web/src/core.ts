@@ -61,13 +61,21 @@ export class NameTaken extends Error {}
 /** The account has as many labels, or rules, as it can. */
 export class TooMany extends Error {}
 
+/** Something that is wrong in what core was sent. */
+export interface RuleMistake {
+  /** Where it is, as a JSON Pointer. */
+  at: string;
+  /** The code for what is wrong there, if core gave one. There can be new ones. */
+  why?: string;
+}
+
 /** Core doesn't take what it was sent. */
 export class Wrong extends Error {
-  /** What is wrong in it, as JSON Pointers, if core said so. */
-  readonly places: string[];
-  constructor(message?: string, places: string[] = []) {
+  /** What is wrong in it, if core said so. */
+  readonly mistakes: RuleMistake[];
+  constructor(message?: string, mistakes: RuleMistake[] = []) {
     super(message);
-    this.places = places;
+    this.mistakes = mistakes;
   }
 }
 
@@ -193,7 +201,7 @@ export function openCore(api: string, token: Login["token"], get: typeof fetch):
       throw new NotThere(`core gave a ${response.status}`);
     }
     if (response.status === 400) {
-      throw new Wrong("core gave a 400", (await refusal(response)).places);
+      throw new Wrong("core gave a 400", (await refusal(response)).mistakes);
     }
     if (response.status === 409) {
       throw await conflict(response);
@@ -370,21 +378,24 @@ function unsure(cause: unknown): never {
 }
 
 /** Why core refused something, and where in it that is. */
-async function refusal(response: Response): Promise<{ kind: unknown; places: string[] }> {
+async function refusal(response: Response): Promise<{ kind: unknown; mistakes: RuleMistake[] }> {
   const { kind, fields: all } = fields(fields(await response.json().catch(() => null))["error"]);
-  const places = Array.isArray(all) ? all.map((one) => fields(one)["name"]).filter(isText) : [];
-  return { kind, places };
+  const mistakes = (Array.isArray(all) ? all : []).flatMap((one): RuleMistake[] => {
+    const { name, why } = fields(one);
+    return isText(name) ? [{ at: name, ...(isText(why) && { why }) }] : [];
+  });
+  return { kind, mistakes };
 }
 
 /** What a 409 means. If core doesn't say, asking again may not help. */
 async function conflict(response: Response): Promise<Error> {
-  const { kind, places: at } = await refusal(response);
+  const { kind, mistakes } = await refusal(response);
   const says = "core gave a 409";
   if (kind === "overQuota") {
     return new TooMany(says);
   }
-  if (kind !== "conflict" || at.length > 0) {
-    return at.includes("/name") ? new NameTaken(says) : new Error(says);
+  if (kind !== "conflict" || mistakes.length > 0) {
+    return mistakes.some(({ at }) => at === "/name") ? new NameTaken(says) : new Error(says);
   }
   return new Busy(says);
 }
@@ -482,14 +493,24 @@ function isDefaultRule(value: unknown): value is DefaultRule {
 
 /** Only what the app uses of it is looked at. */
 function isRuleParts(value: unknown): value is RuleParts {
-  const { trigger, steps, events, modules, actions, comparisons, kinds } = fields(value);
+  const { trigger, steps, events, modules, actions, comparisons, kinds, limits } = fields(value);
   return (
     isNamed(trigger) &&
     [steps, events, modules, actions, comparisons].every((all) => isListOf(all, isNamed)) &&
-    isListOf(events, (one): one is object => isListOf(fields(one)["gives"], isSort)) &&
+    isListOf(events, isEvent) &&
     [modules, actions].every((all) => isListOf(all, isPart)) &&
-    isListOf(kinds, isKind)
+    isListOf(kinds, isKind) &&
+    isListOf(comparisons, hasTakesValues) &&
+    ["steps", "values", "text"].every((one) => typeof fields(limits)[one] === "number")
   );
+}
+
+const hasTakesValues = (value: unknown): value is object =>
+  typeof fields(value)["takesValues"] === "boolean";
+
+function isEvent(value: unknown): value is object {
+  const { gives, modules, actions } = fields(value);
+  return isListOf(gives, isSort) && isListOf(modules, isText) && isListOf(actions, isText);
 }
 
 function isNamed(value: unknown): value is { id: string; name: string } {
@@ -526,11 +547,13 @@ function isChoice(value: unknown): value is { value: string; name: string } {
 }
 
 function isKind(value: unknown): value is RuleParts["kinds"][number] {
-  const { kind, listOf, written } = fields(value);
+  const { kind, listOf, written, compare, refs } = fields(value);
   const { ids, of, yes, no } = fields(written);
   return (
     isText(kind) &&
     [listOf, of, yes, no].every(isMaybeText) &&
+    isListOf(compare, isText) &&
+    isListOf(refs, isText) &&
     (ids === undefined || isListOf(ids, isNamed))
   );
 }

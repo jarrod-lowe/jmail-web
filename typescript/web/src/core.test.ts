@@ -534,7 +534,7 @@ test("a rule that core refuses says where it is wrong", async () => {
   const error = { kind: "invalid", fields: [{ in: "body", name: "/from/rev", why: "notCurrent" }] };
   const { opened } = core(() => Response.json({ error }, { status: 400 }));
   await expect(opened.createRule("home", { ...RULE, position })).rejects.toMatchObject({
-    places: ["/from/rev"],
+    mistakes: [{ at: "/from/rev", why: "notCurrent" }],
   });
 });
 
@@ -552,7 +552,11 @@ test.each<[string, unknown]>([
 });
 
 test("what a rule can be made of is asked for in a language, and can have more in it", async () => {
-  const given = { ...ruleParts(), moons: [1], kinds: [{ kind: "moon", phases: 8 }] };
+  const given = {
+    ...ruleParts(),
+    moons: [1],
+    kinds: [{ kind: "moon", compare: [], refs: [], phases: 8 }],
+  };
   const { opened, get } = core(() => Response.json(given));
   expect(await opened.ruleParts("en-NZ")).toEqual(given);
   expect(get.mock.calls.map(([address]) => address)).toEqual([`${API}/v1/rule-parts?lang=en-NZ`]);
@@ -578,7 +582,13 @@ test.each<[string, object]>([
     { modules: [{ id: "a", name: "A", gives: [], takes: [], givesOwn: 1 }] },
   ],
   ["no comparisons", { comparisons: undefined }],
-  ["a place with no name", { kinds: [{ kind: "place", written: { ids: [{ id: "now" }] } }] }],
+  ["a comparison that doesn't say if it takes values", { comparisons: [{ id: "is", name: "is" }] }],
+  [
+    "a place with no name",
+    { kinds: [{ kind: "place", compare: [], refs: [], written: { ids: [{ id: "now" }] } }] },
+  ],
+  ["a kind that nothing can be", { kinds: [{ kind: "place", compare: [] }] }],
+  ["no limits", { limits: undefined }],
 ])("names with %s are an error", async (_name, broken) => {
   const given = { ...ruleParts(), ...broken };
   await expect(core(() => Response.json(given)).opened.ruleParts("en")).rejects.toThrow(
