@@ -29,7 +29,7 @@ function didTo({ place, labels }: Thread, own: OwnLabel[]): Did[] {
         if (!by || by === "you") {
           return [];
         }
-        // Until core answers a move, the label is still that of the place before.
+        // Until core answers a move, there is no label for the new place.
         const says = id === place ? saysMove(id, by, from) : saysLabel(id, by, own);
         return says ? [{ label: id, says, by }] : [];
       })

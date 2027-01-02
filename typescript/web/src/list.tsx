@@ -13,12 +13,13 @@ import { ChooseBar, useChoosing, whyNotAll } from "./choose";
 import type { Thread } from "./core";
 import { shortTime } from "./dates";
 import { dayOn, PickDay } from "./day";
-import { dayOf, inDays, longDay, type Zone } from "./days";
+import type { Zone } from "./days";
 import { accountsFor, isSearchable, isSet, NO_FILTERS, type Wanted, withoutGone } from "./filters";
 import { ClearFilters, type Filtering, FoundEnd, FoundStart, SearchBox } from "./find";
 import { Fold } from "./fold";
 import { foldsWith, foldTogether } from "./folds";
 import { Front, type FrontNeeds, looksOf, type Ticked } from "./front";
+import { type Group, orderOf } from "./groups";
 import { Icon } from "./icons";
 import { CardLabels } from "./label";
 import { isFlagged, labelsOn, listName, type OwnLabel } from "./labels";
@@ -440,13 +441,7 @@ export function ListPage({
           !isSwept &&
           (having.length === 1
             ? having.map((account) => (
-                <Threads
-                  key={account.id}
-                  account={account}
-                  isInDays={list === DAY}
-                  {...row}
-                  {...more}
-                />
+                <Threads key={account.id} account={account} list={list} {...row} {...more} />
               ))
             : having.map((account) => (
                 <Named key={account.id} account={account} list={list} {...row} {...more} />
@@ -618,14 +613,14 @@ function Named({
         <bdi>{account.name}</bdi>
         {count && <small> {howMany(count)}</small>}
       </h2>
-      <Threads account={account} isInDays={list === DAY} {...row} />
+      <Threads account={account} list={list} {...row} />
     </section>
   );
 }
 
 function Threads({
   account,
-  isInDays,
+  list,
   onOlder,
   onSearchAgain,
   onSearchBack,
@@ -640,14 +635,16 @@ function Threads({
 }: RowNeeds &
   MoreNeeds & {
     account: Listed;
-    /** Whether they are in groups by the day that they wait for. */
-    isInDays: boolean;
+    list: List;
   }) {
   const { id, zone, page, older, labels, batch, found } = account;
   const near = found && nearIn(found);
   // An account that is new here comes with the next answer.
   const { threads, more } = page ?? { threads: [], more: false };
-  const list = useRef<HTMLUListElement>(null);
+  /** Without an order of its own, a list is all in one. */
+  const all: Group[] = [{ key: "all", heading: undefined, threads }];
+  const groups = orderOf(list)?.group(threads, row.now, zone) ?? (threads.length > 0 ? all : []);
+  const box = useRef<HTMLUListElement>(null);
   const button = useRef<HTMLButtonElement>(null);
   /** How many there were when the user pressed the button. */
   const asked = useRef<number>(undefined);
@@ -709,7 +706,7 @@ function Threads({
   // gone, and it goes to the last there is.
   useLayoutEffect(() => {
     if (!isComing && asked.current !== undefined) {
-      const rows = rowsIn(list.current);
+      const rows = rowsIn(box.current);
       const first =
         rows[asked.current] ?? (document.activeElement === document.body && rows.at(-1));
       asked.current = undefined;
@@ -725,16 +722,14 @@ function Threads({
         <p className="aside">There’s nothing here.</p>
       )}
       {batch && <BatchStart account={id} batch={batch} onShowNew={() => onShowNew(id)} />}
-      {isInDays &&
-        inDays(threads, row.now, zone).map(({ day, threads: those }) => (
-          <Fragment key={day ?? ""}>
-            <Heading className="day">
-              {day === undefined ? "No day" : headingOf(day, row.now, zone)}
-            </Heading>
-            <ul>{cardsOf({ ...account, page: { threads: those, more: false } }).map(cardOf)}</ul>
-          </Fragment>
-        ))}
-      {!isInDays && threads.length > 0 && <ul ref={list}>{cardsOf(account).map(cardOf)}</ul>}
+      {groups.map(({ key, heading, threads: those }) => (
+        <Fragment key={key}>
+          {heading !== undefined && <Heading className="day">{heading}</Heading>}
+          <ul ref={box}>
+            {cardsOf({ ...account, page: { threads: those, more: false } }).map(cardOf)}
+          </ul>
+        </Fragment>
+      ))}
       {batch && !row.chosen && (
         <BatchEnd
           batch={batch}
@@ -769,9 +764,6 @@ function Threads({
     </>
   );
 }
-
-const headingOf = (day: string, now: Date, zone: Zone) =>
-  day === dayOf(now, zone) ? "Today" : longDay(day, now, zone);
 
 /** How much of a card is chosen, or nothing if the user isn't choosing. */
 function tickedOf(paths: string[], chosen: ReadonlySet<string> | undefined): Ticked | undefined {
