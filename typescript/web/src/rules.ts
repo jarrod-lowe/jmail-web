@@ -75,8 +75,8 @@ export interface Rules {
   takeOut: (account: string, rule: Rule) => Promise<string | undefined>;
   /** Gives a rule the steps and the description of its starting rule. */
   take: (account: string, rule: Rule, now: DefaultRule) => Promise<string | undefined>;
-  /** Gives a rule back the steps and the description that it had. */
-  takeBack: (account: string, was: Rule) => Promise<string | undefined>;
+  /** Gives a rule back the steps and the description that it had, if it has those that it was given. */
+  takeBack: (account: string, was: Rule, taken: DefaultRule) => Promise<string | undefined>;
   /** Has core note that the user saw this version of the starting rule, and keeps the steps. */
   keepMine: (account: string, rule: Rule, now: DefaultRule) => Promise<string | undefined>;
   spotOf: (account: string, rule: Rule) => Spot;
@@ -422,22 +422,30 @@ export function openRules(
             wrong: isOldVersion(error) ? CHANGED_AGAIN : "jmail doesn’t take the new steps.",
           }),
       }),
-    takeBack: (account, { id, name, steps, description }) =>
-      change({
+    takeBack: (account, { id, name, steps, description }, taken) => {
+      const hasTaken = (lists: Lists) => isSame(findRule(lists, id)?.steps ?? [], taken.steps);
+      return change({
         account,
         apply: (lists) =>
-          withRule(lists, id, ({ from, ...rule }) => ({
-            ...described(rule, description),
-            steps,
-            ...(from && { from: { ...from, edited: true } }),
-          })),
-        isDone: (lists) => isSame(findRule(lists, id)?.steps ?? [], steps),
-        send: (to) => to.changeRule(account, id, { steps, description: description ?? "" }),
+          hasTaken(lists)
+            ? withRule(lists, id, ({ from, ...rule }) => ({
+                ...described(rule, description),
+                steps,
+                ...(from && { from: { ...from, edited: true } }),
+              }))
+            : lists,
+        isDone: (lists) => !hasTaken(lists),
+        // By now core has answered the call that changed it, and may have refused.
+        send: async (to, now) =>
+          hasTaken(now.lists())
+            ? to.changeRule(account, id, { steps, description: description ?? "" })
+            : undefined,
         says: (error) =>
           trouble(error, name, "changed back", {
             wrong: "jmail doesn’t take its old steps any more.",
           }),
-      }),
+      });
+    },
     keepMine: (account, { id, name }, { id: source, rev }) =>
       change({
         account,

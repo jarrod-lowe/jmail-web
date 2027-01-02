@@ -1744,7 +1744,7 @@ export function createSession(page: Document, browser: Browser): Session {
         says: `Changed the steps of “${rule.name}”`,
         undo: () =>
           doToRule({ says: `Brought back the steps of “${rule.name}”` }, () =>
-            rules.takeBack(account, rule),
+            rules.takeBack(account, rule, now),
           ),
       },
       () => rules.take(account, rule, now),

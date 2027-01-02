@@ -186,6 +186,27 @@ test("if it changed once more, the newest steps show, and a line says so", async
   expect(marked("Answers")).toEqual([[1], [2]]);
 });
 
+test("an undo before core has refused the new steps leaves what another device did", async () => {
+  await open("/rules/home/answers");
+  const other = copyOf(answers, { steps: [{ stop: true }] });
+  has([copyOf(join), other, copyOf(back)]);
+  let refuse: (() => void) | undefined;
+  const wait = new Promise<void>((resolve) => {
+    refuse = resolve;
+  });
+  world.next.set("/v1/accounts/home/rules/answers", async () => {
+    await wait;
+    return Response.json(
+      { error: { kind: "invalid", fields: [{ in: "body", name: "/from/rev" }] } },
+      { status: 400 },
+    );
+  });
+  await press("Use these steps: Answers");
+  await press("Undo");
+  await after(() => refuse?.());
+  expect(now("answers")?.steps).toEqual([{ stop: true }]);
+});
+
 test("steps that core doesn't take any more can't come back, and a line says so", async () => {
   await open("/rules/home/answers");
   await press("Use these steps: Answers");
