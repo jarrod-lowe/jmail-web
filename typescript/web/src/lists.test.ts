@@ -5,10 +5,17 @@ test("the tabs, and what is in them", () => {
   expect(TABS.map(({ name, lists }) => [name, ...lists.map(({ id }) => id)])).toEqual([
     ["Sweep", "inbox"],
     ["Now", "now"],
-    ["Waiting", "listen", "desk", "think"],
+    ["Waiting", "listen", "desk", "think", "day"],
     ["Everything", "all", "unread", "flagged", "archive", "trash", "spam"],
   ]);
-  expect(ROW.map(({ name }) => name)).toEqual(["Now", "Listen", "Desk", "Think", "Archive"]);
+  expect(ROW.map(({ name }) => name)).toEqual([
+    "Now",
+    "Listen",
+    "Desk",
+    "Think",
+    "A day",
+    "Archive",
+  ]);
 });
 
 test("each list has an address of its own", () => {
@@ -16,7 +23,7 @@ test("each list has an address of its own", () => {
   expect(new Set(lists.map(({ path }) => path)).size).toBe(lists.length);
   for (const list of lists) {
     expect(listAt(list.path)).toBe(list);
-    expect(list.path).toMatch(/^\/[a-z/]*$/);
+    expect(list.path).toMatch(/^\/[a-z/-]*$/);
   }
   for (const other of [
     "/now/",
@@ -37,7 +44,7 @@ test("a place has the app's name for it, or none", () => {
     "Sweep",
     "Desk",
     "Trash",
-    undefined,
+    "Coming back",
     undefined,
     undefined,
     undefined,

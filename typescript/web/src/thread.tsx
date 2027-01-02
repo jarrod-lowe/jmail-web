@@ -43,6 +43,7 @@ export function ThreadPage({
   unread,
   labels,
   rules,
+  day,
   canMoveTo,
   notices,
   onGo,
@@ -76,6 +77,8 @@ export function ThreadPage({
   labels: OwnLabel[];
   /** The rules of its account, once core has given them. */
   rules: RulesSeen;
+  /** In short, the day that it waits for. */
+  day: string | undefined;
   /** The places that core can move a thread to. */
   canMoveTo: ReadonlySet<string>;
   /** Where the notices are, over the bottom of the page. */
@@ -200,7 +203,7 @@ export function ThreadPage({
       </main>
       {open.state === "shown" && (
         <div className="foot">
-          <Boxes here={here} canMoveTo={canMoveTo} onMove={onMove} />
+          <Boxes here={here} day={day} canMoveTo={canMoveTo} onMove={onMove} />
         </div>
       )}
     </>

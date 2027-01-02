@@ -1,9 +1,12 @@
 import type { ThreadAddress } from "./address";
 import type { ModifiedThread, Thread, ThreadChange } from "./core";
-import { belongs, type Count } from "./lists";
+import { belongs, type Count, DAY } from "./lists";
 
 /** What can be changed of a thread. The labels are by their IDs, and the flag is one of them. */
-export type What = Pick<ThreadChange, "read" | "place" | "putOn" | "takeOff"> & {
+export type What = Pick<
+  ThreadChange,
+  "read" | "place" | "putOn" | "takeOff" | "timer" | "clearTimer"
+> & {
   /** With `read`, that this is only for some messages, by their IDs, and whether the thread is unread then. */
   only?: { messages: string[]; unread: boolean };
 };
@@ -231,21 +234,40 @@ export function opposite({ putOn = [], takeOff = [] }: What): What {
 
 /**
  * What takes a change back, whatever it was. A rule may have marked the thread read as it moved, which only core's answer
- * says. Then its newest message is marked unread.
+ * says. Then its newest message is marked unread. Any move clears the thread's timer, so that is set again.
  */
 export function reversed({ what, shown, result }: Change): What {
-  const { place, read } = what;
+  const { place, read, timer } = what;
   const isReadNow = shown.unread && result?.thread?.unread === false;
+  // Core takes no move to `day` without a timer, also if the thread is there.
+  const isOnlyTimer = place === shown.place && timer !== undefined && !shown.timer;
   return {
     ...opposite(what),
-    ...(place !== undefined && { place: shown.place, ...(isReadNow && { read: false }) }),
+    ...(place !== undefined && {
+      ...(!isOnlyTimer && { place: shown.place }),
+      ...(isReadNow && { read: false }),
+    }),
+    ...(isOnlyTimer && { clearTimer: true }),
+    ...(place !== undefined &&
+      shown.timer && { timer: { at: shown.timer.at, values: shown.timer.values } }),
     ...(read !== undefined && { read: !read }),
   };
 }
 
+/** Whether a change can be taken back. Core moves a thread to `day` only with a timer, and a rule may have put it there without. */
+export const hasWayBack = ({ what: { place }, shown }: Pick<Change, "what" | "shown">): boolean =>
+  place === undefined ||
+  place === shown.place ||
+  shown.place !== DAY.id ||
+  shown.timer !== undefined;
+
+/** Whether two timers are for the same moment, or there are none. Core may write a moment in another way. */
+export const isSameTime = (one: { at: string } | undefined, other: { at: string } | undefined) =>
+  one && other ? Date.parse(one.at) === Date.parse(other.at) : one === other;
+
 /** Whether core did what was asked. Its rules may have done something else, or nothing. */
 export function isAsAsked({ what, result }: Change): boolean {
-  const { place, read, putOn = [], takeOff = [] } = what;
+  const { place, read, putOn = [], takeOff = [], timer, clearTimer } = what;
   const now = result?.thread;
   if (!now || result?.problem !== undefined) {
     return false;
@@ -254,6 +276,8 @@ export function isAsAsked({ what, result }: Change): boolean {
   return (
     (place === undefined || now.place === place) &&
     (read === undefined || now.unread === !read) &&
+    (timer === undefined || isSameTime(now.timer, timer)) &&
+    (!clearTimer || now.timer === undefined) &&
     putOn.every((id) => has.has(id)) &&
     !takeOff.some((id) => has.has(id))
   );
@@ -270,11 +294,15 @@ export function isUnmoved(change: Change): boolean {
 }
 
 function changed(thread: Thread, what: What): Thread {
-  const { read, only, place, putOn = [], takeOff = [] } = what;
+  const { read, only, place, putOn = [], takeOff = [], timer, clearTimer } = what;
+  const { timer: had, ...rest } = thread;
+  const isCleared = clearTimer || (place !== undefined && place !== thread.place);
+  const now = timer ? { at: timer.at, by: "you", values: timer.values ?? {} } : !isCleared && had;
   const kept = thread.labels.filter(({ id }) => !takeOff.includes(id));
   const more = putOn.filter((id) => !kept.some((one) => one.id === id));
   return {
-    ...thread,
+    ...rest,
+    ...(now && { timer: now }),
     unread: only?.unread ?? (read === undefined ? thread.unread : !read),
     place: place ?? thread.place,
     // Nothing shows when it was put on, and core's answer says it.

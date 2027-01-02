@@ -135,7 +135,7 @@ export function account({
   };
 }
 
-/** The places as core gives them. Nothing can be moved to `day` yet. */
+/** The places as core gives them. */
 export const places: Place[] = [
   "inbox",
   "now",
@@ -146,7 +146,7 @@ export const places: Place[] = [
   "archive",
   "trash",
   "spam",
-].map((id) => ({ id, canMoveTo: id !== "day" }));
+].map((id) => ({ id, canMoveTo: true }));
 
 let messages = 0;
 
@@ -607,6 +607,9 @@ export function services() {
       }
       const signedIn = authorization === `Bearer ${tokens.at(-2)}`;
       if (changed !== undefined) {
+        if (asked.some(({ place, timer }) => place === "day" && !timer)) {
+          return json({ error: { kind: "invalid" } }, 400);
+        }
         return signedIn
           ? json({ threads: asked.map((change) => modify(changed, change)) })
           : json({}, 401);
@@ -701,7 +704,7 @@ export function services() {
 
   /** Of the lists but Sweep, whose count a test may give. */
   function countsOf(at: string): Count[] {
-    return ["now", "listen", "desk", "think", "unread"].map((list) => {
+    return ["now", "listen", "desk", "think", "day", "unread"].map((list) => {
       const has = listOf(at, list);
       return { list, total: has.length, unread: has.filter(({ unread }) => unread).length };
     });
@@ -832,7 +835,7 @@ export function services() {
 
   /** Changes a thread wherever it is, as core does. */
   function modify(at: string, change: ThreadChange) {
-    const { id, place, read, putOn = [], takeOff = [], arrived = -1 } = change;
+    const { id, place, read, putOn = [], takeOff = [], arrived = -1, timer, clearTimer } = change;
     const known = world.reads.get(id);
     const before = threadsOf(at).find((each) => each.id === id) ?? known?.thread;
     if (!before) {
@@ -851,7 +854,18 @@ export function services() {
     const marked =
       known && read !== undefined && marking(known.messages, read, before.arrived - arrived);
     const unread = marked ? marked.some(isUnread) : read === undefined ? before.unread : !read;
-    const now = { ...before, labels, place: place ?? before.place, unread };
+    const { timer: had, ...rest } = before;
+    const isCleared = clearTimer || (place !== undefined && place !== before.place);
+    const set = timer
+      ? { at: new Date(timer.at).toISOString(), by: "you", values: timer.values ?? {} }
+      : !isCleared && had;
+    const now = {
+      ...rest,
+      ...(set && { timer: set }),
+      labels,
+      place: place ?? before.place,
+      unread,
+    };
     if (world.archivedIsRead && place === "archive" && before.place !== place) {
       const all = (marked || known?.messages)?.map((one) => ({ ...one, read: true }));
       return { id, thread: put(at, { ...now, unread: false }, all) };
