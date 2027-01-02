@@ -31,14 +31,16 @@ export function rulesPath({ at }: RulesAddress = {}): string {
   return at ? `/rules/${at.account}/${at.rule}` : "/rules";
 }
 
-/** Stands for the rule that the user is making, which has no ID yet. An address can't lead there. */
-export const newRulePath = (account: string): string => `/rules/${account}/+`;
+/** Stands for the rule that the user is making, which has no ID yet. */
+const NEW = "+";
+export const newRulePath = (account: string): string => rulesPath({ at: { account, rule: NEW } });
+export const isNewRule = ({ rule }: RuleAddress): boolean => rule === NEW;
 
 /** The page of the rules that a path is for, or nothing if it is any other page. */
 export function rulesAt(path: string): RulesAddress | undefined {
   if (path === "/rules") {
     return {};
   }
-  const [, account, rule] = /^\/rules\/([a-z0-9]+)\/([a-z][a-z0-9_-]*)$/.exec(path) ?? [];
+  const [, account, rule] = /^\/rules\/([a-z0-9]+)\/([a-z][a-z0-9_-]*|\+)$/.exec(path) ?? [];
   return account !== undefined && rule !== undefined ? { at: { account, rule } } : undefined;
 }

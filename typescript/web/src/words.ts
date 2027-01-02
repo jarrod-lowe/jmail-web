@@ -24,6 +24,8 @@ export interface Given {
   /** The event that the rule is for. */
   when: string;
   labels: LabelName[];
+  /** The thread that the user started the rule from, while they make it. */
+  thread?: string | undefined;
 }
 
 /** What core says of a value or an argument. */
@@ -186,8 +188,11 @@ export function valueOf(value: unknown, sort: Sort | undefined, given: Given): s
   if (written?.of === "label") {
     return byId(given.labels, id)?.name ?? "a label that isn’t there";
   }
+  if (written?.of !== "thread") {
+    return UNKNOWN;
+  }
   // The ID of a thread is long, and nothing says what the thread is about.
-  return written?.of === "thread" ? "one certain thread" : UNKNOWN;
+  return id === given.thread ? "This conversation" : "one certain thread";
 }
 
 /** Why a rule doesn't run, by what core calls it. */

@@ -21,6 +21,7 @@ import {
   dropStep,
   eachOf,
   gapsOf,
+  LONGEST,
   type Mistake,
   mistakesIn,
   moveStep,
@@ -42,11 +43,8 @@ import { StepSays } from "./offer";
 import { Button, Ways } from "./parts";
 import { type Given, lineOf, nameOf, type Sort, sortOf, UNKNOWN, valueOf } from "./words";
 
-/** How long core lets these be. It says so only in the document of its API. */
-const LONGEST = { name: 80, description: 500 };
-
 /** In a step that is open, its first field, or what closes it if it has none. In another, the line that opens it. */
-const inStep = (key: number) => `[data-step="${key}"] :is(.step, select, input, .close)`;
+export const inStep = (key: number) => `[data-step="${key}"] :is(.step, select, input, .close)`;
 const ADD = ".adds button, .do .btn";
 
 interface Editing {
