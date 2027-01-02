@@ -510,11 +510,11 @@ test("after a refresh the chosen stay chosen, new ones aren't, and those that le
   expect(chosen()).toEqual([]);
 });
 
-/** They are in Now, as Sweep shows a few at a time. */
+/** They are in Desk, as Sweep shows a few at a time, and Now comes whole. */
 const lots = (number: number) =>
   Array.from({ length: number }, (_, nth) =>
     thread({
-      place: "now",
+      place: "desk",
       id: `t${nth}`,
       subject: `T${nth}`,
       lastAt: new Date(Date.parse(at(59)) - nth * 1000).toISOString(),
@@ -524,7 +524,7 @@ const note = () => bar()?.querySelector(".quiet")?.textContent;
 
 test("Choose all chooses those that are here, and says so if there are older ones", async () => {
   world.most = 50;
-  await open("/now", [], lots(60));
+  await open("/waiting/desk", [], lots(60));
   await choose("T3");
   expect(note()).toBeUndefined();
   await press("Choose all");
@@ -538,7 +538,7 @@ test("Choose all chooses those that are here, and says so if there are older one
 
 test("up to 100 can be chosen, and all go in one request", async () => {
   world.most = 200;
-  await open("/now", [], lots(120));
+  await open("/waiting/desk", [], lots(120));
   await choose("T110");
   await press("Choose all");
   expect(chosen()).toHaveLength(100);
