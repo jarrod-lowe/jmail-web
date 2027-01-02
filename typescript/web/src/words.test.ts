@@ -122,7 +122,7 @@ const sayLater = (step: unknown) => say(step, ruleParts(), "time.comes");
 test.each<[unknown, string]>([
   [{ if: ["timer.next", "exists"] }, "If|Timer › next exists"],
   [{ if: ["timer.by", "is", ["you"]] }, "If|Timer › by is you"],
-  [{ if: ["timer.what", "is", ["bins", 3, true]] }, "If|Timer › what is bins or 3 or yes"],
+  [{ if: ["timer.what", "is", ["bins", 3, true]] }, "If|Timer › what is “bins” or 3 or yes"],
   [
     { if: ["timer.goTo", "is", [{ id: "archive" }, { id: "lb_school" }, { id: "lb_gone" }]] },
     "If|Timer › goTo is Archive or School or a label that isn’t there",
@@ -136,12 +136,15 @@ test.each<[unknown, string]>([
       do: "setTimer",
       args: { ...itsThread, at: { ref: "times.time" }, next: { id: "archive" }, what: "bins" },
     },
-    "Do|Set timer thread: trigger › thread, at: Times › time, next: Archive, what: bins",
+    "Do|Set timer thread: trigger › thread, at: Times › time, next: Archive, what: “bins”",
   ],
   [
     { do: "setTimer", args: { ...itsThread, what: { ref: "timer.what" }, again: false } },
     "Do|Set timer thread: trigger › thread, what: Timer › what, again: no",
   ],
+  // While the user names it.
+  [{ if: ["timer.", "exists"] }, "If|Timer › … exists"],
+  [{ do: "setTimer", args: { "": undefined } }, "Do|Set timer …: …"],
 ])("a timer's values have the names that the rule chose: %j", (step, says) => {
   expect(sayLater(step)).toBe(says);
 });
@@ -150,6 +153,7 @@ test.each<[unknown, string]>([
   // Core gives these names to nobody.
   [{ if: ["timer.thread", "exists"] }, `If|S${UNKNOWN.slice(1)}`],
   [{ if: ["timer.Next day", "exists"] }, `If|S${UNKNOWN.slice(1)}`],
+  [{ if: ["timer.a.b", "exists"] }, `If|S${UNKNOWN.slice(1)}`],
   [{ if: ["timer", "exists"] }, `If|S${UNKNOWN.slice(1)}`],
   // Only some modules and actions have such values.
   [{ if: ["thread.next", "exists"] }, `If|S${UNKNOWN.slice(1)}`],

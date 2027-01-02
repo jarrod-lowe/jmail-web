@@ -10,7 +10,7 @@ import {
 } from "react";
 import { isNewRule, newRulePath, type RuleAddress, rulesPath } from "./address";
 import type { DefaultRule, Rule } from "./core";
-import { type Draft, isChanged } from "./draft";
+import { type Draft, isChanged, ownNames } from "./draft";
 import { Editor, inStep } from "./edit";
 import { Icon } from "./icons";
 import { type Choice, type Known, StepsOf } from "./offer";
@@ -170,6 +170,15 @@ export function RulesPage({
         }
       );
     };
+    /** What the editor knows of the account. */
+    const named = typeof names === "object" && {
+      names,
+      labels,
+      own: ownNames(
+        lists.flatMap((one) => one.rules.flatMap(({ steps }) => steps)),
+        { names, labels, when: "" },
+      ),
+    };
     const add = (one: DefaultRule, rule: Rule) => {
       settleOn(rule);
       void session.addRule(account, one);
@@ -179,10 +188,10 @@ export function RulesPage({
       const draft = drafts.get(path);
       return (
         draft &&
-        typeof names === "object" && (
+        named && (
           <Editor
             draft={draft}
-            given={{ names, labels, when: draft.when, thread: draft.thread }}
+            given={{ ...named, when: draft.when, thread: draft.thread }}
             place={place}
             onChange={(become) => session.changeDraft(path, become)}
             onSave={() => void save(path)}

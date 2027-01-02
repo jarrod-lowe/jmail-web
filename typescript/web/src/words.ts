@@ -26,6 +26,8 @@ export interface Given {
   labels: LabelName[];
   /** The thread that the user started the rule from, while they make it. */
   thread?: string | undefined;
+  /** The names of values that the account's rules chose, for the user to choose from. */
+  own?: string[];
 }
 
 /** What core says of a value or an argument. */
@@ -84,8 +86,7 @@ function saysPart(
     return ONLY_UNKNOWN;
   }
   const takes = Object.entries(fields(args)).flatMap(([key, value], nth): Part[] => {
-    const sort =
-      part.takes.find((one) => one.key === key) ?? ownSort(key, part.takesOwn?.kind, given);
+    const sort = part.takes.find((one) => one.key === key) ?? newSort(key, part.takesOwn);
     return [
       { as: "word", text: `${nth > 0 ? ", " : " "}${sort?.name ?? UNKNOWN}: ` },
       { as: "value", text: valueOf(value, sort, given) },
@@ -126,15 +127,44 @@ function ownSort(key = "", kind: string | undefined, { names }: Given): Sort | u
     : undefined;
 }
 
+/** The same of one that the user is naming, so it needn't be right yet. draft.ts says when it isn't. */
+const newSort = (key: string, own: RuleParts["actions"][number]["takesOwn"]): Sort | undefined =>
+  own && !own.notNamed.includes(key)
+    ? { key, name: key.trimEnd() || OPEN, kind: own.kind }
+    : undefined;
+
+export const isOwnName = (name: string) => OWN_NAME.test(name);
+
+/** What gives a value, and its key, such as `timer` and `next`. */
+function splitRef(ref: string): [of: string, key?: string] {
+  const at = ref.indexOf(".");
+  return at < 0 ? [ref] : [ref.slice(0, at), ref.slice(at + 1)];
+}
+
+/**
+ * The name in a reference to a value that a rule named, if it is to one, and of which kind core says that it is. It is ""
+ * while the user still has to write it.
+ */
+export function namedIn(ref: string, { names }: Given): { name: string; kind: string } | undefined {
+  const [of, name] = splitRef(ref);
+  const part = byId(names.modules, of) ?? byId(names.actions, of);
+  const kind = part?.givesOwn;
+  return kind === undefined || name === undefined || part?.gives.some(({ key }) => key === name)
+    ? undefined
+    : { name, kind };
+}
+
 /** A value of the event, or of a step above. `findThread.youWrote` is "Find thread › you wrote". */
 function refOf(ref: string, given: Given): { path: string; sort: Sort } | undefined {
   const { names, when } = given;
-  const [of = "", key] = ref.split(".");
+  const [of, key] = splitRef(ref);
   const { trigger, events, modules, actions } = names;
   const part = of === trigger.id ? undefined : (byId(modules, of) ?? byId(actions, of));
   const giver = of === trigger.id ? trigger : part;
   const gives = part?.gives ?? byId(events, when)?.gives;
-  const sort = gives?.find((one) => one.key === key) ?? ownSort(key, part?.givesOwn, given);
+  const kind = part?.givesOwn;
+  const open = key === "" && kind !== undefined ? { key, name: OPEN, kind } : undefined;
+  const sort = gives?.find((one) => one.key === key) ?? open ?? ownSort(key, kind, given);
   return giver && sort && { path: `${giver.name} › ${sort.name}`, sort };
 }
 
@@ -143,14 +173,19 @@ export const nameOf = (ref: string, given: Given) => refOf(ref, given)?.path ?? 
 
 /** Whether what a value is named after gives it. `nobody knows` is for one that the app doesn't know. */
 export function givenBy(ref: string, given: Given): "something" | "nothing" | "nobody knows" {
-  const [of = ""] = ref.split(".");
+  const [of] = splitRef(ref);
   const { trigger, modules, actions } = given.names;
   const isKnown = of === trigger.id || [...modules, ...actions].some(({ id }) => id === of);
   return refOf(ref, given) ? "something" : isKnown ? "nothing" : "nobody knows";
 }
 
-/** What sort of value it is, and its name. */
-export const sortOf = (ref: string, given: Given) => refOf(ref, given)?.sort;
+/** What sort of value it is, and its name. One whose name isn't right has a kind all the same. */
+export function sortOf(ref: string, given: Given): Sort | undefined {
+  const named = namedIn(ref, given);
+  return (
+    refOf(ref, given)?.sort ?? (named && { key: named.name, name: named.name, kind: named.kind })
+  );
+}
 
 /** What is given to an argument, or compared with a value. */
 export function valueOf(value: unknown, sort: Sort | undefined, given: Given): string {
@@ -164,17 +199,18 @@ export function valueOf(value: unknown, sort: Sort | undefined, given: Given): s
   if (!sort) {
     return UNKNOWN;
   }
+  const { kinds } = given.names;
+  const kind = kinds.find((one) => one.kind === sort.kind);
   if (typeof value === "string") {
     if (sort.values) {
       return sort.values.find((one) => one.value === value)?.name ?? UNKNOWN;
     }
-    return value === "" ? "(empty)" : value;
+    // Where anything can be, "3" and "yes" can be a text or not.
+    return value === "" ? "(empty)" : kind?.written?.as === "any" ? `“${value}”` : value;
   }
   if (typeof value === "number") {
     return String(value);
   }
-  const { kinds } = given.names;
-  const kind = kinds.find((one) => one.kind === sort.kind);
   // A list is compared with one of what is in it.
   const written = kind?.written ?? kinds.find((one) => one.kind === kind?.listOf)?.written;
   if (typeof value === "boolean") {

@@ -593,11 +593,12 @@ function isNamed(value: unknown): value is { id: string; name: string } {
 /** A module or an action. */
 function isPart(value: unknown): value is RuleParts["modules"][number] {
   const { takes, gives, takesOwn, givesOwn } = fields(value);
-  const { kind, notNamed } = fields(takesOwn);
+  const { kind, most, notNamed } = fields(takesOwn);
   return (
     isListOf(takes, isSort) &&
     isListOf(gives, isSort) &&
-    (takesOwn === undefined || (isText(kind) && isListOf(notNamed, isText))) &&
+    (takesOwn === undefined ||
+      (isText(kind) && typeof most === "number" && isListOf(notNamed, isText))) &&
     isMaybeText(givesOwn)
   );
 }

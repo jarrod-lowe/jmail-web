@@ -14,6 +14,8 @@ import {
   mistakesIn,
   newDraft,
   openDraft,
+  ownIn,
+  ownNames,
   partsFor,
   refused,
   type Step,
@@ -21,6 +23,7 @@ import {
   valuesOver,
   withArg,
   withHow,
+  withOwn,
   withoutArg,
   withPart,
   withRef,
@@ -298,4 +301,128 @@ test("a new rule is not saved once there is something in it", () => {
   const begun = newDraft("home", "message.arrives", place, { name: "School", steps: [look] });
   expect(isChanged(begun)).toBe(true);
   expect(addStep(begun, "do").open).toBe(1);
+});
+
+const thread = { ref: "trigger.thread" };
+const later = { ...given, when: "time.comes", own: ["next"] };
+const setTimer = (own: object): Step => ({
+  do: "setTimer",
+  args: { thread, at: { ref: "trigger.now" }, ...own },
+});
+const readTimer: Step = { run: "timer", args: { thread } };
+const saysLater = (...steps: Step[]) => {
+  const draft = { ...openDraft("home", rule("its-time", { when: "time.comes", steps })) };
+  return mistakesIn({ ...draft, isTried: true }, later).map(({ says: text }) => text);
+};
+const compare = (ref: string, ...values: unknown[]): Step => ({ if: [ref, "is", values] });
+const namesIn = (step: Step) => Object.keys(step.args ?? {});
+
+test("a rule names values for a timer, and nothing that it can't be saved with is lost", () => {
+  const step = setTimer({ next: { id: "archive" }, what: "bins" });
+  expect(ownIn(step, later)).toEqual([
+    ["next", { id: "archive" }],
+    ["what", "bins"],
+  ]);
+  expect(withOwn(step, ownIn(step, later), later)).toEqual(step);
+  expect(ownIn(toNow, given)).toEqual([]);
+  // On the way from "what" to "next7" it is "next" too.
+  const twice = withOwn(
+    step,
+    [
+      ["next", 1],
+      ["next", 2],
+    ],
+    later,
+  );
+  expect(ownIn(twice, later)).toEqual([
+    ["next", 1],
+    ["next", 2],
+  ]);
+  expect(saysLater(twice)).toEqual(["There are two values called “next”."]);
+  const alone = withOwn(twice, ownIn(twice, later).slice(1), later);
+  expect(namesIn(alone)).toEqual(["thread", "at", "next"]);
+  const first = withOwn(step, [["7", 1]], later);
+  expect(namesIn(first).slice(0, 2)).toEqual(["thread", "at"]);
+  expect(saysLater(first)[0]).toContain("“7” can’t be a name.");
+});
+
+test.each<[string, object, string[]]>([
+  ["has no name", { "": 1 }, ["Give the value a name."]],
+  ["isn't anything yet", { next: undefined }, ["Say what “next” is."]],
+  [
+    "starts with a capital",
+    { Next: 1 },
+    ["“Next” can’t be a name. It has to be letters and digits, and start with a small letter."],
+  ],
+  ["has a name that core keeps", { by: 1 }, ["“by” can’t be the name of a value that you add."]],
+  ["is as it has to be", { next: false }, []],
+])("a value of its own that %s", (_what, own, why) => {
+  expect(saysLater(setTimer(own))).toEqual(why);
+});
+
+test("a step can read what a timer has, under the names of the rules, or another", () => {
+  const values = valuesOver([setTimer({ what: 1 }), readTimer], 2, later);
+  expect(values.filter(({ from }) => from === "Timer").map(({ ref }) => ref)).toEqual([
+    "timer.at",
+    "timer.by",
+    "timer.next",
+    "timer.what",
+    "timer.",
+  ]);
+  const move = withPart({ do: "", args: {} }, "moveThread", values, later);
+  // Nobody knows that it is there, so the user chooses it.
+  expect(move.args).toEqual({ thread, place: undefined });
+  const place = partsFor("do", later)
+    .find(({ id }) => id === "moveThread")
+    ?.takes.find(({ key }) => key === "place");
+  expect(place && choicesFor(place, values, later).refs).toEqual([
+    "timer.next",
+    "timer.what",
+    "timer.",
+  ]);
+  const check = withRef({ if: ["", ""] }, "timer.soon", values, later);
+  expect(check).toEqual({ if: ["timer.soon", "is", []] });
+  expect(withRef(withValues(check, [3]), "timer.", values, later).if).toEqual([
+    "timer.",
+    "is",
+    [3],
+  ]);
+});
+
+test("any kind can be compared with one, and the name has to be right", () => {
+  const sort = valuesOver([readTimer], 1, later).at(-1)?.sort;
+  const all = sort && choicesFor(sort, [], later);
+  expect(all?.typed).toBe("any");
+  expect(all?.fixed).toEqual(
+    expect.arrayContaining([true, false, { id: "archive" }, { id: "lb_school" }]),
+  );
+  expect(saysLater(readTimer, compare("timer.next", "a", 3))).toEqual([]);
+  expect(saysLater(readTimer, compare("timer.", 3))).toEqual(["Write the name of the value."]);
+  expect(saysLater(readTimer, compare("timer.Next", 3))[0]).toContain("“Next” can’t be a name.");
+  expect(saysLater(readTimer, compare("timer.thread", 3))).toEqual([
+    "“thread” can’t be the name of a value that you add.",
+  ]);
+  expect(saysLater(readTimer, compare("timer.next", Number.NaN))).toEqual([
+    "Compare it with a number.",
+  ]);
+  expect(saysLater(compare("timer.next", 3))).toEqual(["No step above it gives “Timer › next”."]);
+});
+
+test("the names are those that rules set or ask for, each once", () => {
+  const steps = [
+    setTimer({ what: 1, next: true }),
+    readTimer,
+    { if: ["timer.what", "is", [{ ref: "timer.other" }]] },
+    { do: "moveThread", args: { thread, place: { ref: "timer.goTo" } } },
+    setTimer({ again: { ref: "timer.by" } }),
+  ];
+  expect(ownNames(steps, later)).toEqual(["what", "next", "other", "goTo", "again"]);
+});
+
+test("what core refuses in such a value names it", () => {
+  const sent = draftOf([setTimer({ next: "x" })], { when: "time.comes" });
+  const draft = refused(sent, "It wasn’t saved.", [{ at: "/steps/0/args/next", why: "tooLong" }]);
+  expect(mistakesIn(draft, later).map(({ says: text }) => text)).toEqual([
+    "“next”: this is too long.",
+  ]);
 });

@@ -471,7 +471,7 @@ test("what the app doesn't know shows, and stays as it is", async () => {
   expect(chosen("thread")).toBe("one certain thread");
   expect(options("thread")).toContain("New thread");
   await press(/^4 Do/);
-  expect(document.querySelector(".fixed")?.textContent).toBe("next: Renew");
+  expect(screen.getByLabelText<HTMLInputElement>("name").value).toBe("next");
   await press(/^5/);
   expect(wrongs()).toEqual([]);
   await press("Add a step: Stop");
@@ -485,4 +485,15 @@ test("as many steps as there can be are all there is", async () => {
   expect(screen.queryByRole("button", { name: "Add a step: If" })).toBeNull();
   expect(screen.getByText("A rule can have up to 20 steps.")).toBeTruthy();
   expect(within(document.body).queryAllByRole("button", { name: /^\d+ Run/ })).toHaveLength(20);
+});
+
+test("an argument with set choices keeps the one that is chosen", async () => {
+  const message = { ref: "trigger.message" };
+  has([rule("school", { steps: [{ do: "setMessage", args: { message, senderKind: "person" } }] })]);
+  await edit();
+  await press(/^1 Do/);
+  await pick("sender kind", "bulk");
+  expect(chosen("sender kind")).toBe("bulk");
+  await press("Save");
+  expect(kept()?.steps).toEqual([{ do: "setMessage", args: { message, senderKind: "bulk" } }]);
 });
