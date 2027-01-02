@@ -300,9 +300,13 @@ export function isUnmoved(change: Change): boolean {
 function changed(thread: Thread, what: What): Thread {
   const { read, only, place, putOn = [], takeOff = [], timer, clearTimer } = what;
   const { timer: had, ...rest } = thread;
-  const isCleared = clearTimer || (place !== undefined && place !== thread.place);
+  const isMoved = place !== undefined && place !== thread.place;
+  const isCleared = clearTimer || isMoved;
   const now = timer ? { at: timer.at, by: "you", values: timer.values ?? {} } : !isCleared && had;
-  const kept = thread.labels.filter(({ id }) => !takeOff.includes(id));
+  const kept = thread.labels.filter(
+    // That of the place before says how it came there, which would be wrong of the new one.
+    ({ id }) => !takeOff.includes(id) && !(isMoved && id === thread.place),
+  );
   const more = putOn.filter((id) => !kept.some((one) => one.id === id));
   return {
     ...rest,
