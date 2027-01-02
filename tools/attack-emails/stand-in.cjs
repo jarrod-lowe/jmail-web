@@ -76,8 +76,27 @@ function rule(all, starting, method, id, { position, ...wanted } = {}) {
   return now;
 }
 
+/** Answers about the contacts of an account, and changes them. It gives the status too. */
+function contact(all, method, id, wanted) {
+  if (method === "GET") return [200, { contacts: all }];
+  const place = all.findIndex((one) => one.id === id);
+  if (id && place < 0) return [404, { error: { kind: "notFound" } }];
+  if (method === "DELETE") return [200, all.splice(place, 1)[0]];
+  const now = { id: `ct_made${Date.now()}`, labels: [], ...all[place], ...wanted };
+  const fields = now.addresses.flatMap(({ value }, nth) => {
+    const by = all.find((one) => one.id !== id && one.addresses.some((its) => its.value === value.toLowerCase()));
+    return by ? [{ in: "body", name: `/addresses/${nth}`, why: "taken", contact: by.id }] : [];
+  });
+  if (fields.length > 0) return [409, { error: { kind: "conflict", fields } }];
+  if (!now.name) delete now.name;
+  all.splice(id ? place : 0, id ? 1 : 0, now);
+  const titleOf = (one) => (one.name ?? one.addresses[0].value).toLowerCase();
+  all.sort((a, b) => (titleOf(a) < titleOf(b) ? -1 : 1));
+  return [200, now];
+}
+
 /**
- * `mail` has `accounts`, `reads` (threads by ID), `bodies` (by message ID) and perhaps `rules` (by account) and `starting` (rules). `files` has what core keeps, by the ID of
+ * `mail` has `accounts`, `reads` (threads by ID), `bodies` (by message ID) and perhaps `rules` and `contacts` (by account) and `starting` (rules). `files` has what core keeps, by the ID of
  * the file, and `web` the pictures of others, by their address without the https. `slow` is how many ms core takes to
  * give links. `channel` picks the browser: "chromium" is the whole one, which shows a PDF. `change` may alter a file of the app's.
  */
@@ -93,8 +112,8 @@ async function start({ mail, files = {}, web = {}, slow = 0, channel, change = (
   const answer = (request, response) => {
     const at = new URL(request.url, `https://${request.headers.host}`);
     const send = (status, body, headers = {}) => response.writeHead(status, headers).end(body);
-    const json = (body) =>
-      send(body ? 200 : 404, JSON.stringify(body ?? {}), {
+    const json = (body, status = body ? 200 : 404) =>
+      send(status, JSON.stringify(body ?? {}), {
         "content-type": "application/json", "access-control-allow-origin": APP, "access-control-allow-headers": "authorization, content-type, idempotency-key",
         "access-control-allow-methods": "GET, POST, PATCH, DELETE",
       });
@@ -137,6 +156,14 @@ async function start({ mail, files = {}, web = {}, slow = 0, channel, change = (
         let text = "";
         request.on("data", (part) => (text += part))
           .on("end", () => json(rule(mail.rules[account], mail.starting, request.method, id, text && JSON.parse(text))));
+        return undefined;
+      }
+      if (kind === "contacts") {
+        let text = "";
+        request.on("data", (part) => (text += part)).on("end", () => {
+          const [status, body] = contact(mail.contacts?.[account] ?? [], request.method, id, text && JSON.parse(text));
+          json(body, status);
+        });
         return undefined;
       }
       return json(kind === "threads" ? mail.reads[id] : mail.bodies?.[id]);

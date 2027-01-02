@@ -1,5 +1,5 @@
 import { useCallback, useRef, useState } from "react";
-import { rulesPath } from "./address";
+import { CONTACTS, rulesPath } from "./address";
 import { Icon } from "./icons";
 import { type Count, EVERYTHING, type List, sumOf, tabOf, TABS, WAITING } from "./lists";
 import { Band, HowMany, Link, useDismiss } from "./parts";
@@ -7,6 +7,7 @@ import { Band, HowMany, Link, useDismiss } from "./parts";
 /** The band over the mail: the tabs, and what isn't about one thread. */
 export function MailBand({
   list,
+  page,
   waiting,
   isList,
   counts,
@@ -20,6 +21,8 @@ export function MailBand({
 }: {
   /** The list that shows, or that the open thread is from. Nothing if the page isn't about mail. */
   list: List | undefined;
+  /** The address of the page that shows. */
+  page: string;
   /** The part of Waiting that its tab leads to. */
   waiting: List;
   isList: boolean;
@@ -78,7 +81,8 @@ export function MailBand({
           <Icon name="refresh" />
         </button>
         <Menu
-          isRules={list === undefined}
+          isRules={list === undefined && page !== CONTACTS}
+          isContacts={page === CONTACTS}
           hasDot={hasStartingDot}
           onGo={onGo}
           onLogOut={onLogOut}
@@ -90,12 +94,15 @@ export function MailBand({
 
 function Menu({
   isRules,
+  isContacts,
   hasDot,
   onGo,
   onLogOut,
 }: {
   /** The page of the rules shows. */
   isRules: boolean;
+  /** That of the contacts does. */
+  isContacts: boolean;
   /** There are starting rules to look at. */
   hasDot: boolean;
   onGo: (path: string) => void;
@@ -143,6 +150,16 @@ function Menu({
                 <span className="unseen">{why}</span>
               </span>
             )}
+          </Link>
+          <Link
+            to={CONTACTS}
+            current={isContacts ? "page" : undefined}
+            onPress={() => {
+              close();
+              onGo(CONTACTS);
+            }}
+          >
+            Contacts
           </Link>
           <button type="button" onClick={onLogOut}>
             Log out

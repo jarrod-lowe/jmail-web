@@ -45,6 +45,7 @@ function show(
         page: state.none ? undefined : inbox,
         older: state.older,
         rules: { state: "loading" },
+        contacts: { state: "loading" },
       }))}
       now={new Date()}
       refreshing={state.refreshing ?? false}

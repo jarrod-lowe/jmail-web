@@ -1,6 +1,7 @@
 import type {
   Account,
   AccountRules,
+  Contact,
   DefaultRule,
   Body,
   LabelName,
@@ -66,6 +67,19 @@ export const rule = (id: string, changes: Partial<Rule> = {}): Rule => ({
   name: id.replace(/^./, (first) => first.toUpperCase()),
   enabled: true,
   steps: [{ run: "message", args: { message: { ref: "trigger.message" } } }],
+  ...changes,
+});
+
+/** An invented contact, without a label unless the test says otherwise. */
+export const contact = (
+  name: string | undefined,
+  addresses: string[],
+  changes: Partial<Contact> = {},
+): Contact => ({
+  id: `ct_${(name ?? addresses[0] ?? "").toLowerCase().replace(/[^a-z]/g, "")}`,
+  ...(name !== undefined && { name }),
+  addresses: addresses.map((value) => ({ kind: "email", value })),
+  labels: [],
   ...changes,
 });
 
@@ -190,6 +204,16 @@ function isChanges(value: unknown): value is { threads: ThreadChange[] } {
 function isMarks(value: unknown): value is MessagesChange {
   return typeof value === "object" && value !== null && "messages" in value;
 }
+
+function isContact(value: unknown): value is Partial<Contact> {
+  return (
+    typeof value === "object" &&
+    value !== null &&
+    ("addresses" in value || "labels" in value || "name" in value)
+  );
+}
+
+const orderOf = ({ name, addresses }: Contact) => (name ?? addresses[0]?.value ?? "").toLowerCase();
 
 type Keep = Pick<Storage, "getItem" | "setItem" | "removeItem"> & { all: () => string };
 
@@ -553,6 +577,12 @@ export function services() {
     startingVersion: "a1",
     /** What core was asked of the rules, but for getting them: how, of which one, and with what. */
     ruleChanges: [] as [string, unknown, Record<string, unknown>][],
+    /** The contacts, by the account. */
+    contacts: new Map<string, Contact[]>(),
+    /** What core was asked of them, but for getting them: how, of which one, and with what. */
+    contactChanges: [] as [string, string | undefined, Record<string, unknown>][],
+    /** The contact that each key made. */
+    contactKeys: new Map<string, string>(),
     /** How core was asked for the names of what a rule is made of. */
     partsAsked: [] as [string, RequestInit | undefined][],
     /** Changes what the ID token says. */
@@ -600,6 +630,11 @@ export function services() {
       if (ruler !== undefined && method !== "GET") {
         world.ruleChanges.push([method, ruleId ?? wantedOf["id"], wantedOf]);
       }
+      const [, keeper, contactId] =
+        /^\/v1\/accounts\/(\w+)\/contacts(?:\/(\w+))?$/.exec(path) ?? [];
+      if (keeper !== undefined && method !== "GET") {
+        world.contactChanges.push([method, contactId, wantedOf]);
+      }
       const own = next.get(path);
       if (own) {
         next.delete(path);
@@ -631,6 +666,10 @@ export function services() {
       }
       if (ruler !== undefined) {
         return signedIn ? ruling(ruler, method, ruleId, wantedOf) : json({}, 401);
+      }
+      if (keeper !== undefined) {
+        const key = new Headers(init?.headers).get("idempotency-key") ?? "";
+        return signedIn ? keeping(keeper, method, contactId, wantedOf, key) : json({}, 401);
       }
       const [, lister] = /^\/v1\/accounts\/(\w+)\/threads$/.exec(path) ?? [];
       if (lister !== undefined) {
@@ -824,6 +863,69 @@ export function services() {
       lists: lists.map((list) => (list.when === now.when ? { ...list, rules: become } : list)),
       afterEverything,
     });
+    return json(now);
+  }
+
+  /** What core answers about contacts. */
+  function keeping(
+    at: string,
+    method: string,
+    which: string | undefined,
+    given: unknown,
+    key: string,
+  ): Response {
+    const all = world.contacts.get(at) ?? [];
+    const wanted = isContact(given) ? given : {};
+    if (method === "GET") {
+      return json({ contacts: all });
+    }
+    const had = all.find(({ id }) => id === (which ?? world.contactKeys.get(key)));
+    if ((which !== undefined || world.contactKeys.has(key)) && !had) {
+      return json({ error: { kind: "notFound" } }, 404);
+    }
+    const rest = all.filter((one) => one !== had);
+    if (method === "DELETE") {
+      world.contacts.set(at, rest);
+      return json(had);
+    }
+    if (method === "POST" && had) {
+      return json(had);
+    }
+    const { name = "", ...kept } = {
+      id: `ct_made${world.contactChanges.length}`,
+      labels: [],
+      addresses: [],
+      ...had,
+      ...wanted,
+    };
+    const addresses = kept.addresses.map((one) => ({ ...one, value: one.value.toLowerCase() }));
+    const known = [...labelsOf(at).map(({ id }) => id), ...(had?.labels ?? [])];
+    const wrong = [
+      ...addresses.flatMap(({ value }, nth) =>
+        /^[^@\s]*@[^@\s]+\.[^@\s]+$/.test(value)
+          ? []
+          : [{ in: "body", name: `/addresses/${nth}`, why: "malformed" }],
+      ),
+      ...kept.labels.flatMap((id, nth) =>
+        known.includes(id) ? [] : [{ in: "body", name: `/labels/${nth}`, why: "notThere" }],
+      ),
+    ];
+    if (wrong.length > 0) {
+      return json({ error: { kind: "invalidRequest", fields: wrong } }, 400);
+    }
+    const taken = addresses.flatMap(({ value }, nth) => {
+      const by = rest.find((one) => one.addresses.some((its) => its.value === value));
+      return by ? [{ in: "body", name: `/addresses/${nth}`, why: "taken", contact: by.id }] : [];
+    });
+    if (taken.length > 0) {
+      return json({ error: { kind: "conflict", fields: taken } }, 409);
+    }
+    const now: Contact = { ...kept, addresses, ...(name !== "" && { name }) };
+    world.contactKeys.set(key, now.id);
+    world.contacts.set(
+      at,
+      [...rest, now].toSorted((a, b) => (orderOf(a) < orderOf(b) ? -1 : 1)),
+    );
     return json(now);
   }
 

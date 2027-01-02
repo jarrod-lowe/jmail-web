@@ -229,7 +229,8 @@ export function PickLabels({
   );
 }
 
-function saysHidden(hidden: number): string {
+/** Says that deleted labels count too, if there are any. */
+export function saysHidden(hidden: number): string {
   if (hidden <= 0) {
     return "";
   }

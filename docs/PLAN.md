@@ -286,6 +286,7 @@ Agreed with the owner on 2027-01-01, from what the [mock-up](../mockups/three-st
 | [Web 17](#web-17-put-a-thread-off-until-a-day) | Put a thread off until a day, and see what is coming back | Web 11, and core 6.12 and 6.25 |
 | Web 18 | Write a note, change it and delete it. The form is made from what [the type says it needs](https://github.com/jarrod-lowe/jmail-core/blob/main/docs/design/architecture/TYPE-CONTRACT.md#fields-that-come-later), so that it works for any type that only saves | Web 11, core 11.8, 11.1, 11.2 and 11.7, and note 11.4 |
 | Web 19 | Next steps, in a thread and on its card | Web 18, and core 11.3 |
+| [Web 23](#web-23-contacts-and-blocking) | See your contacts, add and change them, and block whoever sent an email | |
 
 - **Two lines of work can go side by side,** as they change different files: Web 10 to 13, and Web 14 to 19. Each is in the
   order of its numbers, and the first of each can start now.
@@ -473,6 +474,50 @@ Agreed with the owner on 2027-01-02, from sketches. Two PRs. **Both are built, a
 - **The app gets all of Now,** as what came back can be on any page.
 
 [How it works](ARCHITECTURE.md#threads-that-wait-for-a-day).
+
+#### Web 23: contacts, and blocking
+
+Agreed with the owner on 2027-01-02, from sketches. Two PRs, which change only the app:
+
+| | What | |
+| --- | --- | --- |
+| 1 | The page of your contacts, to add, change and delete them | Built |
+| 2 | Block from an email, and get from an email to the contact | Not built yet |
+
+The page of the contacts:
+
+- **"Contacts" in the menu, beside "Rules", opens it.** Each row has the name, the addresses and the labels of a contact, in core's
+  order. A contact without a name has its first address as its title.
+- **A whole domain is an address too.** `@shop.example` shows as "Everyone at shop.example". There is no warning about a domain that
+  strangers share, such as that of a big mail provider.
+- **Contacts with the label "Blocked" are in a list of their own,** at the end, under the name that the label has now. If the account
+  doesn't have that label, there is no such list. The app knows the label by its ID, and a label of the user's own that has the same
+  name isn't it. **Choosing another label for this is to be a user setting,** kept in core's app settings (core step 10.9), which
+  aren't built.
+- **Pressing a contact opens it in a dialog,** with its name, its addresses and the account's labels to tick. "Add a contact" opens the
+  same, empty.
+- **The app says only what it does itself.** So the dialog says that the labels are "For your rules to go by", and that they aren't put
+  on mail. The app never looks at the rules in connection with this, and says nothing about them: what they do with a label is theirs.
+- **Nothing changes until "Save", which waits for core.** An address that is typed and not added yet counts too. What is wrong shows
+  at its field, and what was typed stays. If another contact has an address, the dialog says which one.
+- **The app checks an address only loosely,** and core makes the final check.
+- **Saving, adding and deleting each give an "Undo".** "Delete" doesn't ask first. Undoing it adds the contact again, without the labels
+  that were deleted since.
+- **A deleted label that is still on a contact never shows,** but counts as one of the 9 that it can have, as on a thread.
+
+Blocking, which isn't built yet:
+
+- **Each message that came in has "Block", or "Unblock",** if the account has the label.
+- **It opens a dialog to choose whom:** the sender's address, which is chosen at first, or everyone at its domain.
+- **If they are a contact already, the label goes on that contact,** so it covers all its addresses. The dialog lists those first.
+- **A tick box, which is ticked, moves this conversation to Spam too.** One "Undo" is for both.
+- **After "Unblock" they are still a contact,** and the app says so.
+- **The sender's address is a link,** to the contact that has it, or to a new one that is filled in.
+
+Left out: blocking from a card in a list, a search box on the page, and your own name for somebody in place of the one that came with
+the mail.
+
+[How it works](ARCHITECTURE.md#contacts).
 
 ### Web 22: search
 
