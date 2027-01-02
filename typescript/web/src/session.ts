@@ -46,7 +46,7 @@ import {
   Unsure,
   Wrong,
 } from "./core";
-import { dayOf, longDay, momentOf, soonest, type Zone } from "./days";
+import { dayOf, longDay, momentOf, type Zone } from "./days";
 import {
   changesOf,
   contentOf,
@@ -57,6 +57,7 @@ import {
   refused as withRefusals,
   type Start,
 } from "./draft";
+import { orderOf } from "./groups";
 import { searchesIn, threadEntry, threadFrom } from "./entry";
 import { accountsFor, isSearchable, keyOf, queryOf, type Wanted } from "./filters";
 import {
@@ -483,9 +484,10 @@ export function createSession(page: Document, browser: Browser): Session {
         const numbers = changes.counts(id, base ? base.counts : counts, came);
         const all = pages && joined(pages, held.asked);
         const listed = all && changes.list(id, list.id, all);
-        // Core has the one with the latest message first.
-        const those =
-          listed && list === DAY ? { ...listed, threads: soonest(listed.threads) } : listed;
+        const those = listed && {
+          ...listed,
+          threads: orderOf(list)?.arrange(listed.threads) ?? listed.threads,
+        };
         const found = now && (now.found[id] ?? NOT_SEARCHED);
         return {
           id,
@@ -638,8 +640,8 @@ export function createSession(page: Document, browser: Browser): Session {
   /**
    * Gets a list for each account, and keeps it, unless a newer one is there. It has as many threads as there were, so
    * nothing that somebody scrolled to goes. Each page starts where the one before it ended, so none is missed between
-   * two. `first` has the first pages, if they are there already. Of what is coming back it gets all, as core doesn't
-   * have that in the order of the days.
+   * two. `first` has the first pages, if they are there already. Of one that has an order of its own it gets
+   * all.
    */
   async function getList(
     core: Core,
@@ -660,7 +662,7 @@ export function createSession(page: Document, browser: Browser): Session {
       const got = pages[id];
       return (
         !got ||
-        (got.at(-1)?.next !== undefined && (list === DAY || size(got) < size(pagesOf(list, id))))
+        (got.at(-1)?.next !== undefined && (orderOf(list) || size(got) < size(pagesOf(list, id))))
       );
     };
     let isGone = false;
@@ -1256,13 +1258,13 @@ export function createSession(page: Document, browser: Browser): Session {
 
   /**
    * Leaves only the first page of the list that showed, so that it starts from its newest when it shows again. Sweep
-   * keeps all, as its batch goes on, and so does what is coming back, as the soonest can be on any page.
+   * keeps all, as its batch goes on, and so does one with an order of its own.
    */
   function leaveList(from: LoggedIn): void {
     turns.list += 1;
     const lists = { ...from.lists };
     const held = lists[from.list.id];
-    if (held && from.list !== SWEEP && from.list !== DAY) {
+    if (held && from.list !== SWEEP && !orderOf(from.list)) {
       const pages: Held["pages"] = {};
       for (const [id, all] of Object.entries(held.pages)) {
         pages[id] = all.slice(0, 1);

@@ -445,7 +445,7 @@ Agreed with the owner on 2027-01-01, from sketches. **Done** (2027-01-01): the o
 
 #### Web 17: put a thread off until a day
 
-Agreed with the owner on 2027-01-02, from sketches. Two PRs. **The first is built, and not tried in `test` yet.**
+Agreed with the owner on 2027-01-02, from sketches. Two PRs. **Both are built, and not tried in `test` yet.**
 
 **The first PR: put it off, and see what is coming back.**
 
@@ -470,8 +470,14 @@ Agreed with the owner on 2027-01-02, from sketches. Two PRs. **The first is buil
 - **A timer on a thread in another place doesn't show.** Rules can set those.
 - **A calendar to jump to a day in "Coming back"** isn't there, and can come if the list gets long.
 
-**The second PR, still to come:** what came back is on top of Now, under "Back today" and "Came back earlier". That is any thread
-that a rule moved from `day` to `now`, until it is moved again. The app then gets all of Now.
+**The second PR: what came back is on top of Now.**
+
+- **It is under "Back today" and "Came back earlier",** the last to come back first. The others are below, under "The rest", in
+  the order they had. If nothing came back, there are no headings.
+- **It is any thread that a rule moved from Coming back to Now,** as its time came or as somebody answered. One that the user
+  moved to Now isn't back, and that includes an Undo.
+- **A thread stays there until it is moved again.** "Today" is by the account's own clock, from midnight to midnight.
+- **The app gets all of Now,** as what came back can be on any page.
 
 [How it works](ARCHITECTURE.md#threads-that-wait-for-a-day).
 
