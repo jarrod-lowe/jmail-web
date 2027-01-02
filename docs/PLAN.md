@@ -289,7 +289,7 @@ Agreed with the owner on 2027-01-01, from what the [mock-up](../mockups/three-st
 | Web 13 | Show what a rule would match | Web 12, and core 6.24 |
 | [Web 14](#web-14-sweep-in-batches) | Sweep a few threads at a time, with "Archive these" for those that you didn't move | |
 | [Web 15](#web-15-one-senders-threads-in-one-card) | Fold together the threads from one sender | Web 14 |
-| Web 16 | Keyboard shortcuts, and a list of them | Web 14 |
+| [Web 16](#web-16-keyboard-shortcuts) | Keyboard shortcuts, and a list of them | Web 14 |
 | [Web 17](#web-17-put-a-thread-off-until-a-day) | Put a thread off until a day, and see what is coming back | Web 11, and core 6.12 and 6.25 |
 | Web 18 | Write a note, change it and delete it. The form is made from what [the type says it needs](https://github.com/jarrod-lowe/jmail-core/blob/main/docs/design/architecture/TYPE-CONTRACT.md#fields-that-come-later), so that it works for any type that only saves | Web 11, core 11.8, 11.1, 11.2 and 11.7, and note 11.4 |
 | Web 19 | Next steps, in a thread and on its card | Web 18, and core 11.3 |
@@ -450,6 +450,36 @@ Agreed with the owner on 2027-01-01, from sketches. **Done** (2027-01-01): the o
 - **A batch has up to 13 cards** in place of 13 threads, and up to 100 threads. This changes Web 14. The numbers on the buttons
   are still of threads.
 - **New mail from the sender waits behind "Show 2 new",** and then joins the card.
+
+#### Web 16: keyboard shortcuts
+
+Agreed with the owner on 2027-01-02. **Built,** and to be tried in `test`. It changes only the app.
+
+| Keys | What they do |
+| --- | --- |
+| `J`, `K` | The next card, and the one before. In an open thread, its messages |
+| `Enter` | Opens the card, or closes the message |
+| `Esc` | Closes what is open, stops choosing, or goes from a thread back to the list |
+| `1` to `5` | Move to Now, Listen, Desk, Think or Later |
+| `A`, `#`, `!` | Move to Archive, Trash or Spam |
+| `E` | In Sweep, goes to "Archive these 9". A second `E`, or `Enter`, archives them |
+| `F`, `U`, `L`, `X` | Flag, mark seen or unseen, label, choose |
+| `Z` | Undo |
+| `G`, then `S`, `N`, `W` or `E` | Go to Sweep, Now, Waiting or Everything |
+| `G`, then `2` to `5` | Go to Listen, Desk, Think or Later, by the numbers that move a thread there |
+| `/`, `?` | Search, and the list of shortcuts |
+
+- **They are for the chosen threads,** or else for the open thread or the card that has the focus. On a folded card they are for
+  all its threads.
+- **`J` and `K` don't go on to another thread,** as opening one marks it seen.
+- **`E` takes two presses,** as it archives a single conversation in Gmail. Holding it down counts as one.
+- **They do nothing while the user types,** while a dialog or the menu is open, or together with Ctrl, Cmd or Alt. On the pages
+  of the rules and the contacts only `G`, `Z`, `/` and `?` work.
+- **One switch turns them all off,** at the top of the list, as single keys can go off by accident, above all with voice
+  typing. They are on until then. Each browser remembers it, also after a log out, until core can keep settings (core 10.9).
+- **The list is in the menu too,** but not on a device that has only touch, unless they are off.
+- **Writing and replying get keys when they are built.** Redo is for later.
+- **To be tried in Safari:** keys after a click in an email ([why](ARCHITECTURE.md#keys)).
 
 #### Web 17: put a thread off until a day
 
