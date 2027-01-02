@@ -53,9 +53,11 @@ export const personKey = ({ kind, value }: Person) => `${kind} ${value}`;
 /** What sets one search from another. */
 export const keyOf = ({ text, filters }: Wanted): string =>
   JSON.stringify([text, ...partsOf(filters)]);
-/** Whether any filter is set. */
-export const isSet = (filters: Filters): boolean =>
-  JSON.stringify(partsOf(filters)) !== JSON.stringify(partsOf(NO_FILTERS));
+/** How many kinds of filter are set. */
+export const countSet = ({ from, when, places, labels, unread, flagged }: Filters): number =>
+  [from.length > 0, when, places.length > 0, labels.length > 0, unread, flagged].filter(Boolean)
+    .length;
+export const isSet = (filters: Filters): boolean => countSet(filters) > 0;
 
 function partsOf({ from, when, places, labels, unread, flagged }: Filters): unknown[] {
   const { last, from: first, to } = { last: null, from: null, to: null, ...when };

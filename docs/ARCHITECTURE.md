@@ -188,6 +188,8 @@ searched for.
   random ID, and the words and filters, with the senders' names, are by that ID in the tab's `sessionStorage`, and in
   memory. `src/entry.ts` does this, and `readWanted` checks what it reads. An ID without a search goes to Everything. All
   of it goes to core in the body of a POST.
+- **Filters that wait for words or a sender are only in memory.** Those chosen on a list are in `src/app.tsx`, with whether
+  the row is open, and go with the login. Those chosen on results are in the box itself, and go with that page.
 - **After a log out nothing of it is left.** The app can't wipe the entries of the history behind the page that shows, but
   they have only IDs. It wipes the searches when the user logs out, and when a login ends.
 - **If the browser refuses to store the searches,** search still works, and only a reload loses it.

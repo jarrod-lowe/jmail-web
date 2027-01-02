@@ -1,7 +1,14 @@
-import { useState } from "react";
+import { useId, useState } from "react";
 import { LONGEST_SEARCH } from "./core";
 import { type Choices, FilterRow } from "./filter";
-import { type Filters, isSearchable, NO_FILTERS, type Wanted, withoutGone } from "./filters";
+import {
+  countSet,
+  type Filters,
+  isSearchable,
+  NO_FILTERS,
+  type Wanted,
+  withoutGone,
+} from "./filters";
 import { Icon } from "./icons";
 import { Button, Failed } from "./parts";
 import {
@@ -16,14 +23,25 @@ import {
 
 const SAYS = "Search all mail";
 
+/** The filters of the lists. They are in memory only, so a reload or a log out forgets them. */
+export interface Filtering {
+  /** Whether the row of filters shows. It stays so on every page that has the box. */
+  isOpen: boolean;
+  /** What was chosen on a list, for the next search. */
+  held: Filters;
+  onToggle: () => void;
+  onHold: (filters: Filters) => void;
+}
+
 /**
- * The box at the top of Everything, and the filters under it once something was searched for. It searches only when the
- * user says so, with Enter, the key of a phone's keyboard or a filter, as each search costs. The browser mustn't keep what
- * was typed, for the next person here.
+ * The box at the top of Everything, with a button that shows the filters under it. It searches only when the user says so,
+ * with Enter, the key of a phone's keyboard, the magnifying glass or a filter, as each search costs. The browser mustn't
+ * keep what was typed, for the next person here.
  */
 export function SearchBox({
   sought,
   choices,
+  filtering: { isOpen, held, onToggle, onHold },
   onSearch,
   onClear,
 }: {
@@ -31,19 +49,40 @@ export function SearchBox({
   sought: Wanted | undefined;
   /** What the filters can be. */
   choices: Choices;
+  filtering: Filtering;
   onSearch: (wanted: Wanted) => void;
   /** The box is empty now, and the user is done with the search. */
   onClear: () => void;
 }) {
+  const row = useId();
   const [text, setText] = useState(sought?.text ?? "");
-  const filters = withoutGone(sought?.filters ?? NO_FILTERS, choices.accounts);
+  /** What was chosen on the results since, and that can't be searched for yet. */
+  const [changed, setChanged] = useState<Filters>();
+  const [isLacking, setLacking] = useState(false);
+  const filters = withoutGone(sought ? (changed ?? sought.filters) : held, choices.accounts);
+  const number = countSet(filters);
+  const isTold = number > 0 && !isOpen;
+  const forget = () => {
+    setLacking(false);
+    setChanged(undefined);
+    onHold(NO_FILTERS);
+  };
+  const search = (wanted: Wanted) => {
+    forget();
+    onSearch(wanted);
+  };
   const filter = (next: Filters) => {
     const wanted = { text, filters: next };
-    // With no words, and the last sender gone, there is nothing left to search for.
     if (isSearchable(wanted)) {
-      onSearch(wanted);
+      search(wanted);
+      return;
+    }
+    // They wait for words, or for a sender.
+    setLacking(false);
+    if (sought) {
+      setChanged(next);
     } else {
-      onClear();
+      onHold(next);
     }
   };
   return (
@@ -52,10 +91,19 @@ export function SearchBox({
         className="find"
         onSubmit={(event) => {
           event.preventDefault();
-          onSearch({ text, filters });
+          const wanted = { text, filters };
+          if (isSearchable(wanted)) {
+            search(wanted);
+          } else {
+            setLacking(number > 0);
+            enterBox();
+          }
         }}
       >
-        <Icon name="search" />
+        {/* Its name isn't that of the button in the band, which only leads here. */}
+        <button type="submit" aria-label="Search for this" title="Search for this">
+          <Icon name="search" />
+        </button>
         <input
           type="search"
           aria-label={SAYS}
@@ -64,23 +112,45 @@ export function SearchBox({
           autoComplete="off"
           maxLength={LONGEST_SEARCH}
           value={text}
-          onChange={({ target }) => setText(target.value)}
+          onChange={({ target }) => {
+            setLacking(false);
+            setText(target.value);
+          }}
         />
-        {(text !== "" || sought) && (
+        {(text !== "" || sought || number > 0) && (
           <button
             type="button"
             aria-label="Clear the search"
             title="Clear the search"
             onClick={() => {
               setText("");
+              forget();
               onClear();
             }}
           >
             <Icon name="close" />
           </button>
         )}
+        <button
+          type="button"
+          className={isTold ? "opener set" : "opener"}
+          aria-label={isTold ? `Filters, ${number} set` : "Filters"}
+          aria-expanded={isOpen}
+          aria-controls={isOpen ? row : undefined}
+          title="Filters"
+          onClick={onToggle}
+        >
+          <Icon name="filter" />
+          <span>Filters</span>
+          {isTold && <b>{number}</b>}
+        </button>
       </form>
-      {sought && <FilterRow filters={filters} choices={choices} onChange={filter} />}
+      {isLacking && (
+        <p className="wrong" role="alert">
+          Type some words, or choose who it’s from.
+        </p>
+      )}
+      {isOpen && <FilterRow id={row} filters={filters} choices={choices} onChange={filter} />}
     </search>
   );
 }

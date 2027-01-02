@@ -94,8 +94,8 @@ order](https://github.com/jarrod-lowe/jmail-core/blob/main/docs/design/IMPLEMENT
   for them (the owner, 2026-12-31). The editor is in step 6.
 - **A status such as "Failed" is a label that a rule puts on,** and not a mark of its own in the app
   ([why](BACKLOG.md#a-status-beside-the-labels)).
-- **Step 7 is Web 22,** in two PRs (the owner, 2027-01-02): first [the text](#web-22-search), which is in `test`, and then
-  the filters, which are built.
+- **Step 7 is Web 22,** in two PRs (the owner, 2027-01-02): first [the text](#web-22-search), and then the filters.
+  Both are in `test`. A button to find the filters by came after that.
 - **Sending waits for R34,** which lets core tell `jmail-email` to send. R17 to R23 are released. The numbers are from [core's
   list](https://github.com/jarrod-lowe/jmail-core/blob/main/docs/design/RDK-REQUIREMENTS.md).
 - **Writing a note comes before sending** (the owner, 2027-01-02). Both create a message in the same way, and a note needs
@@ -410,14 +410,15 @@ that a rule moved from `day` to `now`, until it is moved again. The app then get
 
 ### Web 22: search
 
-Agreed with the owner on 2027-01-02, from sketches. Searching by words (the first PR) is in `test`, and
-still to be confirmed by the owner. **The filters are built** (the second PR, 2027-01-02). They need core 6.8.
+Agreed with the owner on 2027-01-02, from sketches. Searching by words (the first PR) and
+the filters (the second) are in `test`. **The button for the filters** was agreed after the owner tried them there and didn't
+find them, as they only showed once something was searched for. It is built.
 
 - **A button in the band, on every page, puts the cursor in the search box.** The box is at the top of Everything, over
   its parts, and "Search all mail" is in it. On a phone the parts hide while the results show. The cross empties the box,
   and goes back to Everything.
-- **It searches only on Enter, or "Search" on a phone's keyboard,** and never while you type. Each search costs, and core
-  allows 200 an hour.
+- **It searches only on Enter, "Search" on a phone's keyboard, or the magnifying glass in the box,** and never while you
+  type. Each search costs, and core allows 200 an hour.
 - **The results are in core's order, the best match first,** and not by date. Each says which place it is in. A line over
   them says how many there are, or "The best 50 matches", as core gives no more.
 - **A result that has none of the words says "Close in meaning".** If none of them has any, the line over them says that
@@ -436,13 +437,18 @@ still to be confirmed by the owner. **The filters are built** (the second PR, 20
   others.
 - **Showing which words matched waits for core 6.28.**
 
-**The filters** are in a row under the box, once something was searched for:
+**The filters** are in a row under the box, which "Filters" in the box opens and closes on every page that has the box:
 
+- **The row starts closed, and then stays as you left it** until you reload the page or log out. While it is closed, the
+  button is filled in and says how many of the filters are set.
+- **You can choose them before you search.** They wait until there are words or a sender. Enter without those says "Type some
+  words, or choose who it's from." A reload forgets what waits.
 - **From, time, place, label, Unread and Flagged.** One that is set is filled in, and says to what. An email has to fit
   them all.
-- **Unread and Flagged search at once.** The others open a dialog, and search once when it closes, if anything changed.
-- **From** has the people in the results to tick, and takes any whole address. It can be any of up to 10. With a sender
-  the box can be empty, and then the newest mail from them is listed.
+- **Unread and Flagged search at once,** if there are words or a sender. The others open a dialog, and search once when it
+  closes, if anything changed.
+- **From** has the people in the results, or in the list that shows, to tick, and takes any whole address. It can be any
+  of up to 10. With a sender the box can be empty, and then the newest mail from them is listed.
 - **Time** is any, the last 7 days, 30 days or 12 months, or days that you choose.
 - **Place** is any of those that you tick, Trash and Spam too. Without those two ticked, nothing in them is found.
 - **Label** is all of those that you tick. They have to be of one account, and only that one is searched.

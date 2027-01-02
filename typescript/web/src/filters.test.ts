@@ -4,6 +4,7 @@ import { LONGEST_SEARCH } from "./core";
 import {
   accountsFor,
   addressIn,
+  countSet,
   datesProblem,
   type Filters,
   isSearchable,
@@ -219,4 +220,17 @@ test("two days are said as one stretch of time", () => {
   expect(saysWhen({ from: "2026-11-01", to: "2026-12-24" }, "en-NZ")).toMatch(
     /^1 Nov\s–\s24 Dec 2026$/,
   );
+});
+
+test("each kind of filter counts as one, however many it has", () => {
+  expect(countSet(NO_FILTERS)).toBe(0);
+  expect(countSet({ ...NO_FILTERS, places: ["desk", "now"] })).toBe(1);
+  const four = wanted({
+    from: [hemi, aroha],
+    when: { last: "7 days" },
+    places: ["desk"],
+    labels: ["lb_a", "lb_b"],
+  });
+  expect(countSet(four.filters)).toBe(4);
+  expect(countSet({ ...NO_FILTERS, unread: true, flagged: true })).toBe(2);
 });
