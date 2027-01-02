@@ -221,6 +221,24 @@ test("what is written is kept with Enter, and also without", async () => {
   });
 });
 
+test("what begins like one that is there doesn't take its place", async () => {
+  await edit();
+  await press(/Message › domains contains/);
+  for (const text of ["school.example", "school.example.nz"]) {
+    await write("any of", text);
+  }
+  await press("Save");
+  expect(sent()).toEqual([
+    {
+      steps: [
+        look,
+        { if: ["message.domains", "contains", ["school.example", "school.example.nz"]] },
+        onLabel,
+      ],
+    },
+  ]);
+});
+
 test("yes or no takes the place of the other, and a number has to be one", async () => {
   await edit();
   await press(/^2 If/);

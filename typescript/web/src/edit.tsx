@@ -533,6 +533,9 @@ function IfFields({ step, given, values, onStep }: StepFields) {
   );
 }
 
+/** The user isn't writing a value. */
+const NOTHING = { text: "", isLast: false };
+
 /** All that an `if` compares with. Any one of them is enough. */
 function Compared({
   sort,
@@ -548,16 +551,15 @@ function Compared({
   onValues: (values: unknown[]) => void;
 }) {
   const { fixed, refs, typed } = choicesFor(sort, values, given);
-  /** What the user is writing. If it is a value, it is already the last one, so Save never misses it. */
-  const [text, setText] = useState("");
-  const own = typed && written(text, typed);
-  const held = own !== undefined && compared.at(-1) === own ? compared.slice(0, -1) : compared;
+  /** What the user is writing. If that is another value, it is already the last one, so Save never misses it. */
+  const [{ text, isLast }, setOwn] = useState(NOTHING);
+  const held = isLast ? compared.slice(0, -1) : compared;
   const says = (one: unknown) => valueOf(one, sort, given);
   const options = (all: unknown[]) =>
     all.filter((one) => !has(compared, one)).map((one): Option => [one, says(one)]);
   const from = options(refs.map((ref) => ({ ref })));
   const add = (one: unknown) => {
-    setText("");
+    setOwn(NOTHING);
     onValues([...compared, one]);
   };
   const box = useRef<HTMLDivElement>(null);
@@ -618,10 +620,11 @@ function Compared({
               placeholder={held.length > 0 ? "Another, then Enter" : "Write one, then Enter"}
               onText={(next) => {
                 const now = written(next, typed);
-                setText(next);
-                onValues(now === undefined || has(held, now) ? held : [...held, now]);
+                const isNew = now !== undefined && !has(held, now);
+                setOwn({ text: next, isLast: isNew });
+                onValues(isNew ? [...held, now] : held);
               }}
-              onEnter={() => own !== undefined && setText("")}
+              onEnter={() => written(text, typed) !== undefined && setOwn(NOTHING)}
             />
           )}
           {(fixed.length > 0 || from.length > 0) && !isFull && (
