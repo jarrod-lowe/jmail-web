@@ -355,29 +355,32 @@ Agreed with the owner on 2027-01-01, from sketches. **Done** (2027-01-01): the o
 
 ### Web 22: search
 
-Agreed with the owner on 2027-01-02, from sketches. **Built** (2027-01-02), and still to be tried in `test`. It needs core 6.6.
+Agreed with the owner on 2027-01-02, from sketches. **Built** (2027-01-02), and still to be tried in `test`. It needs
+core 6.6.
 
-- **A button in the band, on every page, puts the cursor in the search box.** The box is at the top of Everything, over its
-  parts, and "Search all mail" is in it. On a phone the parts hide while the results show. The cross empties the box, and goes
-  back to Everything.
-- **It searches only on Enter, or "Search" on a phone's keyboard,** and never while you type. Each search costs, and core allows
-  200 an hour.
-- **The results are in core's order, the best match first,** and not by date. Each says which place it is in. A line over them says
-  how many there are, or "The best 50 matches", as core gives no more.
-- **A result that has none of the words says "Close in meaning".** If none of them has any, the line over them says that in place of
-  the cards. If nothing is found, it says "No email matches this".
+- **A button in the band, on every page, puts the cursor in the search box.** The box is at the top of Everything, over
+  its parts, and "Search all mail" is in it. On a phone the parts hide while the results show. The cross empties the box,
+  and goes back to Everything.
+- **It searches only on Enter, or "Search" on a phone's keyboard,** and never while you type. Each search costs, and core
+  allows 200 an hour.
+- **The results are in core's order, the best match first,** and not by date. Each says which place it is in. A line over
+  them says how many there are, or "The best 50 matches", as core gives no more.
+- **A result that has none of the words says "Close in meaning".** If none of them has any, the line over them says that
+  in place of the cards. If nothing is found, it says "No email matches this".
 - **Core may manage only the words for a moment.** Then a line says so, and that searching again later may find more.
-- **You can do everything with the results** that you can in a list. One that you move stays, with its new place, unless it goes to Trash
-  or Spam. Undo works too.
-- **A result opens at the message that fits best.** "Search" goes back to the same results, at the same spot, without another search.
-  A suspect message is still behind its warning.
-- **Only "Refresh" searches again.** New mail doesn't come into the results, and neither do changes made on another device. If it fails,
-  the old results stay.
+- **You can do everything with the results** that you can in a list. One that you move stays, with its new place, unless
+  it goes to Trash or Spam. Undo works too.
+- **A result opens at the message that fits best.** "Search" goes back to the same results, at the same spot, without
+  another search. A suspect message is still behind its warning.
+- **Only "Refresh" searches again.** New mail doesn't come into the results, and neither do changes made on another
+  device. If it fails, the old results stay.
 - **After too many searches** it says at what time you can search again.
-- **What you searched for is in no address,** and the app keeps no list of recent searches. A reload, Back and Forward bring it back in that
-  tab, until you log out.
-- **With several accounts, each is searched,** and its results are under its name. One that fails hides nothing of the others.
-- **Filters are the second PR:** by date, sender, place, label, unread and flagged, once core has them in `test` (core 6.8).
+- **What you searched for is in no address,** and the app keeps no list of recent searches. A reload, Back and Forward
+  bring it back in that tab, until you log out.
+- **With several accounts, each is searched,** and its results are under its name. One that fails hides nothing of the
+  others.
+- **Filters are the second PR:** by date, sender, place, label, unread and flagged, once core has them in `test` (core
+  6.8).
 - **Showing which words matched waits for core 6.28.**
 
 [How it works](ARCHITECTURE.md#search).

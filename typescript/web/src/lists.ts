@@ -41,7 +41,9 @@ const UNREAD: List = {
 export const FLAGGED: List = { id: "flagged", name: "Flagged", path: "/everything/flagged" };
 export const ALL: List = { id: "all", name: "Everything", path: "/everything" };
 
-/** What a search found. It has no button among the parts of Everything, and its address doesn't say what was searched for. */
+/**
+ * What a search found. It has no button among the parts of Everything, and its address doesn't say what was searched for.
+ */
 export const SEARCH: List = { id: "search", name: "Search", path: "/everything/search" };
 
 export const WAITING: Tab = { name: "Waiting", lists: [LISTEN, DESK, THINK] };

@@ -217,9 +217,9 @@ const saysBelow = (many: number) =>
   many === 1 ? "New message below" : `${many} new messages below`;
 
 /**
- * The oldest is on top, and the page starts at the first one that is open, or at the one that a search found. What comes in later is added at the bottom,
- * and never moves the page. A notice says so until it has been in sight. Older ones come above, and what was at the top
- * stays where it was on the screen.
+ * The oldest is on top, and the page starts at the first one that is open, or at the one that a search found. What comes
+ * in later is added at the bottom, and never moves the page. A notice says so until it has been in sight. Older ones come
+ * above, and what was at the top stays where it was on the screen.
  */
 function Messages({
   topRef,

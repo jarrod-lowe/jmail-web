@@ -68,8 +68,8 @@ export interface Changes {
   /** A list with the threads that are in it now. */
   list: (account: string, list: string, page: Page) => { threads: Thread[]; more: boolean };
   /**
-   * The same of threads that core chose for another reason than what they are, such as by a search. So no other comes in, and
-   * they stay in core's order.
+   * The same of threads that core chose for another reason than what they are, such as by a search. So no other comes in,
+   * and they stay in core's order.
    */
   among: (account: string, list: string, page: Omit<Page, "more">) => Thread[];
   /**
