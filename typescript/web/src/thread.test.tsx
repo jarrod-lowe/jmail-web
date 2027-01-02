@@ -71,6 +71,7 @@ function showState(
       onTrust={onTrust}
       onUnseen={onUnseen}
       onMark={onMark}
+      onRule={() => undefined}
       onMove={onMove}
     />,
   );

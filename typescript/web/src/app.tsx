@@ -10,10 +10,12 @@ import {
 import { flushSync } from "react-dom";
 import { rulesPath, threadPath } from "./address";
 import { MailBand } from "./band";
+import type { Message } from "./core";
 import { isChanged } from "./draft";
 import { dayOn, PickDay } from "./day";
 import { NO_FILTERS } from "./filters";
 import { enterBox } from "./find";
+import { RuleFromEmail } from "./from-email";
 import { keepLeft, ListPage } from "./list";
 import { LabelsMenu } from "./label";
 import { listName } from "./labels";
@@ -100,11 +102,12 @@ function Mail({
   const all = accounts.flatMap(({ labels }) => labels);
   const ofThread = accounts.find(({ id }) => id === thread?.account);
   /** The dialog over a page of the app. It goes with the page, and doesn't come back with it. */
-  const [dialog, setDialog] = useState<{
-    what: "pick" | "day" | "manage";
-    account: string;
-    on: string;
-  }>();
+  const [dialog, setDialog] = useState<
+    { account: string; on: string } & (
+      | { what: "pick" | "day" | "manage" }
+      | { what: "rule"; message: Message }
+    )
+  >();
   const page = thread ? threadPath(thread) : rules ? rulesPath(rules) : listId;
   const isList = !thread && !rules;
   /** The side that the page came from: all others are to the right of the lists, which are in one spot. */
@@ -221,6 +224,9 @@ function Mail({
           onOlder={() => void session.olderMessages()}
           onTrust={session.trust}
           onUnseen={() => void session.markUnseen()}
+          onRule={(message) =>
+            setDialog({ what: "rule", account: thread.account, message, on: page })
+          }
           onMark={(message, seen) => void session.mark(message, seen)}
           onMove={(place) => {
             if (place === DAY.id) {
@@ -319,6 +325,17 @@ function Mail({
             void session.label({ account, thread: id }, opened, picked);
           }}
           onManage={() => manage(thread.account)}
+          onClose={closeDialog}
+        />
+      )}
+      {shown?.what === "rule" && ofThread && opened && (
+        <RuleFromEmail
+          account={ofThread}
+          message={shown.message}
+          thread={opened.id}
+          names={screen.ruleNames}
+          drafts={screen.drafts}
+          session={session}
           onClose={closeDialog}
         />
       )}

@@ -24,6 +24,8 @@ export interface Draft {
   was: Rule | undefined;
   /** Where a new one goes. */
   place?: Place;
+  /** The thread with the email that the user started it from. */
+  thread?: string | undefined;
   /** What was sent of a new one, if nobody knows whether core made it. */
   sent?: Rule[] | undefined;
   name: string;
@@ -83,6 +85,12 @@ type Labelled = Given & { labels: LabelName[] };
 /** What the user can write in a rule. */
 export type Content = Pick<Rule, "name" | "description" | "steps">;
 
+/** What a new rule can have already. An empty step in it is open. */
+export type Start = Partial<Content> & Pick<Draft, "thread">;
+
+/** How long core lets these be. It says so only in the document of its API. */
+export const LONGEST = { name: 80, description: 500 };
+
 const NOTHING: Content = { name: "", steps: [] };
 
 export const openDraft = (account: string, was: Rule): Draft => ({
@@ -95,8 +103,12 @@ export const newDraft = (
   account: string,
   when: string,
   place: Place,
-  has: Partial<Content> = {},
-): Draft => ({ ...draftOf(account, when, { ...NOTHING, ...has }), place });
+  { thread, ...has }: Start = {},
+): Draft => {
+  const draft = draftOf(account, when, { ...NOTHING, ...has });
+  const open = draft.steps.find(({ step }) => step.do === "")?.key;
+  return { ...draft, place, thread, open };
+};
 
 function draftOf(account: string, when: string, { name, description, steps }: Content): Draft {
   return {
@@ -257,10 +269,11 @@ export function choicesFor(sort: Sort, values: Value[], given: Labelled): Choice
   const kind = kindOf(sort.kind, given);
   const { as, ids = [], of } = kind?.written ?? {};
   const own = of === "label" ? given.labels : [];
+  const here = of === "thread" && given.thread !== undefined ? [{ id: given.thread }] : [];
   const fixed: Record<string, unknown[]> = {
     yesNo: [true, false],
     choice: sort.values?.map(({ value }) => value) ?? [],
-    id: [...ids, ...own].map(({ id }) => ({ id })),
+    id: [...ids, ...own, ...here].map(({ id }) => ({ id })),
   };
   return {
     fixed: fixed[as ?? ""] ?? [],

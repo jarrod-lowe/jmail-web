@@ -80,6 +80,7 @@ async function show(html: string, id = "one") {
       onTrust={nothing}
       onUnseen={nothing}
       onMark={nothing}
+      onRule={nothing}
       onMove={nothing}
     />,
   );
