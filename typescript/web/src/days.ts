@@ -15,9 +15,6 @@ export interface Zone {
   dayStartsAt: number;
 }
 
-/** A thread that may have a time at which something is to happen to it. */
-type Timed = { timer?: { at: string } };
-
 /** How far ahead core takes a timer. */
 const MOST_DAYS = 400;
 const MOST = MOST_DAYS * 86_400_000;
@@ -61,31 +58,6 @@ export function dayProblem(
     return `Choose a day up to ${longDay(last, now, zone, language)}.`;
   }
   return day <= dayOf(now, zone) ? "Choose tomorrow or a later day." : undefined;
-}
-
-/** The threads whose time comes first are first, and those with no time are last. */
-export const soonest = <T extends Timed>(threads: T[]): T[] =>
-  threads.toSorted((a, b) => timeOf(a) - timeOf(b) || 0);
-
-const timeOf = ({ timer }: Timed) => (timer ? Date.parse(timer.at) : Infinity);
-
-/**
- * Sorted threads in groups, one for each day. Rules run up to an hour after a time has come, so one that has passed counts
- * as today. Without a time there is no day.
- */
-export function inDays<T extends Timed>(
-  threads: T[],
-  now: Date,
-  zone: Zone,
-): { day: string | undefined; threads: T[] }[] {
-  const today = dayOf(now, zone);
-  const groups = new Map<string | undefined, T[]>();
-  for (const one of threads) {
-    const own = one.timer && dayOf(one.timer.at, zone);
-    const day = own !== undefined && own < today ? today : own;
-    groups.set(day, [...(groups.get(day) ?? []), one]);
-  }
-  return [...groups].map(([day, those]) => ({ day, threads: those }));
 }
 
 /** A day in words, in the device's own language. The year is there only if it is another than now. */
