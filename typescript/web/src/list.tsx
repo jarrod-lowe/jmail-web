@@ -12,7 +12,7 @@ import { ChooseBar, useChoosing, whyNotAll } from "./choose";
 import type { Thread } from "./core";
 import { shortTime } from "./dates";
 import { accountsFor, isSearchable, isSet, NO_FILTERS, type Wanted, withoutGone } from "./filters";
-import { ClearFilters, FoundEnd, FoundStart, SearchBox } from "./find";
+import { ClearFilters, type Filtering, FoundEnd, FoundStart, SearchBox } from "./find";
 import { Fold } from "./fold";
 import { foldsWith, foldTogether } from "./folds";
 import { Front, type FrontNeeds, looksOf, type Ticked } from "./front";
@@ -81,6 +81,7 @@ export function ListPage({
   waiting = WAITING.lists[0],
   sought,
   places = [],
+  filtering,
   many,
   batches,
   onSearch,
@@ -113,6 +114,7 @@ export function ListPage({
   sought?: Wanted | undefined;
   /** The IDs of all places that there are. */
   places?: string[];
+  filtering: Filtering;
   /** What can be done with a batch of Sweep. */
   batches?: Pick<Session, "showNew" | "leave"> | undefined;
   /** What can be done with several threads. */
@@ -348,7 +350,13 @@ export function ListPage({
           {name}
         </h1>
         {isEverything && (
-          <SearchBox sought={sought} choices={choices} onSearch={onSearch} onClear={clear} />
+          <SearchBox
+            sought={sought}
+            choices={choices}
+            filtering={filtering}
+            onSearch={onSearch}
+            onClear={clear}
+          />
         )}
         {tab && tab.lists.length > 1 && (
           <nav className={tab === WAITING ? "parts" : "places"} aria-label={tab.name}>

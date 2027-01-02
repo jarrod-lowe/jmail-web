@@ -3,6 +3,7 @@ import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import type { BatchNow } from "./batches";
 import type { Thread } from "./core";
 import { thread } from "./fakes";
+import { NO_FILTERS } from "./filters";
 import { keepLeft, ListPage } from "./list";
 import { SWEEP } from "./lists";
 
@@ -62,6 +63,7 @@ const page = (threads: Thread[], batch?: BatchNow) => (
     canMoveTo={new Set(["now", "listen", "desk", "think", "archive"])}
     left={left}
     many={many}
+    filtering={{ isOpen: false, held: NO_FILTERS, onToggle: nothing, onHold: nothing }}
     onSearch={nothing}
     onClear={nothing}
     onSearchAgain={nothing}

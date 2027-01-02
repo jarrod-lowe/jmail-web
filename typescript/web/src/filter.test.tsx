@@ -74,7 +74,13 @@ const after = (what: () => unknown) =>
     what();
     await vi.advanceTimersByTimeAsync(0);
   });
-async function show(path = "/", tab = phone.openTab(ORIGIN + path)): Promise<Tab> {
+/** The row is closed at first. Most tests are about what is in it. */
+async function show(path: string, tab?: Tab): Promise<Tab> {
+  const shown = await start(path, tab);
+  await press(/^Filters/);
+  return shown;
+}
+async function start(path = "/", tab = phone.openTab(ORIGIN + path)): Promise<Tab> {
   const session = createSession(page, tab);
   render(<App session={session} />);
   await after(() => void session.open());
@@ -162,14 +168,126 @@ const hemi = { kind: "email", value: "hemi@example.com", name: "Hemi Walker" };
 const aroha = { kind: "email", value: "aroha@example.com", name: "Aroha Lane" };
 const UNSET = ["From", "When: Any time", "Place: Any place", "Label", "Unread", "Flagged"];
 
-test("the filters are there only with results, and say what they are", async () => {
-  await show("/everything");
-  expect(screen.queryByRole("group", { name: "Filters" })).toBeNull();
-  await find();
-  expect(filters()).toEqual(UNSET);
+const row = () => screen.queryByRole("group", { name: "Filters" });
+const expanded = (name = "Filters") => button(name).getAttribute("aria-expanded");
+const WANTS = "Type some words, or choose who it’s from.";
+
+test("the filters are behind a button in the box, and say what they are", async () => {
+  await start("/everything");
+  expect([row(), expanded()]).toEqual([null, "false"]);
+  await press("Filters");
+  expect([filters(), expanded()]).toEqual([UNSET, "true"]);
+  expect(button("Filters").getAttribute("aria-controls")).toBe(row()?.id);
   expect(button("Unread").getAttribute("aria-pressed")).toBe("false");
   expect(button("When: Any time").getAttribute("aria-haspopup")).toBe("dialog");
-  expect(last()).toBeUndefined();
+  await press("Filters");
+  expect([row(), searches()]).toEqual([null, 0]);
+  await find();
+  expect([row(), expanded(), last()]).toEqual([null, "false", undefined]);
+});
+
+test("the row stays as the user left it until a reload, and after a log out it is closed", async () => {
+  const tab = await show("/everything");
+  await find();
+  expect(filters()).toEqual(UNSET);
+  await follow(/Roof quote/);
+  await leave();
+  expect(filters()).toEqual(UNSET);
+  await after(tab.history.back);
+  await follow(/^Archive/);
+  expect(filters()).toEqual(UNSET);
+  await press("Filters");
+  await find();
+  expect(row()).toBeNull();
+  await press("Filters");
+  cleanup();
+  await start("", tab);
+  expect(row()).toBeNull();
+  expect(tab.sessionStorage.all() + phone.all()).not.toMatch(/open/i);
+});
+
+test("while the row is closed, the button says how many kinds are set", async () => {
+  await show("/everything");
+  await choose("Place: Any place", "Desk", "Archive");
+  await press("Flagged");
+  expect(button("Filters").textContent).toBe("Filters");
+  await press("Filters");
+  expect([expanded("Filters, 2 set"), button("Filters, 2 set").textContent]).toEqual([
+    "false",
+    "Filters2",
+  ]);
+  await find();
+  expect(last()).toEqual({ places: ["desk", "archive"], flagged: true });
+  expect(button("Filters, 2 set")).toBeTruthy();
+});
+
+test("what is chosen before a search is kept for it, on any list and after a thread", async () => {
+  const tab = await show("/everything");
+  const states = [vi.spyOn(tab.history, "pushState"), vi.spyOn(tab.history, "replaceState")];
+  await press("Unread");
+  expect(document.activeElement).toBe(button("Unread"));
+  await choose("Place: Any place", "Trash");
+  expect([searches(), at(tab)]).toEqual([0, "/everything"]);
+  await follow(/^Archive/);
+  await follow(/Shed/);
+  await leave();
+  expect(filters().slice(2)).toEqual(["Place: Trash", "Label", "Unread", "Flagged"]);
+  expect(button("Unread").getAttribute("aria-pressed")).toBe("true");
+  const told = JSON.stringify(states.flatMap(({ mock }) => mock.calls)) + tab.location.href;
+  expect(told + tab.sessionStorage.all()).not.toMatch(/trash|unread":/);
+  await find();
+  expect([searches(), last()]).toEqual([1, { places: ["trash"], unread: true }]);
+  // The search has them now, and the lists start with none.
+  await follow(/^Everything/);
+  expect(filters()).toEqual(UNSET);
+});
+
+test("with words in the box, or a sender, a filter searches at once from a list too", async () => {
+  world.elsewhere.set("home", [{ ...roof, people: [hemi] }]);
+  const tab = await show("/everything");
+  await type("leak");
+  await press("Unread");
+  expect([at(tab), world.searched, last()]).toEqual([WHERE, [["home", "leak"]], { unread: true }]);
+  await press("Clear the search");
+  await press("Flagged");
+  expect(searches()).toBe(1);
+  // Those in the list that shows.
+  await choose("From", /^Hemi/);
+  expect([at(tab), searches(), last()]).toEqual([
+    WHERE,
+    2,
+    { from: [{ kind: "email", value: "hemi@example.com" }], flagged: true },
+  ]);
+});
+
+test("Enter with filters alone says what else is needed, until the user changes something", async () => {
+  await show("/everything");
+  await enter();
+  expect(alerts()).toEqual([]);
+  await press("Unread");
+  await enter();
+  expect([alerts(), searches(), document.activeElement]).toEqual([[WANTS], 0, box()]);
+  await type("r");
+  expect(alerts()).toEqual([]);
+  await find("  ");
+  expect(alerts()).toEqual([WANTS]);
+  await press("Flagged");
+  expect(alerts()).toEqual([]);
+  await press("Search for this");
+  expect([alerts(), document.activeElement]).toEqual([[WANTS], box()]);
+  await press("Clear the search");
+  expect([alerts(), filters(), searches()]).toEqual([[], UNSET, 0]);
+  expect(screen.queryByRole("button", { name: "Clear the search" })).toBeNull();
+});
+
+test("the magnifying glass searches, and with nothing to search for it goes to the box", async () => {
+  await start("/everything");
+  await press("Search for this");
+  expect([searches(), document.activeElement]).toEqual([0, box()]);
+  expect(button("Search for this").getAttribute("type")).toBe("submit");
+  await type("roof");
+  await press("Search for this");
+  expect(world.searched).toEqual([["home", "roof"]]);
 });
 
 test("Unread and Flagged search at once, and keep the focus and the other filters", async () => {
@@ -347,21 +465,32 @@ test("with a sender, no words are needed, and its newest mail is listed", async 
   ]);
   expect(says()).toEqual(["2 conversations, the newest first"]);
   expect(wheres()).toEqual(["In Desk", "In Archive"]);
-  // Without the sender there is nothing left to search for.
+  // Without the sender there is nothing left to search for. What there is stays.
   await press("From: Hemi Walker");
   await press("Clear");
   await close();
-  expect([at(tab), searches(), alerts()]).toEqual(["/everything", 3, []]);
-  expect(document.activeElement).toBe(box());
+  expect([at(tab), searches(), alerts(), filters()]).toEqual([WHERE, 3, [], UNSET]);
+  expect([cards().length, document.activeElement]).toEqual([2, button("From")]);
 });
 
-test("without words or a sender nothing is searched", async () => {
+test("on the results, filters without words or a sender wait for those", async () => {
   const tab = await show("/everything");
   await find();
   await find("");
   expect([at(tab), searches(), cards().length]).toEqual([WHERE, 1, 3]);
   await press("Unread");
-  expect([at(tab), searches()]).toEqual(["/everything", 1]);
+  expect([at(tab), searches(), cards().length]).toEqual([WHERE, 1, 3]);
+  expect(button("Unread").getAttribute("aria-pressed")).toBe("true");
+  await enter();
+  expect(alerts()).toEqual([WANTS]);
+  // Back to what shows, which is searched anew with its own filters.
+  await type("roof");
+  await press("Unread");
+  expect([searches(), last(), filters()]).toEqual([2, undefined, UNSET]);
+  await type("");
+  await press("Unread");
+  await find("leak");
+  expect([world.searched.at(-1), last()]).toEqual([["home", "leak"], { unread: true }]);
 });
 
 test("the time is counted back again when Refresh searches", async () => {

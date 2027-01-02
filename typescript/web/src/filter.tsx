@@ -27,7 +27,7 @@ import type { Listed } from "./session";
 
 /** What can be chosen from. */
 export interface Choices {
-  /** Those in the results. */
+  /** Those in the results, or in the list that shows. */
   people: Person[];
   /** The IDs of all places that there are. */
   places: string[];
@@ -39,13 +39,15 @@ type Opens = keyof typeof DIALOGS;
 
 /**
  * The filters, in a row. Two of them change at a press, and the others in a dialog, which says what it changed once it
- * closes, as each search costs. `onChange` shows the new search at once.
+ * closes, as each may search, and that costs. `onChange` shows the new search at once, if there is one.
  */
 export function FilterRow({
+  id,
   filters,
   choices,
   onChange,
 }: {
+  id: string;
   filters: Filters;
   choices: Choices;
   onChange: (filters: Filters) => void;
@@ -54,9 +56,9 @@ export function FilterRow({
   const { accounts } = choices;
   const names = accounts
     .flatMap(({ labels }) => labels)
-    .filter(({ id }) => filters.labels.includes(id))
+    .filter((label) => filters.labels.includes(label.id))
     .map(({ name }) => name);
-  /** The page of the new search has buttons of its own, and the focus goes to the same one there. */
+  /** The page of a new search has buttons of its own, and the focus goes to the same one there. */
   const change = (by: string, some: Partial<Filters>) => {
     flushSync(() => onChange({ ...filters, ...some }));
     const button = document.querySelector<HTMLElement>(`.filters [data-filter="${by}"]`);
@@ -88,7 +90,7 @@ export function FilterRow({
   );
   const Open = open && DIALOGS[open];
   return (
-    <fieldset className="filters" aria-label="Filters">
+    <fieldset id={id} className="filters" aria-label="Filters">
       {opener("from", "From", "From", saysPeople(filters.from))}
       {opener("when", "When", "Any time", saysWhen(filters.when))}
       {opener("places", "Place", "Any place", saysPlaces(filters.places))}
