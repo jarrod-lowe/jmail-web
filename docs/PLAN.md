@@ -391,8 +391,8 @@ Starting a rule from an email:
   in gives way.
 - **Such a rule can have "This conversation"** wherever it takes a certain thread. Once it is saved, it says "one certain thread",
   as nothing says what that thread is about.
-- **A rule that puts mail in this conversation has to go above "Join",** as the first rule that joins a message to a thread wins. The
-  user moves it there, and the app doesn't say so.
+- **Of the rules that join a message to a thread, the first wins.** The app doesn't work out what rules mean (the owner), so it says
+  nothing of that. The user can move the rule.
 
 A timer's own values:
 
