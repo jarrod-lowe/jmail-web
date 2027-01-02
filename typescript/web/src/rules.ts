@@ -2,14 +2,17 @@ import {
   type AccountRules,
   Busy,
   type Core,
+  type DefaultRule,
   NotThere,
   type Rule,
   type RuleParts,
   type RulePosition,
+  type StartingRules,
   TooMany,
   Unsure,
   Wrong,
 } from "./core";
+import { isSame, type Spot } from "./starting";
 import { saysProblem } from "./words";
 
 /** How many rules core lets an account have. */
@@ -22,17 +25,14 @@ export type RulesSeen =
   /** `isOld` says that they couldn't be got again, and `isLoading` that they are being got. */
   | { state: "shown"; rules: AccountRules; isOld: boolean; isLoading: boolean };
 
+/** Something that core gives, and that is the same for every account. */
+type Shared<T> = T | "loading" | "failed";
 /** What core calls all that a rule is made of. */
-export type RuleNames = RuleParts | "loading" | "failed";
+export type RuleNames = Shared<RuleParts>;
+export type StartingSeen = Shared<StartingRules>;
 
 type Lists = AccountRules["lists"];
 export type Way = "up" | "down";
-
-/** Where a rule was in its list, by the IDs of those around it. The nearest is first. */
-export interface Spot {
-  above: string[];
-  below: string[];
-}
 
 /** A change to a rule that the user asked for. It shows from then on, and is dropped if core refuses it. */
 interface Edit {
@@ -50,6 +50,8 @@ interface Now {
   lists: () => Lists;
   /** Gets them from core again. */
   again: () => Promise<void>;
+  /** Gets the starting rules again, and gives the version that one has now. */
+  revOf: (starting: string) => Promise<number | undefined>;
 }
 
 /** The rules of each account, with the changes that core hasn't answered yet. Each change gives why it didn't happen, if so. */
@@ -57,15 +59,26 @@ export interface Rules {
   /** Gets the rules of an account. */
   load: (account: string) => Promise<void>;
   of: (account: string) => RulesSeen;
-  /** Gets the names again. The browser keeps them, and core only says whether they are still current. */
-  loadNames: () => Promise<void>;
+  /** Gets the names and the starting rules again. The browser keeps the names, and core only says whether they are still current. */
+  loadShared: () => Promise<void>;
   names: () => RuleNames;
+  starting: () => StartingSeen;
   turn: (account: string, rule: Rule, isOn: boolean) => Promise<string | undefined>;
   /** Moves a rule past the one that is over or under it. */
   move: (account: string, rule: Rule, way: Way) => Promise<string | undefined>;
   remove: (account: string, rule: Rule) => Promise<string | undefined>;
   /** Adds a rule again that was deleted, where it was. */
   putBack: (account: string, rule: Rule, spot: Spot) => Promise<string | undefined>;
+  /** Adds a copy of a starting rule. If nothing that it goes beside is there, it goes last. */
+  add: (account: string, rule: Rule, spot: Spot) => Promise<string | undefined>;
+  /** Deletes a rule that was added just now, if it was. */
+  takeOut: (account: string, rule: Rule) => Promise<string | undefined>;
+  /** Gives a rule the steps and the description of its starting rule. */
+  take: (account: string, rule: Rule, now: DefaultRule) => Promise<string | undefined>;
+  /** Gives a rule back the steps and the description that it had, if it has those that it was given. */
+  takeBack: (account: string, was: Rule, taken: DefaultRule) => Promise<string | undefined>;
+  /** Has core note that the user saw this version of the starting rule, and keeps the steps. */
+  keepMine: (account: string, rule: Rule, now: DefaultRule) => Promise<string | undefined>;
   spotOf: (account: string, rule: Rule) => Spot;
   clear: () => void;
 }
@@ -90,8 +103,8 @@ export function openRules(
   let waiting: Edit[] = [];
   /** The rules that were deleted, by their account and ID, as core had them then. They can have changed on another device. */
   const deleted = new Map<string, Rule>();
-  let names: RuleNames = "loading";
-  let naming: Promise<void> | undefined;
+  const names = share((to) => to.ruleParts(lang));
+  const starting = share((to) => to.startingRules());
   /** Another login has nothing to do with what was asked before it. */
   let login = {};
 
@@ -154,34 +167,44 @@ export function openRules(
     return getting;
   }
 
-  function loadNames(): Promise<void> {
-    if (naming) {
-      return naming;
-    }
-    naming = getNames(login);
-    if (names === "failed") {
-      names = "loading";
-      redraw();
-    }
-    return naming;
-  }
-
-  async function getNames(mine: object): Promise<void> {
-    let now: RuleNames;
-    try {
-      // Not at once, as `naming` has to be there before this can end.
-      await Promise.resolve();
-      now = await core().ruleParts(lang);
-    } catch (error) {
-      report(mine, error);
-      // Those that there are stay, if they can't be got again.
-      now = typeof names === "object" ? names : "failed";
-    }
-    if (mine === login) {
-      naming = undefined;
-      names = now;
-      redraw();
-    }
+  /** Something that is the same for every account. What there is of it stays if it can't be got again. */
+  function share<T extends object>(ask: (to: Core) => Promise<T>) {
+    let has: Shared<T> = "loading";
+    let getting: Promise<void> | undefined;
+    const getNow = async (mine: object): Promise<void> => {
+      let now: Shared<T>;
+      try {
+        // Not at once, as `getting` has to be there before this can end.
+        await Promise.resolve();
+        now = await ask(core());
+      } catch (error) {
+        report(mine, error);
+        now = typeof has === "object" ? has : "failed";
+      }
+      if (mine === login) {
+        getting = undefined;
+        has = now;
+        redraw();
+      }
+    };
+    return {
+      has: () => has,
+      load: (): Promise<void> => {
+        if (getting) {
+          return getting;
+        }
+        getting = getNow(login);
+        if (has === "failed") {
+          has = "loading";
+          redraw();
+        }
+        return getting;
+      },
+      clear: () => {
+        has = "loading";
+        getting = undefined;
+      },
+    };
   }
 
   function report(mine: object, error: unknown): void {
@@ -215,6 +238,14 @@ export function openRules(
         now = await edit.send(core(), {
           lists: () => listsOf(account),
           again: () => get(account),
+          revOf: async (id) => {
+            await starting.load();
+            const all = starting.has();
+            if (typeof all !== "object") {
+              throw new Unsure("there are no starting rules");
+            }
+            return all.lists.flatMap(({ rules }) => rules).find((one) => one.id === id)?.rev;
+          },
         });
         isDone = true;
       } catch (why) {
@@ -222,6 +253,9 @@ export function openRules(
         report(mine, error);
         if (error instanceof Unsure) {
           unsure.add(account);
+        }
+        if (isOldVersion(error)) {
+          await starting.load();
         }
         try {
           // What core has now says whether it was done all the same.
@@ -256,8 +290,11 @@ export function openRules(
 
   return {
     load,
-    loadNames,
-    names: () => names,
+    loadShared: async () => {
+      await Promise.all([names.load(), starting.load()]);
+    },
+    names: names.has,
+    starting: starting.has,
     of: (account) => {
       const all = known.get(account);
       if (all) {
@@ -321,12 +358,12 @@ export function openRules(
       const was = () => deleted.get(`${account}/${rule.id}`) ?? rule;
       return change({
         account,
-        apply: (lists) => withSpot(lists, was(), spot),
+        apply: (lists) => withSpot(lists, was(), spot, "first"),
         isDone: (lists) => findRule(lists, rule.id) !== undefined,
         send: async (to, now) => {
           // It may never have been deleted.
           const there = findRule(now.lists(), rule.id);
-          return there ?? create(to, account, was(), spot, now);
+          return there ?? create(to, account, was(), spot, now, "first");
         },
         says: (error) =>
           trouble(error, rule.name, "brought back", {
@@ -334,12 +371,99 @@ export function openRules(
           }),
       });
     },
+    add: (account, rule, spot) =>
+      change({
+        account,
+        apply: (lists) => withSpot(lists, rule, spot, "last"),
+        isDone: (lists) => hasCopy(lists, rule),
+        send: (to, now) => create(to, account, rule, spot, now, "last"),
+        says: (error) =>
+          trouble(error, rule.name, "added", {
+            wrong: isOldVersion(error)
+              ? "It has changed just now. Look at its new steps."
+              : "jmail doesn’t take it.",
+          }),
+      }),
+    takeOut: (account, rule) =>
+      change({
+        account,
+        apply: (lists) => (hasCopy(lists, rule) ? without(lists, rule.id) : lists),
+        isDone: (lists) => !hasCopy(lists, rule),
+        send: async (to, now) => {
+          // By now core has answered the call that added it, and may have refused.
+          if (hasCopy(now.lists(), rule)) {
+            await to.deleteRule(account, rule.id);
+          }
+          return undefined;
+        },
+        says: (error) => trouble(error, rule.name, "taken out"),
+      }),
+    take: (account, { id, name }, { id: source, rev, steps, description }) =>
+      change({
+        account,
+        apply: (lists) =>
+          withRule(lists, id, (rule) => ({
+            ...described(rule, description),
+            steps,
+            from: { id: source, rev, edited: false },
+          })),
+        isDone: (lists) => {
+          const now = findRule(lists, id);
+          return now !== undefined && now.from?.rev === rev && isSame(now.steps, steps);
+        },
+        send: (to) =>
+          to.changeRule(account, id, {
+            steps,
+            description: description ?? "",
+            from: { id: source, rev },
+          }),
+        says: (error) =>
+          trouble(error, name, "changed", {
+            wrong: isOldVersion(error) ? CHANGED_AGAIN : "jmail doesn’t take the new steps.",
+          }),
+      }),
+    takeBack: (account, { id, name, steps, description }, taken) => {
+      const hasTaken = (lists: Lists) => isSame(findRule(lists, id)?.steps ?? [], taken.steps);
+      return change({
+        account,
+        apply: (lists) =>
+          hasTaken(lists)
+            ? withRule(lists, id, ({ from, ...rule }) => ({
+                ...described(rule, description),
+                steps,
+                ...(from && { from: { ...from, edited: true } }),
+              }))
+            : lists,
+        isDone: (lists) => !hasTaken(lists),
+        // By now core has answered the call that changed it, and may have refused.
+        send: async (to, now) =>
+          hasTaken(now.lists())
+            ? to.changeRule(account, id, { steps, description: description ?? "" })
+            : undefined,
+        says: (error) =>
+          trouble(error, name, "changed back", {
+            wrong: "jmail doesn’t take its old steps any more.",
+          }),
+      });
+    },
+    keepMine: (account, { id, name }, { id: source, rev }) =>
+      change({
+        account,
+        apply: (lists) =>
+          withRule(lists, id, (rule) => ({ ...rule, from: { id: source, rev, edited: true } })),
+        isDone: (lists) => findRule(lists, id)?.from?.rev === rev,
+        send: (to) => to.changeRule(account, id, { from: { id: source, rev } }),
+        says: (error) =>
+          trouble(error, name, "kept as it is", {
+            wrong: isOldVersion(error) ? CHANGED_AGAIN : "Something went wrong. Try again.",
+          }),
+      }),
     spotOf: (account, { id }) => spotIn(listsSeen(account), id),
     clear: () => {
       login = {};
       waiting = [];
-      names = "loading";
-      naming = undefined;
+      names.clear();
+      starting.clear();
       for (const all of [known, queues, loading, old, unsure, deleted]) {
         all.clear();
       }
@@ -347,46 +471,61 @@ export function openRules(
   };
 }
 
-/** Core may have a newer version of the default rule that it is a copy of, or not have the rules that were beside it. */
+const CHANGED_AGAIN = "Its starting rule has changed again just now. Look at the new steps.";
+
+/** Core takes only the version of a starting rule that there is now. */
+const isOldVersion = (error: unknown) =>
+  error instanceof Wrong && error.places.some((place) => place.startsWith("/from"));
+
+/**
+ * Adds a rule. What was beside it may be gone by now, and then it goes beside the next. A deleted rule can be a copy of a
+ * starting rule that has changed since. It comes back with its own steps, as a copy that the user keeps as it is.
+ */
 async function create(
   core: Core,
   account: string,
   { problem: _problem, from, ...rule }: Rule,
   spot: Spot,
   now: Now,
-  isCopy = from !== undefined,
+  end: End,
   most = 3,
 ): Promise<Rule> {
   try {
     return await core.createRule(account, {
       ...rule,
-      ...(from && isCopy && { from: { id: from.id, rev: from.rev } }),
-      position: positionOf(now.lists(), rule.when, spot),
+      ...(from && { from: { id: from.id, rev: from.rev } }),
+      position: positionOf(now.lists(), rule.when, spot, end),
     });
   } catch (error) {
-    const places = error instanceof Wrong ? error.places : [];
-    const isNoCopy = isCopy && places.some((place) => place.startsWith("/from"));
-    const isMoved = places.some((place) => place.startsWith("/position"));
-    if (most <= 1 || !(isNoCopy || isMoved)) {
+    const isMoved =
+      error instanceof Wrong && error.places.some((place) => place.startsWith("/position"));
+    // A rule that the user adds has to be the one that they saw.
+    const isOld = isOldVersion(error) && end === "first";
+    if (most <= 1 || !(isOld || isMoved)) {
       throw error;
     }
     if (isMoved) {
       await now.again();
     }
-    return create(
-      core,
-      account,
-      { ...rule, ...(from && { from }) },
-      spot,
-      now,
-      isCopy && !isNoCopy,
-      most - 1,
-    );
+    const rev = isOld && from ? await now.revOf(from.id) : from?.rev;
+    const source = from && rev !== undefined && { from: { ...from, rev } };
+    return create(core, account, { ...rule, ...source }, spot, now, end, most - 1);
   }
+}
+
+/** A rule with this description, or with none. */
+function described({ description: _was, ...rule }: Rule, description: string | undefined): Rule {
+  return { ...rule, ...(description !== undefined && { description }) };
 }
 
 const findRule = (lists: Lists, id: string): Rule | undefined =>
   lists.flatMap(({ rules }) => rules).find((rule) => rule.id === id);
+
+/** Whether this copy of a starting rule is there. Another device can have made another rule with the same ID. */
+function hasCopy(lists: Lists, { id, from, steps }: Rule): boolean {
+  const now = findRule(lists, id);
+  return now !== undefined && now.from?.id === from?.id && isSame(now.steps, steps);
+}
 
 const withRule = (lists: Lists, id: string, become: (rule: Rule) => Rule): Lists =>
   lists.map((list) => ({
@@ -405,21 +544,25 @@ function spotIn(lists: Lists, id: string): Spot {
   return { above: ids.slice(0, Math.max(0, nth)).toReversed(), below: ids.slice(nth + 1) };
 }
 
-/** Where a rule is to go, from those that were beside it and are still there. */
-function positionOf(lists: Lists, when: string, { above, below }: Spot): RulePosition {
+/** Where in a list a rule goes if nothing is there that it was to be beside. */
+type End = "first" | "last";
+
+/** Where a rule is to go, from those that are to be beside it and are there. */
+function positionOf(lists: Lists, when: string, { above, below }: Spot, end: End): RulePosition {
   const ids = new Set(lists.find((list) => list.when === when)?.rules.map(({ id }) => id));
   const after = above.find((id) => ids.has(id));
   if (after !== undefined) {
     return { after };
   }
   const before = below.find((id) => ids.has(id));
-  return before === undefined ? { at: "first" } : { before };
+  return before === undefined ? { at: end } : { before };
 }
 
 /** Puts a rule in its list. If what it is to be beside isn't there, nothing changes. */
-function put(rules: Rule[], rule: Rule, { before, after }: RulePosition): Rule[] {
+function put(rules: Rule[], rule: Rule, { before, after, at }: RulePosition): Rule[] {
   const nth = before ?? after;
-  const place = nth === undefined ? 0 : rules.findIndex(({ id }) => id === nth);
+  const end = at === "last" ? rules.length : 0;
+  const place = nth === undefined ? end : rules.findIndex(({ id }) => id === nth);
   return place < 0 ? rules : rules.toSpliced(after === undefined ? place : place + 1, 0, rule);
 }
 
@@ -441,12 +584,12 @@ function isAt(lists: Lists, id: string, { before, after }: RulePosition): boolea
   );
 }
 
-const withSpot = (lists: Lists, rule: Rule, spot: Spot): Lists =>
+const withSpot = (lists: Lists, rule: Rule, spot: Spot, end: End): Lists =>
   findRule(lists, rule.id)
     ? lists
     : lists.map((list) =>
         list.when === rule.when
-          ? { ...list, rules: put(list.rules, rule, positionOf(lists, rule.when, spot)) }
+          ? { ...list, rules: put(list.rules, rule, positionOf(lists, rule.when, spot, end)) }
           : list,
       );
 

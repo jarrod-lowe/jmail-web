@@ -318,7 +318,7 @@ thread. **Done** (2027-01-01): the owner tried both in `test`, and they work. Th
 #### Web 11: starting rules that are new or have changed
 
 Agreed with the owner on 2027-01-02, from sketches. Three PRs, which change only the app: the names that a rule gives to a timer's
-values, then the page of the rules, then the dot in the menu. **The first is built.**
+values, then the page of the rules, then the dot in the menu. **The first two are built.**
 
 - **Nothing in an account changes by itself.** The app compares its rules with core's [starting
   rules](https://github.com/jarrod-lowe/jmail-core/blob/main/docs/design/architecture/RULES.md#when-starting-rules-change), and
@@ -331,7 +331,10 @@ values, then the page of the rules, then the dot in the menu. **The first is bui
 - **"Use these steps" takes the new steps and their description.** The rule's name, its place and whether it is on stay.
 - **"Keep mine" is remembered by core,** so the rule isn't offered again until it next changes.
 - **A rule with other steps than its starting rule has a quiet "See the starting steps",** and can still change to them.
-- **All of these can be undone.** Undoing a deletion keeps the rule a copy of its starting rule, also if that has changed since.
+- **Adding a rule and using new steps can be undone.** "Keep mine" has no "Undo", as core can't forget that the user saw the new
+  version. "See the starting steps" is the way back.
+- **Undoing a deletion keeps the rule a copy of its starting rule.** If that has changed since, the rule comes back as one that
+  the user keeps as it is.
 - **A dot on the menu and beside "Rules"** says that there is something that this browser hasn't shown yet. Opening the page
   clears it.
 

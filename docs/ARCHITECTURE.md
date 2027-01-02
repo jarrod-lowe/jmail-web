@@ -129,9 +129,14 @@ on core's API, which needs no login. `web` is this client's name there. Any othe
 - **A change shows at once, and then as core answers it.** All calls about the rules of an account go one after the other, so
   no answer is older than what the app knows. That is in `src/rules.ts`.
 - **If a change fails, the app gets the rules again.** They say whether it was done all the same. If not, a line says why.
-- **Core keeps nothing of a deleted rule,** so "Undo" makes it again, beside the rules that were around it. If core has a newer
-  version of the default rule that it was a copy of, it comes back as a rule of the user's own. If the undo fails, it can be
-  pressed again.
+- **Core keeps nothing of a deleted rule,** so "Undo" makes it again, beside the rules that were around it. Core takes only the
+  newest version of the starting rule that it was a copy of. So if that has changed, it comes back with its own steps, as a copy
+  of the newest. If the undo fails, it can be pressed again.
+- **The app works out what to offer of [the starting rules](PLAN.md#web-11-starting-rules-that-are-new-or-have-changed),** in
+  `src/starting.ts`. It gets them from `GET /v1/default-rules` with the rules, each time. It compares the steps, so a rule that
+  has the newest ones is offered nothing, whatever version core has noted for it. Without them, the rest of the page works.
+- **If core says that a starting rule isn't the newest,** the app gets them again, changes nothing, and says so.
+- **Core can make a label that an added rule names,** so the app then gets the accounts again.
 - **The words come from the steps alone,** and every name in them from core: modules, values, actions, comparisons, events,
   places, "yes" and "no". `GET /v1/rule-parts` gives them in the language that the app asks for, which is that of its page. So far
   that is English. `src/words.ts` puts them together. This supersedes "the app puts spaces in core's names" (2027-01-01).

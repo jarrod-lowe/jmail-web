@@ -21,6 +21,9 @@ export type Rule = components["schemas"]["Rule"];
 export type AccountRules = components["schemas"]["AccountRules"];
 /** What a rule can be made of, with names in one language. */
 export type RuleParts = components["schemas"]["RuleParts"];
+/** The rules that a new account starts with, each with its version. They are the same for everyone. */
+export type StartingRules = components["schemas"]["DefaultRules"];
+export type DefaultRule = components["schemas"]["DefaultRule"];
 export type NewRule = components["schemas"]["NewRule"];
 export type RuleChange = components["schemas"]["RuleChange"];
 export type RulePosition = components["schemas"]["RulePosition"];
@@ -106,6 +109,7 @@ export interface Core {
   rules: (account: string) => Promise<AccountRules>;
   /** What a rule can be made of. `lang` is the language of the names, and English is for what core has none for. */
   ruleParts: (lang: string) => Promise<RuleParts>;
+  startingRules: () => Promise<StartingRules>;
   /** Adds a rule, and gives it as it is then. */
   createRule: (account: string, rule: NewRule) => Promise<Rule>;
   changeRule: (account: string, rule: string, change: RuleChange) => Promise<Rule>;
@@ -311,6 +315,13 @@ export function openCore(api: string, token: Login["token"], get: typeof fetch):
       }
       return parts;
     },
+    startingRules: async () => {
+      const all = await ask("default-rules");
+      if (!isStartingRules(all)) {
+        throw wrong();
+      }
+      return all;
+    },
     createRule: (account, rule) => ruleIn(askOnce(`accounts/${account}/rules`, rule)),
     changeRule: (account, rule, change) =>
       ruleIn(twice(() => ask(`accounts/${account}/rules/${rule}`, change, {}, "PATCH"))),
@@ -439,8 +450,29 @@ function isRule(value: unknown): value is Rule {
 }
 
 function isSource(value: unknown): value is NonNullable<Rule["from"]> {
-  const { id, rev } = fields(value);
-  return isText(id) && typeof rev === "number";
+  const { id, rev, edited } = fields(value);
+  return isText(id) && typeof rev === "number" && typeof edited === "boolean";
+}
+
+function isStartingRules(value: unknown): value is StartingRules {
+  const { version, lists } = fields(value);
+  return (
+    isText(version) &&
+    isListOf(lists, (one): one is StartingRules["lists"][number] => {
+      const { when, rules } = fields(one);
+      return isText(when) && isListOf(rules, isDefaultRule);
+    })
+  );
+}
+
+function isDefaultRule(value: unknown): value is DefaultRule {
+  const { id, rev, when, name, description, steps } = fields(value);
+  return (
+    [id, when, name].every(isText) &&
+    typeof rev === "number" &&
+    isMaybeText(description) &&
+    Array.isArray(steps)
+  );
 }
 
 /** Only what the app uses of it is looked at. */

@@ -10,7 +10,7 @@ import {
   Unsure,
   Wrong,
 } from "./core";
-import { account, API, message, places, ruleParts, thread } from "./fakes";
+import { account, API, message, places, ruleParts, startingRule, thread } from "./fakes";
 
 const refuse = () => new Response(null, { status: 401 });
 const accounts = [account({ threads: [thread(), thread({ people: [], preview: "" })] })];
@@ -582,6 +582,27 @@ test.each<[string, object]>([
 ])("names with %s are an error", async (_name, broken) => {
   const given = { ...ruleParts(), ...broken };
   await expect(core(() => Response.json(given)).opened.ruleParts("en")).rejects.toThrow(
+    "isn't as its document says",
+  );
+});
+
+test("the starting rules come with their versions", async () => {
+  const given = { version: "a1", lists: [{ when: "time.comes", rules: [startingRule("join")] }] };
+  const { opened, get } = core(() => Response.json(given));
+  expect(await opened.startingRules()).toEqual(given);
+  expect(get.mock.calls.map(([address]) => address)).toEqual([`${API}/v1/default-rules`]);
+});
+
+test.each<[string, object]>([
+  ["no version", { version: undefined }],
+  [
+    "a rule with no version",
+    { lists: [{ when: "time.comes", rules: [{ ...startingRule("a"), rev: undefined }] }] },
+  ],
+  ["a list for nothing", { lists: [{ rules: [] }] }],
+])("starting rules with %s are an error", async (_name, broken) => {
+  const given = { version: "a1", lists: [], ...broken };
+  await expect(core(() => Response.json(given)).opened.startingRules()).rejects.toThrow(
     "isn't as its document says",
   );
 });

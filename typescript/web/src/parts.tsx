@@ -29,14 +29,17 @@ export function Band({ children }: { children?: ReactNode }) {
 export function Button({
   onPress,
   quiet = false,
+  name,
   children,
 }: {
   onPress: () => void;
   quiet?: boolean;
+  /** For screen readers, if its words alone don't say what it is for. */
+  name?: string;
   children: ReactNode;
 }) {
   return (
-    <button type="button" className={quiet ? "link" : "btn"} onClick={onPress}>
+    <button type="button" className={quiet ? "link" : "btn"} aria-label={name} onClick={onPress}>
       {children}
     </button>
   );

@@ -1818,9 +1818,14 @@ dialog input::placeholder {
   gap: var(--space-small);
 }
 
-.rules :is(h3, h4) {
+.rules :is(h3, h4, h5) {
   margin: 0;
   font-size: inherit;
+}
+
+.rules h5 {
+  font-size: var(--small);
+  font-weight: var(--weight-strong);
 }
 
 .rules h3 {
@@ -1874,6 +1879,47 @@ dialog input::placeholder {
   color: var(--quiet-ink);
 }
 
+/* The starting rule of this one has changed. */
+.rules .changed {
+  background: var(--new);
+  box-shadow: none;
+  color: var(--new-ink);
+}
+
+/* The section of the starting rules that the account doesn't have. */
+.lack h3 button {
+  display: flex;
+  align-items: center;
+  gap: var(--space-small);
+  width: 100%;
+  padding: 0;
+  background: none;
+  color: inherit;
+  text-align: start;
+}
+
+.lack h3 svg {
+  width: var(--icon-small);
+  height: var(--icon-small);
+  margin-inline-start: auto;
+}
+
+.lack > div:not([hidden]) {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-row);
+}
+
+/* The steps of the starting rule, under the user's own. */
+.offer {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-row);
+  padding: var(--space-row);
+  border-radius: var(--radius-inner);
+  box-shadow: inset 0 0 0 var(--hairline) var(--edge);
+}
+
 .rules .wrong {
   padding-bottom: var(--space-small);
 }
@@ -1906,6 +1952,12 @@ dialog input::placeholder {
 
 .rules ol li + li {
   border-top: var(--hairline) solid var(--edge);
+}
+
+/* A step that the other version hasn't. */
+.rules ol .differs {
+  background: var(--notice);
+  box-shadow: inset var(--ring) 0 0 var(--new);
 }
 
 .nth,
