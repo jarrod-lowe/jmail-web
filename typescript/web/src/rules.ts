@@ -486,29 +486,36 @@ export function openRules(
       let made: Rule | undefined;
       let mistakes: RuleMistake[] = [];
       let sent = before;
+      /** Where one that core made before is to go. */
+      let to: RulePosition | undefined;
       const why = await change({
         account,
         apply: (now) => (made ? withSpot(without(now, made.id), made, spot, "last") : now),
         // If core's answer was lost, it can be there all the same.
         isDone: (now) => {
           made = findRule(now, rule.id);
-          return made !== undefined && isSameRule(made, rule);
+          return made !== undefined && isSameRule(made, rule) && (!to || isAt(now, rule.id, to));
         },
-        send: async (to, now) => {
+        send: async (asked, now) => {
           const there = before.map(({ id }) => findRule(now.lists(), id));
           const had = there.find((one) => one && before.some((was) => isSent(one, was)));
           if (had) {
             rule = { ...rule, id: had.id };
             sent = [...before, rule];
             const { name, description = "", steps } = rule;
-            const position = positionOf(without(now.lists(), had.id), rule.when, spot, "last");
-            made = await to.changeRule(account, had.id, { name, description, steps, position });
+            to = positionOf(without(now.lists(), had.id), rule.when, spot, "last");
+            made = await asked.changeRule(account, had.id, {
+              name,
+              description,
+              steps,
+              position: to,
+            });
             return made;
           }
           for (let most = MOST_IDS; ; most -= 1) {
             sent = [...before, rule];
             try {
-              made = await create(to, account, rule, spot, now, "last");
+              made = await create(asked, account, rule, spot, now, "last");
               return made;
             } catch (error) {
               // With an answer it is sure that there is none, from before either.
@@ -731,8 +738,11 @@ function moved(lists: Lists, id: string, position: RulePosition): Lists {
     : lists;
 }
 
-function isAt(lists: Lists, id: string, { before, after }: RulePosition): boolean {
+function isAt(lists: Lists, id: string, { before, after, at }: RulePosition): boolean {
   const { above, below } = spotIn(lists, id);
+  if (at !== undefined) {
+    return (at === "first" ? above : below).length === 0;
+  }
   return (
     (before ?? after) !== undefined &&
     (before === undefined ? above : below)[0] === (before ?? after)

@@ -270,11 +270,45 @@ test("nor if nobody could say so until it is saved again, with another name by t
   );
   await press("Save");
   expect(wrongs()).toEqual(["“Kura” wasn’t saved. jmail doesn’t take it like this."]);
+  // Nor is it done if only its place isn't right.
+  await write("Name", "School");
+  world.fetch = (input, init) =>
+    init?.method === "PATCH" ? Promise.reject(new TypeError("no network")) : reach(input, init);
+  await press("Save");
+  expect(wrongs()).toHaveLength(1);
+  expect(ids()).toEqual(["join", "school", "bills"]);
+  world.fetch = reach;
+  await write("Name", "Kura");
   await press("Save");
   expect(ids()).toEqual(["school", "join", "bills"]);
   expect(cards()).toEqual(["Kura", "Join", "Bills", "No place yet"]);
   await press("Undo");
   expect(ids()).toEqual(["join", "bills"]);
+});
+
+test("the only rule of a list is found again after two lost answers", async () => {
+  has([]);
+  await open();
+  await press("New rule in “Message arrives”");
+  await fill("School");
+  const reach = world.fetch;
+  let isGone = true;
+  world.fetch = async (input, init) => {
+    const isOfRules = input === `${API}${RULES}` || input === `${API}${RULES}/school`;
+    const answer = await reach(input, init);
+    if (isOfRules && (isGone || init?.method === "PATCH")) {
+      throw new TypeError("no network");
+    }
+    return answer;
+  };
+  await press("Save");
+  expect(wrongs()).toHaveLength(1);
+  isGone = false;
+  await write("Name", "Kura");
+  await press("Save");
+  expect(ids()).toEqual(["school"]);
+  expect(cards()).toEqual(["Kura", "No place yet"]);
+  expect(document.querySelector(".editor")).toBeNull();
 });
 
 test("undo deletes it, unless it was changed since", async () => {
