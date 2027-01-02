@@ -190,6 +190,14 @@ and what is in it, is in no address, and nothing of the contacts is kept on the 
 - **A new contact goes to core with a key,** and if there was no answer, saving the same again uses the same key. So it is never
   added twice.
 - **Undoing a deletion adds the contact again,** and it gets another ID. If it turns out that it was never deleted, it just stays.
+- **An open thread needs them too,** to say who is blocked. They are asked for when it opens, if that wasn't done since the last live
+  update that names no thread, or if there are no live updates, and again when such an update comes meanwhile. The thread never waits
+  for them. If they can't be got, "Block" isn't there and the address is no link.
+- **Whose an address is, the app works out as core does,** with `contactOf` in `src/contacts.ts`. So `@shop.example` is also for
+  `mail.shop.example`, and never for `evil-shop.example`.
+- **Blocking waits for core before the thread moves,** so nobody seems to be blocked who isn't. The sender's own contact goes first, and
+  nothing else happens without it. Taking it back does both at once. Without an answer, the contacts that core has then say whether it
+  happened.
 - **Which label says "blocked" is decided in one place,** `blockedLabel` in `src/contacts.ts`, by its fixed ID.
 
 ### Search

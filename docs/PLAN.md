@@ -482,7 +482,7 @@ Agreed with the owner on 2027-01-02, from sketches. Two PRs, which change only t
 | | What | |
 | --- | --- | --- |
 | 1 | The page of your contacts, to add, change and delete them | Built |
-| 2 | Block from an email, and get from an email to the contact | Not built yet |
+| 2 | Block from an email, and get from an email to the contact | Built |
 
 The page of the contacts:
 
@@ -505,14 +505,24 @@ The page of the contacts:
   that were deleted since.
 - **A deleted label that is still on a contact never shows,** but counts as one of the 9 that it can have, as on a thread.
 
-Blocking, which isn't built yet:
+Blocking:
 
-- **Each message that came in has "Block", or "Unblock",** if the account has the label.
-- **It opens a dialog to choose whom:** the sender's address, which is chosen at first, or everyone at its domain.
-- **If they are a contact already, the label goes on that contact,** so it covers all its addresses. The dialog lists those first.
-- **A tick box, which is ticked, moves this conversation to Spam too.** One "Undo" is for both.
-- **After "Unblock" they are still a contact,** and the app says so.
-- **The sender's address is a link,** to the contact that has it, or to a new one that is filled in.
+- **Each message that came in has "Block", or "Unblock",** if the account has the label. It is "Unblock" if the sender's contact has
+  the label. That is the closest match alone, as for core: the whole address, then its domain, then each domain above. Until the
+  contacts are known, neither shows, and nothing waits for them or says so.
+- **"Block" opens a dialog to choose whom:** the sender's address, which is chosen at first, or everyone at its domain. Whoever isn't a
+  contact yet becomes one. Only for an address does it get the name that came with the mail.
+- **If they are a contact already, the label goes on that contact,** so it covers all its addresses. The dialog lists those first. A
+  contact for the domain isn't theirs: blocking only the address makes another.
+- **The sender's own contact goes before that of a domain.** So for everyone at the domain the label goes on both, and the dialog says
+  so. It also names others there who have a contact of their own without the label, as it isn't for them.
+- **A tick box, which is ticked, moves this conversation to Spam too.** It isn't there if the conversation is in Spam already.
+- **One "Undo" is for both.** If only a part of it happened, the app says which, and "Undo" is for that part. If nobody was blocked,
+  nothing is moved, and the dialog stays open.
+- **"Unblock" acts at once. They are still a contact,** and the app says so. If the contact is for a whole domain, it names that.
+- **The sender's address is a link,** to the contact that it belongs to, or to a new one that is filled in. That doesn't need the label.
+- **The app says what it did, and never what happens to new mail.** If the conversation ends up somewhere else than in Spam, it says
+  where, and not why.
 
 Left out: blocking from a card in a list, a search box on the page, and your own name for somebody in place of the one that came with
 the mail.
