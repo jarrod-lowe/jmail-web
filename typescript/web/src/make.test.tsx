@@ -270,6 +270,15 @@ test("nor if nobody could say so until it is saved again, with another name by t
   );
   await press("Save");
   expect(wrongs()).toEqual(["“Kura” wasn’t saved. jmail doesn’t take it like this."]);
+  // Nor is it done if only its place isn't right.
+  await write("Name", "School");
+  world.fetch = (input, init) =>
+    init?.method === "PATCH" ? Promise.reject(new TypeError("no network")) : reach(input, init);
+  await press("Save");
+  expect(wrongs()).toHaveLength(1);
+  expect(ids()).toEqual(["join", "school", "bills"]);
+  world.fetch = reach;
+  await write("Name", "Kura");
   await press("Save");
   expect(ids()).toEqual(["school", "join", "bills"]);
   expect(cards()).toEqual(["Kura", "Join", "Bills", "No place yet"]);
