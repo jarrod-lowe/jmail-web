@@ -373,7 +373,11 @@ export function openRules(
       change({
         account,
         apply: (lists) => withSpot(lists, rule, spot, "last"),
-        isDone: (lists) => findRule(lists, rule.id) !== undefined,
+        // Another device can have made another rule with the same ID.
+        isDone: (lists) => {
+          const now = findRule(lists, rule.id);
+          return now?.from?.id === rule.from?.id && isSame(now?.steps ?? [], rule.steps);
+        },
         send: (to, now) => create(to, account, rule, spot, now, "last"),
         says: (error) =>
           trouble(error, rule.name, "added", {

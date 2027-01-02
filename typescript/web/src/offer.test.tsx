@@ -284,6 +284,30 @@ test("if it can't be added, a line says why and it is still offered", async () =
   expect([line(), button(LACK).textContent]).toEqual([undefined, expect.stringContaining("1")]);
 });
 
+test("a rule that another device made with the same ID isn't taken for the added one", async () => {
+  has([copyOf(join), copyOf(answers2)]);
+  await open();
+  await press(LACK);
+  await press(/^Back/);
+  const other = rule("back", { name: "Somebody’s own", steps: [{ stop: true }] });
+  has([copyOf(join), copyOf(answers2), other]);
+  world.next.set("/v1/accounts/home/rules", async () =>
+    Response.json(
+      { error: { kind: "conflict", fields: [{ in: "body", name: "/id" }] } },
+      { status: 409 },
+    ),
+  );
+  await press("Add: Back");
+  expect(screen.getByText(/^“Back” wasn’t added/)).toBeTruthy();
+  expect(isThere("Undo")).toBe(false);
+  expect(kept()).toEqual(["join", "answers", "back"]);
+  // Now the app knows that the ID is taken. The section went away with its only rule, and is closed again.
+  await press(LACK);
+  await press(/^Back/);
+  await press("Add: Back");
+  expect(kept()).toContain("back-2");
+});
+
 test("a deleted copy is there to be added", async () => {
   await open("/rules/home/back");
   expect(isThere(LACK)).toBe(false);
