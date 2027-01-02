@@ -10,7 +10,8 @@ steps Web 2 to 4, and 8, of [the plan](docs/PLAN.md). It also shows an email's p
 follows changes live (Web 7), moves threads (Web 9), with a swipe too, shows counts and older mail, has labels
 and flags, and changes many threads at once. All of these work in `test`, on the owner's devices. Since then it has
 got the page of your rules, Sweep in batches, [search](docs/PLAN.md#web-22-search), and
-[putting a thread off until a day](docs/PLAN.md#web-17-put-a-thread-off-until-a-day). The app's code is in
+[putting a thread off until a day](docs/PLAN.md#web-17-put-a-thread-off-until-a-day). [The page of your
+contacts](docs/PLAN.md#web-23-contacts-and-blocking) is built, and not tried in `test` yet. The app's code is in
 [typescript/web/](typescript/web/), and
 [rdk](https://github.com/jarrod-lowe/rdk) builds and publishes it.
 
