@@ -22,14 +22,14 @@ export function CardLabels({ labels }: { labels: OwnLabel[] }) {
   return (
     labels.length > 0 && (
       <>
-        <span className="unseen">{labels.length === 1 ? "Label: " : "Labels: "}</span>
+        <span className="spoken">{labels.length === 1 ? "Label: " : "Labels: "}</span>
         {labels.slice(0, MOST_ON_CARD).map(({ id, name }) => (
           <Chip key={id} name={name} />
         ))}
         {more > 0 && (
           <span>
             <span aria-hidden="true">+{more}</span>
-            <span className="unseen"> and {more} more</span>
+            <span className="spoken"> and {more} more</span>
           </span>
         )}
       </>
@@ -80,7 +80,7 @@ export function LabelsMenu({
         <span className="name">
           {isNamed && chosen ? (
             <>
-              <span className="unseen">Label: </span>
+              <span className="spoken">Label: </span>
               <bdi>{chosen.name}</bdi>
             </>
           ) : (
@@ -139,7 +139,7 @@ function Threads({ number = 0 }: { number: number | undefined }) {
         {" "}
         <b>
           {digits}
-          <span className="unseen"> {words.join(" ")}</span>
+          <span className="spoken"> {words.join(" ")}</span>
         </b>
       </>
     )

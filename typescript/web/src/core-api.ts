@@ -1,5 +1,6 @@
 // Made by openapi-typescript 7.13.0 from api/openapi.yaml in jmail-core, at commit
-// 9158a56d7ca4b7f22e99ca1b76e4abe0133e7db3.
+// 9158a56d7ca4b7f22e99ca1b76e4abe0133e7db3. Then changed by hand, as that says "read" and "unread" for what is "seen"
+// and "unseen" now. It is to be made again once core has those names.
 // docs/ARCHITECTURE.md says how to make it again.
 
 /**
@@ -143,7 +144,7 @@ export interface paths {
       cookie?: never;
     };
     /**
-     * Lists the threads of a place or a label, of everything or of what is unread
+     * Lists the threads of a place or a label, of everything or of what is unseen
      * @description Gives up to 50, the one with the latest message first, and with `before` the next ones. Reading on until `more` is
      *     false gives each thread of the list once. A thread that gets a message meanwhile goes to the front, so the first page
      *     has it when it is asked for again. An account that isn't the caller's gets a 404, and so does one of its own labels
@@ -182,7 +183,7 @@ export interface paths {
      *     there are fewer, and `more` is true. Reading on until `more` is false gives each message once, but for those that
      *     come in meanwhile. A thread that isn't there, and an account that isn't the caller's, get a 404.
      *
-     *     Reading a thread doesn't mark it as read.
+     *     Reading a thread doesn't mark it as seen.
      */
     get: operations["getThread"];
     put?: never;
@@ -246,17 +247,17 @@ export interface paths {
     get?: never;
     put?: never;
     /**
-     * Moves threads, marks them read or unread, puts labels on them, and puts them off until a time
-     * @description Each thread has at least one of `place`, to move it there, `read`, `putOn`, `takeOff`, `timer`, and `clearTimer` that is
+     * Moves threads, marks them seen or unseen, puts labels on them, and puts them off until a time
+     * @description Each thread has at least one of `place`, to move it there, `seen`, `putOn`, `takeOff`, `timer`, and `clearTimer` that is
      *     true. The reply gives each one as it is now, which may not be as asked.
      *
      *     A thread is in one place at a time. To undo a move, move it back to where it was, which is `from` in its new place's
-     *     label, with the `timer` that it had, and with `read` as false if it was unread. A thread that is in the place already stays
+     *     label, with the `timer` that it had, and with `seen` as false if it was unseen. A thread that is in the place already stays
      *     there.
      *
      *     When a thread's place has changed, whoever changed it, the account's rules for the event `thread.moved` run on it once, as
-     *     part of the same change. So the reply has what they did. An account's first rules mark a thread read that a person
-     *     moves to `archive`. If the change has `read`, no rule marks the thread.
+     *     part of the same change. So the reply has what they did. An account's first rules mark a thread seen that a person
+     *     moves to `archive`. If the change has `seen`, no rule marks the thread.
      *
      *     A thread in any place can have a timer, which is a time and some values. Moving a thread to another place clears its timer,
      *     whoever moves it, unless the same change sets one. A new message clears it only if a rule then moves the thread. A rule can
@@ -267,9 +268,9 @@ export interface paths {
      *     and its timer is gone. They can read its `values`, which mean nothing to core. An account's first rules move the thread to
      *     the place whose ID is the value `next`, if it has one. If no rule moves it, it stays where it is, without a timer.
      *
-     *     A thread is unread if any message that came in to it is. Marking it read marks every message that the client had, as
-     *     `arrived` says, and those that came later stay as they are. So the thread stays unread if one of them is. Marking it
-     *     unread marks only the last message that came in, and changes nothing if none did. To mark others, use modifyMessages.
+     *     A thread is unseen if any message that came in to it is. Marking it seen marks every message that the client had, as
+     *     `arrived` says, and those that came later stay as they are. So the thread stays unseen if one of them is. Marking it
+     *     unseen marks only the last message that came in, and changes nothing if none did. To mark others, use modifyMessages.
      *
      *     A thread can have `flagged` and up to 9 of the account's own labels. The deleted ones count, until they are taken off.
      *     Putting on a label that is on already changes nothing, nor does taking off one that isn't. A thread keeps its
@@ -315,13 +316,13 @@ export interface paths {
     get?: never;
     put?: never;
     /**
-     * Marks some messages of a thread read or unread
-     * @description The thread's other messages stay as they are. The thread is unread if any message that came in to it is, and the reply
+     * Marks some messages of a thread seen or unseen
+     * @description The thread's other messages stay as they are. The thread is unseen if any message that came in to it is, and the reply
      *     gives it as it is now. Either all of the change is made or none of it.
      *
      *     A thread or a message that isn't there, a message that isn't in the thread, and an account that isn't the caller's get
      *     a 404. A 400 names each message that can't be marked, such as `/messages/1`: one that is in the list already, or that
-     *     the account sent, as those are always read.
+     *     the account sent, as those are always seen.
      *
      *     For 24 hours, a repeat with the same `Idempotency-Key` changes nothing, and gives the thread as it is then. After an
      *     error in the 500s, or no answer, the change may have been made: send it again with the same key.
@@ -360,7 +361,7 @@ export interface paths {
      *     threads with messages from that sender are listed, those with the newest such message first. Messages from before core
      *     kept a list for each address aren't there.
      *
-     *     Places, labels, unread and flagged are about the message's thread as it is now. One of the account's own labels that isn't
+     *     Places, labels, unseen and flagged are about the message's thread as it is now. One of the account's own labels that isn't
      *     there or is deleted gets a 404, and a place that there isn't a 400.
      *
      *     If the text has a code, an address or something in double quotes, the words count for more. A phrase in quotes isn't
@@ -1086,13 +1087,13 @@ export interface components {
        *           {
        *             "list": "inbox",
        *             "total": 0,
-       *             "unread": 0
+       *             "unseen": 0
        *           }
        *         ],
        *         "totals": {
        *           "inbox": {
        *             "total": 0,
-       *             "unread": 0
+       *             "unseen": 0
        *           }
        *         },
        *         "inbox": {
@@ -1337,18 +1338,18 @@ export interface components {
        */
       dayStartsAt: number;
       /**
-       * @description How many threads its lists have, each list once: `unread`, and every place but `archive`, `trash` and `spam`. There
+       * @description How many threads its lists have, each list once: `unseen`, and every place but `archive`, `trash` and `spam`. There
        *     may be new ones
        * @example [
        *       {
        *         "list": "inbox",
        *         "total": 2,
-       *         "unread": 1
+       *         "unseen": 1
        *       },
        *       {
-       *         "list": "unread",
+       *         "list": "unseen",
        *         "total": 1,
-       *         "unread": 1
+       *         "unseen": 1
        *       }
        *     ]
        */
@@ -1406,10 +1407,10 @@ export interface components {
       total: number;
       /**
        * Format: int64
-       * @description How many of those are unread
+       * @description How many of those are unseen
        * @example 1
        */
-      unread: number;
+      unseen: number;
       /**
        * Format: date-time
        * @description When it was deleted, in UTC. Only the answer to a repeat of `createLabel` can have it, if the label was deleted since
@@ -1426,7 +1427,7 @@ export interface components {
        *         "id": "lb_mfrggzdfmztwq2lknnwg23tpob",
        *         "name": "Travel",
        *         "total": 2,
-       *         "unread": 1
+       *         "unseen": 1
        *       }
        *     ]
        */
@@ -2283,10 +2284,10 @@ export interface components {
       total: number;
       /**
        * Format: int64
-       * @description Those that are unread
+       * @description Those that are unseen
        * @example 1
        */
-      unread: number;
+      unseen: number;
     };
     /**
      * @deprecated
@@ -2305,10 +2306,10 @@ export interface components {
       total: number;
       /**
        * Format: int64
-       * @description The unread ones of those
+       * @description The unseen ones of those
        * @example 1
        */
-      unread: number;
+      unseen: number;
     };
     /** @description Some threads of a list, one after the other */
     ThreadPage: {
@@ -2380,11 +2381,11 @@ export interface components {
        */
       labels?: components["schemas"]["LabelId"][];
       /**
-       * @description Always true: the thread is unread
+       * @description Always true: the thread is unseen
        * @example true
        * @enum {boolean}
        */
-      unread?: true;
+      unseen?: true;
       /**
        * @description Always true: the thread has the label `flagged`
        * @example true
@@ -2419,7 +2420,7 @@ export interface components {
       completeBackTo?: string;
       /**
        * @description Always true: some threads that fit may be missing. Over 500 messages, fewer if they are long, or very many threads, fit
-       *     the `places`, `labels`, `unread` and `flagged`, so threads that don't were left out of what was found. Narrower
+       *     the `places`, `labels`, `unseen` and `flagged`, so threads that don't were left out of what was found. Narrower
        *     filters or times help
        * @example true
        * @enum {boolean}
@@ -2482,10 +2483,10 @@ export interface components {
       senderKind: components["schemas"]["SenderKind"];
       about?: components["schemas"]["MessageAbout"];
       /**
-       * @description Whether the thread is unread
+       * @description Whether the thread is seen
        * @example true
        */
-      unread: boolean;
+      seen: boolean;
       /**
        * Format: date-time
        * @description When its latest message reached us or was sent, in UTC
@@ -2500,7 +2501,7 @@ export interface components {
       count: number;
       /**
        * Format: int64
-       * @description Goes up by one for each message that comes in to it. To move it or mark it read, give this back, so that core knows
+       * @description Goes up by one for each message that comes in to it. To move it or mark it seen, give this back, so that core knows
        *     which messages the client had. Use it for nothing else
        * @example 1
        */
@@ -2521,7 +2522,7 @@ export interface components {
        */
       place: string;
       /**
-       * @description The labels that are on it, in the order of their IDs. Its place is one of them. `all` and `unread` aren't, as they
+       * @description The labels that are on it, in the order of their IDs. Its place is one of them. `all` and `unseen` aren't, as they
        *     are worked out
        * @example [
        *       {
@@ -2664,10 +2665,10 @@ export interface components {
        */
       deliveredTo: string[];
       /**
-       * @description Whether it is read
+       * @description Whether it is seen
        * @example false
        */
-      read: boolean;
+      seen: boolean;
       /**
        * @description Whether its type can vouch for who it says it is from
        * @example yes
@@ -2900,14 +2901,14 @@ export interface components {
        * @example [
        *       {
        *         "id": "mfrggzdfmztwq2lknnwg23tpob",
-       *         "read": true,
+       *         "seen": true,
        *         "arrived": 1
        *       }
        *     ]
        */
       threads: components["schemas"]["ThreadChange"][];
     };
-    /** @description A change to one thread. It has at least one of `place`, `read`, `putOn`, `takeOff`, `timer`, and `clearTimer` that is true */
+    /** @description A change to one thread. It has at least one of `place`, `seen`, `putOn`, `takeOff`, `timer`, and `clearTimer` that is true */
     ThreadChange: {
       /**
        * @description The thread to change
@@ -2921,16 +2922,16 @@ export interface components {
        */
       place?: string;
       /**
-       * @description Whether to mark it read or unread
+       * @description Whether to mark it seen or unseen
        * @example true
        */
-      read?: boolean;
+      seen?: boolean;
       /**
        * Format: int64
-       * @description The `arrived` of the thread as the client has it. Moving it needs this, and so does marking it read. Otherwise it
+       * @description The `arrived` of the thread as the client has it. Moving it needs this, and so does marking it seen. Otherwise it
        *     counts for nothing. If more has come in since, a move is made as though that came just after it. So the thread may
        *     be somewhere else than was asked for: look at its `place` in the answer. But it doesn't move to `trash` or `spam`,
-       *     or if more than 100 messages came in. Marking read marks only the messages that the client had
+       *     or if more than 100 messages came in. Marking seen marks only the messages that the client had
        * @example 1
        */
       arrived?: number;
@@ -3035,10 +3036,10 @@ export interface components {
        */
       messages: string[];
       /**
-       * @description Whether to mark them read or unread
+       * @description Whether to mark them seen or unseen
        * @example false
        */
-      read: boolean;
+      seen: boolean;
     };
     /** @description The thread that the messages are in */
     ModifiedMessages: {
@@ -4200,7 +4201,7 @@ export interface operations {
       query: {
         /**
          * @description Which list: the ID of a place, as startup gives them, or of one of the account's own labels, or `flagged`, `all`
-         *     or `unread`. Threads in trash or spam are only in the lists of those two places
+         *     or `unseen`. Threads in trash or spam are only in the lists of those two places
          * @example inbox
          */
         list: string;
@@ -4243,8 +4244,8 @@ export interface operations {
     parameters: {
       query?: {
         /**
-         * @description With `auto`, the latest message of the thread and the newest unread ones come with their bodies, up to 5 in all.
-         *     With `before` too, the latest isn't there, so only unread ones do. Without `content`, no message does
+         * @description With `auto`, the latest message of the thread and the newest unseen ones come with their bodies, up to 5 in all.
+         *     With `before` too, the latest isn't there, so only unseen ones do. Without `content`, no message does
          * @example auto
          */
         content?: "auto";

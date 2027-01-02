@@ -16,7 +16,7 @@ and any other client may do all of this differently. Nothing here is decided unl
 - **A rule that deletes for good:** add "Stop here" after it, which can be removed. If it is below "Its time" and goes by
   place, say that it may delete a thread as soon as it is moved there.
 - **A rule that moves mail to Archive, Trash or Spam:** core moves the whole thread, whatever else is in it. Start such a
-  rule with two exceptions, for something else unread and for a next step to do, and let them be removed.
+  rule with two exceptions, for something else unseen and for a next step to do, and let them be removed.
 - **A rule that puts mail in a thread without checking who sent it:** say that anyone could get mail into that thread.
 - **Work on old mail that costs money,** such as summaries or plugin runs: give the count and the cost, and start only on
   a yes.

@@ -140,7 +140,7 @@ function Menu({
             Rules
             {hasDot && (
               <span className="dot">
-                <span className="unseen">{why}</span>
+                <span className="spoken">{why}</span>
               </span>
             )}
           </Link>

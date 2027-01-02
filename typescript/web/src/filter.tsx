@@ -20,7 +20,7 @@ import {
   type When,
 } from "./filters";
 import { Icon } from "./icons";
-import { FLAGGED, type List, placeName, UNREAD } from "./lists";
+import { FLAGGED, type List, placeName, UNSEEN } from "./lists";
 import { visible } from "./names";
 import { Button, Problem } from "./parts";
 import type { Listed } from "./session";
@@ -71,12 +71,12 @@ export function FilterRow({
       aria-haspopup="dialog"
       onClick={() => setOpen(what)}
     >
-      {(says ?? unset) !== name && <span className="unseen">{name}: </span>}
+      {(says ?? unset) !== name && <span className="spoken">{name}: </span>}
       <bdi>{says ?? unset}</bdi>
       <Icon name="down" />
     </button>
   );
-  const toggle = (what: "unread" | "flagged", { name, icon = "" }: List) => (
+  const toggle = (what: "unseen" | "flagged", { name, icon = "" }: List) => (
     <button
       type="button"
       data-filter={what}
@@ -95,7 +95,7 @@ export function FilterRow({
       {opener("when", "When", "Any time", saysWhen(filters.when))}
       {opener("places", "Place", "Any place", saysPlaces(filters.places))}
       {opener("labels", "Label", "Label", saysLabelled(names))}
-      {toggle("unread", UNREAD)}
+      {toggle("unseen", UNSEEN)}
       {toggle("flagged", FLAGGED)}
       {Open && (
         <Open

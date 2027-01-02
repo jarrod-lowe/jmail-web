@@ -56,14 +56,14 @@ afterEach(() => {
 });
 
 const day = (date: number) => `2026-12-${date}T00:00:00Z`;
-const bike = thread({ id: "bike", subject: "Bike", lastAt: day(30), unread: true });
+const bike = thread({ id: "bike", subject: "Bike", lastAt: day(30), seen: false });
 const roof = thread({ id: "roof", subject: "Roof quote", lastAt: day(29), place: "desk" });
 const shed = thread({
   id: "shed",
   subject: "Shed",
   lastAt: day(11),
   place: "archive",
-  unread: true,
+  seen: false,
 });
 const leak = thread({ id: "leak", subject: "Leak", lastAt: day(20), place: "think" });
 
@@ -156,7 +156,7 @@ test("the button goes to Everything from any page, with the cursor in the box", 
   expect(searches()).toBe(0);
 });
 
-test.each(["/everything", "/everything/unread", "/everything/trash", "/everything/label/lb_a"])(
+test.each(["/everything", "/everything/unseen", "/everything/trash", "/everything/label/lb_a"])(
   "the box is at the top of %s, and the button puts the cursor in it",
   async (path) => {
     world.labels.set("home", [{ id: "lb_a", name: "A" }]);
@@ -254,7 +254,7 @@ test("with nothing found it says so, and if it searched only the words, that too
 });
 
 test("the cross empties the box, and goes back to Everything with the cursor in it", async () => {
-  const tab = await show("/everything/unread");
+  const tab = await show("/everything/unseen");
   expect(screen.queryByRole("button", { name: "Clear the search" })).toBeNull();
   await type("roof");
   await press("Clear the search");
@@ -314,9 +314,9 @@ test("several results can be chosen, flagged and labelled, and it is undone for 
   await press("Choose all");
   await press("Flag");
   expect(line()).toBe("Flagged 3");
-  expect(screen.getAllByText("Flagged", { selector: ".unseen" })).toHaveLength(3);
+  expect(screen.getAllByText("Flagged", { selector: ".spoken" })).toHaveLength(3);
   await press("Undo");
-  expect(screen.queryAllByText("Flagged", { selector: ".unseen" })).toHaveLength(0);
+  expect(screen.queryAllByText("Flagged", { selector: ".spoken" })).toHaveLength(0);
   expect(cards()).toHaveLength(3);
   expect(searches()).toBe(1);
 });
@@ -346,8 +346,8 @@ test("nothing but the user searches: no live update, focus, coming back or Undo"
 test("new mail doesn't come into the results, and the tab still counts it", async () => {
   await show("/everything");
   await find();
-  const fresh = thread({ id: "fresh", subject: "Fresh", lastAt: day(31), unread: true });
-  world.accounts = [account({ id: "home", threads: [fresh, bike], unread: 2 })];
+  const fresh = thread({ id: "fresh", subject: "Fresh", lastAt: day(31), seen: false });
+  world.accounts = [account({ id: "home", threads: [fresh, bike], unseen: 2 })];
   await after(() => world.live.publish("/madeup-live/changes/home", '{"threads":["fresh"]}'));
   await wait(3_000);
   expect(screen.getByRole("link", { name: /^Sweep/ }).textContent).toContain("2 conversations");
@@ -450,31 +450,31 @@ test("a result opens at the message that fits best, and Back is to the same resu
   expect(document.activeElement?.textContent).toContain("Roof quote");
 });
 
-test("an unread message opens too, a read mark is made, and the result follows", async () => {
-  const unread = { ...roof, unread: true };
-  world.elsewhere.set("home", [unread, shed]);
+test("an unseen message opens too, a seen mark is made, and the result follows", async () => {
+  const unseen = { ...roof, seen: false };
+  world.elsewhere.set("home", [unseen, shed]);
   world.finds.set("home", {
-    results: [result(unread, { messages: ["best"] })],
+    results: [result(unseen, { messages: ["best"] })],
     searchedByMeaning: true,
   });
-  reads(unread, of("newest", 30, { read: false }), of("best", 20), of("other", 10));
+  reads(unseen, of("newest", 30, { seen: false }), of("best", 20), of("other", 10));
   await show("/everything");
   await find();
-  expect(screen.getByText("New")).toBeTruthy();
+  expect(screen.getByText("Unseen", { selector: ".spoken" })).toBeTruthy();
   await follow(/Roof quote/);
   expect(open()).toEqual([false, true, true]);
-  expect(world.changes).toEqual([expect.objectContaining({ id: "roof", read: true })]);
+  expect(world.changes).toEqual([expect.objectContaining({ id: "roof", seen: true })]);
   await leave();
-  expect(screen.queryByText("New")).toBeNull();
+  expect(screen.queryByText("Unseen", { selector: ".spoken" })).toBeNull();
   expect(searches()).toBe(1);
 });
 
-test("a suspect message that fits best is still behind its warning, and stays unread", async () => {
+test("a suspect message that fits best is still behind its warning, and stays unseen", async () => {
   world.finds.set("home", {
     results: [result(roof, { messages: ["best"] })],
     searchedByMeaning: true,
   });
-  reads(roof, of("newest", 30), of("best", 20, { suspect: true, read: false }));
+  reads(roof, of("newest", 30), of("best", 20, { suspect: true, seen: false }));
   await show("/everything");
   await find();
   await follow(/Roof quote/);

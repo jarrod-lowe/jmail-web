@@ -108,12 +108,12 @@ test("someone logs in, and reads and moves an email", async ({ page, login, prob
   const words = page.getByTitle(/^Message from /).contentFrame();
   await expect(words.getByText(TEXT)).toBeVisible();
 
-  // Opening it has marked it read, or is about to. The app sends the changes to a thread in order, so this comes last.
-  const unread = changed(page, '"read":false');
+  // Opening it has marked it seen, or is about to. The app sends the changes to a thread in order, so this comes last.
+  const unseen = changed(page, '"seen":false');
   // The first is that of the thread. The email has one too.
-  await page.getByRole("button", { name: "Mark unread" }).first().click();
-  await unread;
-  await expect(email.getByText("New", { exact: true })).toBeVisible();
+  await page.getByRole("button", { name: "Mark unseen" }).first().click();
+  await unseen;
+  await expect(email.getByText("Unseen", { exact: true })).toBeVisible();
 
   const isAtDesk = await email.getByText("In Desk", { exact: true }).isVisible();
   const [name, place] = isAtDesk ? ["Think", "think"] : ["Desk", "desk"];
@@ -125,7 +125,7 @@ test("someone logs in, and reads and moves an email", async ({ page, login, prob
   // From the start, so that this is what core has, and not what the app remembers.
   await page.goto(`/waiting/${place}`);
   await expect(emailIn(page)).toHaveCount(1);
-  await expect(emailIn(page).getByText("New", { exact: true })).toBeVisible();
+  await expect(emailIn(page).getByText("Unseen", { exact: true })).toBeVisible();
 
   expect(await problems()).toEqual([]);
 

@@ -91,7 +91,7 @@ function Mail({
 }) {
   const [leftOf] = useState(keepLeft);
   const [notices, setNotices] = useState<HTMLElement | null>(null);
-  const { accounts, thread, rules, list, places, done, refreshing, opened, unread, onLabels } =
+  const { accounts, thread, rules, list, places, done, refreshing, opened, unseen, onLabels } =
     screen;
   const { id: listId } = list;
   /** Each search is a list of its own, which starts from its top. */
@@ -204,7 +204,7 @@ function Mail({
           list={list}
           name={listName(list, all)}
           now={opened}
-          unread={unread}
+          unseen={unseen}
           labels={ofThread?.labels ?? []}
           rules={ofThread?.rules ?? { state: "loading" }}
           day={opened && dayOn([opened], ofThread?.zone, screen.now)}
@@ -217,11 +217,11 @@ function Mail({
           onAgain={() => void session.again()}
           onBody={session.body}
           onLinks={session.links}
-          onSaw={session.saw}
+          onInSight={session.cameInSight}
           onOlder={() => void session.olderMessages()}
           onTrust={session.trust}
-          onUnread={() => void session.markUnread()}
-          onMark={(message, read) => void session.mark(message, read)}
+          onUnseen={() => void session.markUnseen()}
+          onMark={(message, seen) => void session.mark(message, seen)}
           onMove={(place) => {
             if (place === DAY.id) {
               setDialog({ what: "day", account: thread.account, on: page });
@@ -303,7 +303,7 @@ function Mail({
         />
       )}
       {/* It is always there, as a screen reader says only what changes in it. */}
-      <output className="unseen">
+      <output className="spoken">
         {refreshing ? "Refreshing…" : done && <Says told={done} />}
       </output>
       {/* An open thread puts a notice of its own here, so that none lies over another. */}
@@ -342,7 +342,7 @@ function Mail({
           session={session}
           notices={
             <>
-              <output className="unseen">{done && <Says told={done} />}</output>
+              <output className="spoken">{done && <Says told={done} />}</output>
               <div className="moved">{notes}</div>
             </>
           }

@@ -48,8 +48,8 @@ const after = (what: () => unknown) =>
 
 /** Core has these in Sweep, the newest first, and the others elsewhere. All are of the account "home". */
 async function open(sweep: Thread[], elsewhere: Thread[] = [], path = "/"): Promise<void> {
-  const unread = sweep.filter((one) => one.unread).length;
-  world.accounts = [account({ id: "home", name: "Home", threads: sweep, unread })];
+  const unseen = sweep.filter((one) => !one.seen).length;
+  world.accounts = [account({ id: "home", name: "Home", threads: sweep, unseen })];
   world.elsewhere.set("home", elsewhere);
   for (const one of [...sweep, ...elsewhere]) {
     world.reads.set(one.id, { thread: one, messages: [message()], more: false });
@@ -64,9 +64,9 @@ async function open(sweep: Thread[], elsewhere: Thread[] = [], path = "/"): Prom
 }
 
 const bike = (more: Partial<Thread> = {}) =>
-  thread({ id: "bike", subject: "Bike", lastAt: at(9), arrived: 9, unread: true, ...more });
+  thread({ id: "bike", subject: "Bike", lastAt: at(9), arrived: 9, seen: false, ...more });
 const bill = (more: Partial<Thread> = {}) =>
-  thread({ id: "bill", subject: "Bill", lastAt: at(8), arrived: 8, unread: true, ...more });
+  thread({ id: "bill", subject: "Bill", lastAt: at(8), arrived: 8, seen: false, ...more });
 const tent = (more: Partial<Thread> = {}) =>
   thread({ id: "tent", subject: "Tent", lastAt: at(7), arrived: 7, ...more });
 const claim = (more: Partial<Thread> = {}) =>
@@ -128,21 +128,21 @@ const pageOf = (...threads: Thread[]) => ({ threads, more: false });
 const tabs = () => within(screen.getByRole("navigation", { name: "Lists" })).getAllByRole("link");
 const names = (links: HTMLElement[]) => links.map((one) => one.textContent);
 const numbers = () => names(tabs()).slice(0, 3);
-/** The numbers in the tabs that say that some are unread. */
+/** The numbers in the tabs that say that some are unseen. */
 const coloured = () => [...document.querySelectorAll(".tabs .some")].map((one) => one.textContent);
 
 test("the tabs say how many threads they have, but for Everything", async () => {
   await open(
     [bike(), bill(), tent()],
-    [claim({ unread: true }), claim({ id: "b", place: "think" }), tent({ id: "c", place: "now" })],
+    [claim({ seen: false }), claim({ id: "b", place: "think" }), tent({ id: "c", place: "now" })],
   );
   expect(names(tabs())).toEqual([
-    "Sweep 3 conversations, 2 unread",
+    "Sweep 3 conversations, 2 unseen",
     "Now 1 conversation",
-    "Waiting 2 conversations, 1 unread",
+    "Waiting 2 conversations, 1 unseen",
     "Everything",
   ]);
-  expect(coloured()).toEqual(["3 conversations, 2 unread", "2 conversations, 1 unread"]);
+  expect(coloured()).toEqual(["3 conversations, 2 unseen", "2 conversations, 1 unseen"]);
   expect(tabs().map((one) => one.getAttribute("aria-current"))).toEqual(["page", null, null, null]);
   expect(document.body.textContent).not.toContain("Inbox");
 });
@@ -161,7 +161,7 @@ test("a tab counts all the accounts, and each part of it is counted by itself", 
   world.elsewhere.set("club", [claim({ id: "roster" }), claim({ id: "b", place: "listen" })]);
   await press("Refresh");
   expect(names(tabs()).slice(0, 3)).toEqual([
-    "Sweep 5 conversations, 1 unread",
+    "Sweep 5 conversations, 1 unseen",
     "Now",
     "Waiting 3 conversations",
   ]);
@@ -172,21 +172,21 @@ test("a tab counts all the accounts, and each part of it is counted by itself", 
     "Club 1 conversation",
   ]);
   await follow("Everything");
-  expect(parts()).toEqual(["All", "Unread 1 conversation", "Flagged", "Archive", "Trash", "Spam"]);
+  expect(parts()).toEqual(["All", "Unseen 1 conversation", "Flagged", "Archive", "Trash", "Spam"]);
 });
 
-test("a move and a read mark change every count at once, and core's answer leaves them right", async () => {
+test("a move and a seen mark change every count at once, and core's answer leaves them right", async () => {
   await open([bike(), bill()], [claim()]);
   const answer = later(MODIFY, now(bill({ place: "desk" })));
   await move("Bill", "Desk");
-  const moved = ["Sweep 1 conversation, 1 unread", "Now", "Waiting 2 conversations, 1 unread"];
+  const moved = ["Sweep 1 conversation, 1 unseen", "Now", "Waiting 2 conversations, 1 unseen"];
   expect(numbers()).toEqual(moved);
   await answer();
   expect(numbers()).toEqual(moved);
   await follow(/Bike/);
-  expect(numbers()).toEqual(["Sweep 1 conversation", "Now", "Waiting 2 conversations, 1 unread"]);
+  expect(numbers()).toEqual(["Sweep 1 conversation", "Now", "Waiting 2 conversations, 1 unseen"]);
   await press("Now");
-  const last = ["Sweep", "Now 1 conversation", "Waiting 2 conversations, 1 unread"];
+  const last = ["Sweep", "Now 1 conversation", "Waiting 2 conversations, 1 unseen"];
   expect(numbers()).toEqual(last);
 });
 
@@ -195,7 +195,7 @@ test.each([
   ["/now", "Now", []],
   ["/waiting/desk", "Desk", ["Claim"]],
   ["/everything", "Everything", ["Bike", "Claim"]],
-  ["/everything/unread", "Unread", ["Bike"]],
+  ["/everything/unseen", "Unseen", ["Bike"]],
   ["/everything/archive", "Archive", []],
 ])("a page that opens at %s shows %s", async (path, name, subjects) => {
   await open([bike()], [claim()], path);
@@ -259,10 +259,10 @@ test("Refresh, coming back and a message get the list that shows, and Sweep's co
   await pass(2_000);
   await after(tab.comeBack);
   await pass(2_000);
-  world.accounts = [account({ id: "home", threads: [bike(), bill()], unread: 2 })];
+  world.accounts = [account({ id: "home", threads: [bike(), bill()], unseen: 2 })];
   await after(() => world.live.publish("/madeup-live/changes/home", "{}"));
   expect([startups(), asked("desk")]).toEqual([5, 5]);
-  expect(count()).toBe("Sweep 2 conversations, 2 unread");
+  expect(count()).toBe("Sweep 2 conversations, 2 unseen");
 });
 
 test("a list that can't be got says so, and keeps what there was", async () => {
@@ -286,7 +286,7 @@ test("a move shows at once, says where, and leaves the count right", async () =>
   await move("Bill", "Desk");
   expect([cards(), count(), line(), focused()]).toEqual([
     ["Bike", "Tent"],
-    "Sweep 2 conversations, 1 unread",
+    "Sweep 2 conversations, 1 unseen",
     "Moved to Desk: Bill",
     "Tent",
   ]);
@@ -294,7 +294,7 @@ test("a move shows at once, says where, and leaves the count right", async () =>
   await answer();
   expect([cards(), count(), line(), focused()]).toEqual([
     ["Bike", "Tent"],
-    "Sweep 2 conversations, 1 unread",
+    "Sweep 2 conversations, 1 unseen",
     "Moved to Desk: Bill",
     "Tent",
   ]);
@@ -327,7 +327,7 @@ test("Undo is a move back, with what core last said of the thread", async () => 
   await press("Undo");
   expect(world.changes.at(-1)).toEqual({ id: "bill", place: "inbox", arrived: 8 });
   expect(cards()).toEqual(["Bike", "Bill"]);
-  expect(count()).toBe("Sweep 2 conversations, 2 unread");
+  expect(count()).toBe("Sweep 2 conversations, 2 unseen");
   expect(line()).toBe("Moved back to Sweep: Bill");
   expect(focused()).toBe("Bill");
   expect(screen.queryByRole("button", { name: "Undo" })).toBeNull();
@@ -348,31 +348,31 @@ test("Undo before core has answered waits for that, and shows at once", async ()
   expect(cards()).toEqual(["Bike", "Bill"]);
 });
 
-test("Undo marks unread again what a rule of core's marked read at the move", async () => {
-  world.archivedIsRead = true;
+test("Undo marks unseen again what a rule of core's marked seen at the move", async () => {
+  world.archivedIsSeen = true;
   await open([bike(), tent()]);
   await move("Bike", "Archive");
   await press("Undo");
-  expect(world.changes.at(-1)).toEqual({ id: "bike", place: "inbox", read: false, arrived: 9 });
-  expect(count()).toBe("Sweep 2 conversations, 1 unread");
+  expect(world.changes.at(-1)).toEqual({ id: "bike", place: "inbox", seen: false, arrived: 9 });
+  expect(count()).toBe("Sweep 2 conversations, 1 unseen");
   expect(line()).toBe("Moved back to Sweep: Bike");
   await move("Tent", "Archive");
   await press("Undo");
   expect(world.changes.at(-1)).toEqual({ id: "tent", place: "inbox", arrived: 7 });
 });
 
-test("Undo before core has said that it marked the thread read still marks it unread", async () => {
+test("Undo before core has said that it marked the thread seen still marks it unseen", async () => {
   await open([bike(), bill()]);
-  const answer = later(MODIFY, now(bill({ place: "archive", unread: false })));
+  const answer = later(MODIFY, now(bill({ place: "archive", seen: true })));
   await move("Bill", "Archive");
   await press("Undo");
-  expect(count()).toBe("Sweep 2 conversations, 2 unread");
+  expect(count()).toBe("Sweep 2 conversations, 2 unseen");
   const undone = later(MODIFY, now(bill()));
   await answer();
-  expect(world.changes.at(-1)).toEqual({ id: "bill", place: "inbox", read: false, arrived: 8 });
-  expect(count()).toBe("Sweep 2 conversations, 2 unread");
+  expect(world.changes.at(-1)).toEqual({ id: "bill", place: "inbox", seen: false, arrived: 8 });
+  expect(count()).toBe("Sweep 2 conversations, 2 unseen");
   await undone();
-  expect(count()).toBe("Sweep 2 conversations, 2 unread");
+  expect(count()).toBe("Sweep 2 conversations, 2 unseen");
 });
 
 test("Undo of a move that core refused sends nothing, and says why", async () => {
@@ -422,7 +422,7 @@ test.each<[string, () => Response, string]>([
   await move("Bill", "Desk");
   expect([cards(), count(), alert(), line()]).toEqual([
     ["Bill", "Tent"],
-    "Sweep 2 conversations, 1 unread",
+    "Sweep 2 conversations, 1 unseen",
     why,
     undefined,
   ]);
@@ -461,8 +461,8 @@ test("the line says where core put it, if that isn't where it was to go", async 
 
 /** What core has from now on, as after a change that it hasn't answered yet. */
 function coreHas(sweep: Thread[], elsewhere: Thread[]): void {
-  const unread = sweep.filter((one) => one.unread).length;
-  world.accounts = [account({ id: "home", name: "Home", threads: sweep, unread })];
+  const unseen = sweep.filter((one) => !one.seen).length;
+  world.accounts = [account({ id: "home", name: "Home", threads: sweep, unseen })];
   world.elsewhere.set("home", elsewhere);
 }
 
@@ -481,14 +481,14 @@ test.each<[string, Thread[], Thread[], () => Promise<void>, Thread, string[]]>([
     [],
     () => move("Bike", "Now"),
     bike({ place: "now" }),
-    ["Sweep 1 conversation", "Now 1 conversation, 1 unread", "Waiting"],
+    ["Sweep 1 conversation", "Now 1 conversation, 1 unseen", "Waiting"],
   ],
   [
-    "a read mark",
+    "a seen mark",
     [bike(), tent()],
     [],
     () => follow(/Bike/),
-    bike({ unread: false }),
+    bike({ seen: true }),
     ["Sweep 2 conversations", "Now", "Waiting"],
   ],
 ])(
@@ -524,7 +524,7 @@ test("the counts are right through quick moves, whichever of them a refresh has"
   const first = later(MODIFY, now(bike({ place: "desk" })));
   await move("Bike", "Desk");
   await move("Bike", "Now");
-  const expected = ["Sweep 1 conversation", "Now 1 conversation, 1 unread", "Waiting"];
+  const expected = ["Sweep 1 conversation", "Now 1 conversation, 1 unseen", "Waiting"];
   coreHas([tent()], [bike({ place: "desk" })]);
   await press("Refresh");
   expect(numbers()).toEqual(expected);
@@ -546,35 +546,35 @@ test("a move that core refuses leaves the counts as they were, after a refresh m
   const answer = later(MODIFY, now(bike(), "conflict"));
   await move("Bike", "Now");
   await press("Refresh");
-  expect(numbers()).toEqual(["Sweep 1 conversation", "Now 1 conversation, 1 unread", "Waiting"]);
+  expect(numbers()).toEqual(["Sweep 1 conversation", "Now 1 conversation, 1 unseen", "Waiting"]);
   await answer();
-  expect(numbers()).toEqual(["Sweep 2 conversations, 1 unread", "Now", "Waiting"]);
+  expect(numbers()).toEqual(["Sweep 2 conversations, 1 unseen", "Now", "Waiting"]);
 });
 
 test("a thread that is newer than the counts is counted as it was in them", async () => {
-  await open([bike({ unread: false }), bill()]);
+  await open([bike({ seen: true }), bill()]);
   const newer = bike({ lastAt: at(12), arrived: 12 });
   world.reads.set("bike", { thread: newer, messages: [message()], more: false });
-  world.next.set(MODIFY, () => Response.json(now({ ...newer, unread: false })));
+  world.next.set(MODIFY, () => Response.json(now({ ...newer, seen: true })));
   await follow(/Bike/);
-  expect(numbers()[0]).toBe("Sweep 2 conversations, 1 unread");
+  expect(numbers()[0]).toBe("Sweep 2 conversations, 1 unseen");
 });
 
 test("a thread that the counts came without has them asked for again", async () => {
   await open(
     [],
-    [claim(), claim({ id: "roster", subject: "Roster", unread: true })],
+    [claim(), claim({ id: "roster", subject: "Roster", seen: false })],
     "/waiting/desk",
   );
-  const newer = claim({ lastAt: at(12), arrived: 12, unread: true });
+  const newer = claim({ lastAt: at(12), arrived: 12, seen: false });
   world.reads.set("claim", { thread: newer, messages: [message()], more: false });
-  world.next.set(MODIFY, () => Response.json(now({ ...newer, unread: false })));
+  world.next.set(MODIFY, () => Response.json(now({ ...newer, seen: true })));
   const before = startups();
   await follow(/Claim/);
   await pass(2_000);
   await after(() => undefined);
   expect(startups()).toBe(before + 1);
-  expect(numbers()).toEqual(["Sweep", "Now", "Waiting 2 conversations, 1 unread"]);
+  expect(numbers()).toEqual(["Sweep", "Now", "Waiting 2 conversations, 1 unseen"]);
 });
 
 test("a refresh that a move began and ended in is asked for once more", async () => {
@@ -582,7 +582,7 @@ test("a refresh that a move began and ended in is asked for once more", async ()
   const answer = later("/v1/startup", { accounts: world.accounts, places });
   await press("Refresh");
   await move("Bike", "Now");
-  const expected = ["Sweep 1 conversation", "Now 1 conversation, 1 unread", "Waiting"];
+  const expected = ["Sweep 1 conversation", "Now 1 conversation, 1 unseen", "Waiting"];
   await pass(2_000);
   const before = startups();
   await answer();
@@ -663,7 +663,7 @@ test("an older answer for a list doesn't take the place of a newer one", async (
 });
 
 test("a move from an open thread returns to the list that it is from", async () => {
-  await open([], [claim(), bill({ place: "desk", unread: false })], "/waiting/desk");
+  await open([], [claim(), bill({ place: "desk", seen: true })], "/waiting/desk");
   await follow(/Bill/);
   const back = within(screen.getByRole("main")).getByRole("link", { name: "Desk" });
   expect(back.getAttribute("href")).toBe("/waiting/desk");
@@ -679,10 +679,10 @@ test("a move from an open thread returns to the list that it is from", async () 
 
 test("a move from an open thread goes after its mark, with only the messages that the user saw", async () => {
   await open([bill(), tent()]);
-  const marked = later(MODIFY, now(bill({ unread: true, lastAt: at(20), arrived: 20 })));
+  const marked = later(MODIFY, now(bill({ seen: false, lastAt: at(20), arrived: 20 })));
   await follow(/Bill/);
   await press("Trash");
-  expect(world.changes).toEqual([{ id: "bill", read: true, arrived: 8 }]);
+  expect(world.changes).toEqual([{ id: "bill", seen: true, arrived: 8 }]);
   expect([cards(), count(), line()]).toEqual([
     ["Tent"],
     "Sweep 1 conversation",
@@ -702,8 +702,8 @@ test("a thread that opens at its own address goes back to Sweep after a move", a
 });
 
 test("a thread that is opened again shows the place that it was moved to", async () => {
-  await open([bill({ unread: false })]);
-  const slow = later(MODIFY, now(bill({ unread: false, place: "desk" })));
+  await open([bill({ seen: true })]);
+  const slow = later(MODIFY, now(bill({ seen: true, place: "desk" })));
   await move("Bill", "Desk");
   await follow("Waiting");
   await follow("Desk");
@@ -714,7 +714,7 @@ test("a thread that is opened again shows the place that it was moved to", async
 });
 
 test("the line of a thread's move stays while another is open, and Undo leaves that one open", async () => {
-  await open([bike({ unread: false }), bill()]);
+  await open([bike({ seen: true }), bill()]);
   await move("Bill", "Desk");
   await follow(/Bike/);
   expect(line()).toBe("Moved to Desk: Bill");
@@ -796,10 +796,10 @@ test("each account has its own threads in each list, and a move is of that accou
 });
 
 test("Refresh in an open thread gets it again", async () => {
-  await open([bill({ unread: false })]);
+  await open([bill({ seen: true })]);
   await follow(/Bill/);
   world.reads.set("bill", {
-    thread: bill({ unread: false, subject: "Bill, corrected" }),
+    thread: bill({ seen: true, subject: "Bill, corrected" }),
     messages: [message()],
     more: false,
   });

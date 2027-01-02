@@ -29,11 +29,11 @@ const HEADERS = {
 };
 
 const listed = (id, subject, more = {}) => ({
-  id, rev: "R", subject, preview: "", unread: false, lastAt: "2026-12-30T00:15:00Z", count: 1, arrived: 1, types: [], place: "inbox", labels: [],
+  id, rev: "R", subject, preview: "", seen: true, lastAt: "2026-12-30T00:15:00Z", count: 1, arrived: 1, types: [], place: "inbox", labels: [],
   people: [{ kind: "email", value: "someone@example.com", name: "Someone" }], ...more,
 });
 const message = (id, body, more = {}) => ({
-  id, type: "email", direction: "in", sortAt: "2026-12-30T00:15:00Z", title: "", read: true, senderVerified: "yes",
+  id, type: "email", direction: "in", sortAt: "2026-12-30T00:15:00Z", title: "", seen: true, senderVerified: "yes",
   participants: [
     { role: "from", kind: "email", value: "someone@example.com", name: "Someone" },
     { role: "to", kind: "email", value: "sam@example.com" },
@@ -44,7 +44,7 @@ const message = (id, body, more = {}) => ({
 
 const places = ["inbox", "now", "archive", "trash", "spam"].map((id) => ({ id, canMoveTo: true }));
 const account = (threads = [], more = false) => ({
-  id: "home", name: "Home", language: "en", timeZone: "Pacific/Auckland", dayStartsAt: 7, counts: [{ list: "inbox", total: threads.length, unread: 0 }], inbox: { threads, more }, labels: [],
+  id: "home", name: "Home", language: "en", timeZone: "Pacific/Auckland", dayStartsAt: 7, counts: [{ list: "inbox", total: threads.length, unseen: 0 }], inbox: { threads, more }, labels: [],
   liveChannel: "/madeup-live/changes/home",
 });
 

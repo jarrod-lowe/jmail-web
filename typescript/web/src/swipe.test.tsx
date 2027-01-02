@@ -15,7 +15,7 @@ const many = {
   moveAll: async () => undefined,
   putOffAll: async () => undefined,
   flagAll: async () => undefined,
-  readAll: async () => undefined,
+  markAll: async () => undefined,
   labelAll: async () => undefined,
   tell: () => undefined,
 };
@@ -232,7 +232,7 @@ test("a list that comes again under the finger changes nothing", () => {
   const { rerender } = show();
   finger("pointerDown", link("A"), [500, 100]);
   finger("pointerMove", link("A"), [400, 100]);
-  rerender(page([thread({ id: "c", subject: "C" }), B, { ...A, unread: true }]));
+  rerender(page([thread({ id: "c", subject: "C" }), B, { ...A, seen: false }]));
   expect([rowOf("A").className, shown("A")]).toEqual(["row sliding", "100px"]);
   finger("pointerMove", link("A"), [300, 100]);
   expect(shown("A")).toBe("200px");

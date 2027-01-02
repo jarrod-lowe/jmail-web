@@ -5,19 +5,19 @@ import { belongs, type Count, DAY } from "./lists";
 /** What can be changed of a thread. The labels are by their IDs, and the flag is one of them. */
 export type What = Pick<
   ThreadChange,
-  "read" | "place" | "putOn" | "takeOff" | "timer" | "clearTimer"
+  "seen" | "place" | "putOn" | "takeOff" | "timer" | "clearTimer"
 > & {
-  /** With `read`, that this is only for some messages, by their IDs, and whether the thread is unread then. */
-  only?: { messages: string[]; unread: boolean };
+  /** With `seen`, that this is only for some messages, by their IDs, and whether the thread is unseen then. */
+  only?: { messages: string[]; unseen: boolean };
 };
 
 /**
- * Whether a message that came in is read, as core said. `asked` is when it was asked, by the count of `openChanges`.
+ * Whether a message that came in is seen, as core said. `asked` is when it was asked, by the count of `openChanges`.
  * `arrived` is that of the thread when core first gave the message, so it had come in by then.
  */
 export interface Mark {
   id: string;
-  read: boolean;
+  seen: boolean;
   asked: number;
   arrived: number;
 }
@@ -66,8 +66,8 @@ export interface Changes {
   answered: (at: ThreadAddress) => Thread | undefined;
   /** A thread that was asked for at `asked`, with what has become of it since. */
   thread: (at: ThreadAddress, thread: Thread, asked: number) => Thread;
-  /** Which messages of a thread are unread, by their IDs. The newest is first. */
-  unread: (at: ThreadAddress, came: Mark[]) => Set<string>;
+  /** Which messages of a thread are unseen, by their IDs. The newest is first. */
+  unseen: (at: ThreadAddress, came: Mark[]) => Set<string>;
   /** A list with the threads that are in it now. */
   list: (account: string, list: string, page: Page) => { threads: Thread[]; more: boolean };
   /**
@@ -100,23 +100,23 @@ export function openChanges(): Changes {
     return waiting.filter(isAt(at)).reduce((now, { what }) => changed(now, what), base);
   }
 
-  function unread(at: ThreadAddress, came: Mark[]): Set<string> {
+  function unseen(at: ThreadAddress, came: Mark[]): Set<string> {
     const [latest] = came;
-    const isFor = ({ read, only }: What, was: Thread, mark: Mark) =>
+    const isFor = ({ seen, only }: What, was: Thread, mark: Mark) =>
       only
         ? only.messages.includes(mark.id)
-        : read === true
+        : seen === true
           ? mark.arrived <= was.arrived
-          : read === false && mark === latest;
-    const isUnread = (mark: Mark) => {
+          : seen === false && mark === latest;
+    const isUnseen = (mark: Mark) => {
       const since = [
         ...answers.filter(({ when }) => when > mark.asked),
         ...waiting.map((one) => ({ ...one, was: one.shown })),
       ];
       const last = since.filter(isAt(at)).findLast(({ what, was }) => isFor(what, was, mark));
-      return !(last?.what.read ?? mark.read);
+      return !(last?.what.seen ?? mark.seen);
     };
-    return new Set(came.filter(isUnread).map(({ id }) => id));
+    return new Set(came.filter(isUnseen).map(({ id }) => id));
   }
 
   /** The threads that changed after the page was asked for, or are changing, and aren't on it, as they are now. */
@@ -174,7 +174,7 @@ export function openChanges(): Changes {
     before: (at) => waiting.findLast(isAt(at)),
     answered: (at) => answers.findLast(isAt(at))?.thread,
     thread,
-    unread,
+    unseen,
     list: (account, list, page) => {
       const came = others(account, page).filter((one) => !isTooOld(one, page));
       return {
@@ -195,7 +195,7 @@ export function openChanges(): Changes {
           add(sum, was, -1);
           add(sum, is, 1);
         }
-        return { ...sum, total: Math.max(0, sum.total), unread: Math.max(0, sum.unread) };
+        return { ...sum, total: Math.max(0, sum.total), unseen: Math.max(0, sum.unseen) };
       });
     },
     guessed: (account, { threads, asked }) =>
@@ -233,24 +233,24 @@ export function opposite({ putOn = [], takeOff = [] }: What): What {
 }
 
 /**
- * What takes a change back, whatever it was. A rule may have marked the thread read as it moved, which only core's answer
- * says. Then its newest message is marked unread. Any move clears the thread's timer, so that is set again.
+ * What takes a change back, whatever it was. A rule may have marked the thread seen as it moved, which only core's answer
+ * says. Then its newest message is marked unseen. Any move clears the thread's timer, so that is set again.
  */
 export function reversed({ what, shown, result }: Change): What {
-  const { place, read, timer } = what;
-  const isReadNow = shown.unread && result?.thread?.unread === false;
+  const { place, seen, timer } = what;
+  const isSeenNow = !shown.seen && result?.thread?.seen === true;
   // Core takes no move to `day` without a timer, also if the thread is there.
   const isOnlyTimer = place === shown.place && timer !== undefined && !shown.timer;
   return {
     ...opposite(what),
     ...(place !== undefined && {
       ...(!isOnlyTimer && { place: shown.place }),
-      ...(isReadNow && { read: false }),
+      ...(isSeenNow && { seen: false }),
     }),
     ...(isOnlyTimer && { clearTimer: true }),
     ...(place !== undefined &&
       shown.timer && { timer: { at: shown.timer.at, values: shown.timer.values } }),
-    ...(read !== undefined && { read: !read }),
+    ...(seen !== undefined && { seen: !seen }),
   };
 }
 
@@ -271,7 +271,7 @@ export const isSameTimer = (one: Thread["timer"], other: Thread["timer"]) =>
 
 /** Whether core did what was asked. Its rules may have done something else, or nothing. */
 export function isAsAsked({ what, result }: Change): boolean {
-  const { place, read, putOn = [], takeOff = [], timer, clearTimer } = what;
+  const { place, seen, putOn = [], takeOff = [], timer, clearTimer } = what;
   const now = result?.thread;
   if (!now || result?.problem !== undefined) {
     return false;
@@ -279,7 +279,7 @@ export function isAsAsked({ what, result }: Change): boolean {
   const has = new Set(now.labels.map(({ id }) => id));
   return (
     (place === undefined || now.place === place) &&
-    (read === undefined || now.unread === !read) &&
+    (seen === undefined || now.seen === seen) &&
     (timer === undefined || isSameTime(now.timer, timer)) &&
     (!clearTimer || now.timer === undefined) &&
     putOn.every((id) => has.has(id)) &&
@@ -298,7 +298,7 @@ export function isUnmoved(change: Change): boolean {
 }
 
 function changed(thread: Thread, what: What): Thread {
-  const { read, only, place, putOn = [], takeOff = [], timer, clearTimer } = what;
+  const { seen, only, place, putOn = [], takeOff = [], timer, clearTimer } = what;
   const { timer: had, ...rest } = thread;
   const isMoved = place !== undefined && place !== thread.place;
   const isCleared = clearTimer || isMoved;
@@ -311,7 +311,7 @@ function changed(thread: Thread, what: What): Thread {
   return {
     ...rest,
     ...(now && { timer: now }),
-    unread: only?.unread ?? (read === undefined ? thread.unread : !read),
+    seen: only ? !only.unseen : (seen ?? thread.seen),
     place: place ?? thread.place,
     // Nothing shows when it was put on, and core's answer says it.
     labels: [...kept, ...more.map((id) => ({ id, by: "you", at: thread.lastAt }))],
@@ -326,7 +326,7 @@ function newest(given: Thread, answer: Thread): Thread {
 function add(count: Count, thread: Thread, step: 1 | -1): void {
   if (belongs(thread, count.list)) {
     count.total += step;
-    count.unread += thread.unread ? step : 0;
+    count.unseen += thread.seen ? 0 : step;
   }
 }
 

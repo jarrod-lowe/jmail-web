@@ -388,7 +388,7 @@ export function RulesPage({
           ),
         )}
         {/* It is always there, as a screen reader says only what changes in it. */}
-        <output className="unseen">{said}</output>
+        <output className="spoken">{said}</output>
         <Settle within={main} next={next} onSettled={() => setNext(undefined)} />
       </main>
     </Smooth>

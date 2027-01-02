@@ -1,7 +1,7 @@
 # Architecture
 
 How the web app is built, delivered and connected to `jmail-core`. **Agreed with the owner on 2026-12-30.** Only
-the login, the lists, live updates, reading a thread with its pictures and files, marking it or one message read or unread,
+the login, the lists, live updates, reading a thread with its pictures and files, marking it or one message seen or unseen,
 moving it, its labels and flag, the page of the rules, and searching by text are built. **[The first version](PLAN.md) has only
 part of it:** no local store, sync, service worker or offline use. Which domain names to use is still open, and until then
 the app is at the address that AWS gives it.
@@ -83,10 +83,12 @@ on core's API, which needs no login. `web` is this client's name there. Any othe
   new is added](#a-thread-that-is-open). This supersedes "it is fetched once, when it opens" (the owner, 2026-12-31).
 - **A change to a thread shows at once, and then as core answers it.** If core refuses or can't be reached, the thread goes
   back to how it was. Until there is a [queue that is kept](#offline), a change is tried twice and not saved.
-- **Changes to one thread go to core in order,** each after the answer to the one before. That includes read marks on its
+- **Changes to one thread go to core in order,** each after the answer to the one before. That includes marks on its
   messages.
-- **Whether a message is read is worked out in the same way,** from what core gave last and the changes since. The app doesn't
-  know the unread messages on older pages that it hasn't fetched, so there core's answer says whether the thread is unread.
+- **Whether a message is seen is worked out in the same way,** from what core gave last and the changes since. The app doesn't
+  know the unseen messages on older pages that it hasn't fetched, so there core's answer says whether the thread is unseen.
+- **"Seen" is core's mark, and "in sight" is what the browser says is on the screen** (`inSight` in the code). The first follows
+  from the second, but for a suspect message, and for one that the user marked by hand.
 - **One request can change many threads** of an account, and core answers for each of them. `changeThreads` in
   `src/session.ts` is the only way to change any.
 - **Core saves many threads in several steps,** so a call that failed may have changed some. The app sends it up to three times
@@ -312,20 +314,20 @@ exactly 1.3.0. Its code is in Cloudflare's PartyKit repository, npm lists one pu
 - **The thread's place follows,** so one that was moved on another device stays open, with "Here" at its new place.
 - **If it can't be fetched, it stays as it is,** and nothing says so. If core says that it isn't there any more, the page
   says that in place of the mail.
-- **A new message counts as seen once its first line has been in sight,** above the row of places, in a tab that somebody can
-  see. Until then a move or a read mark says to core that the user hasn't seen it. So core can keep the thread from
+- **A new message counts once its first line has been in sight,** above the row of places, in a tab that somebody can
+  see. Until then a move or a mark says to core that the user doesn't know of it. So core can keep the thread from
   going to Archive with it.
 - **Until then a button says "New message below",** or how many there are (the owner, 2026-12-31). It lies over the mail, above
   the row of places and any other notice, so nothing moves when it comes or goes. It counts the user's own messages from
   elsewhere too, and doesn't say who a message is from, as that may be forged. Pressing it goes to the first one that
   hasn't been in sight, and so does the focus.
-- **Once it has been in sight, that message is marked read, and no other** (the owner, 2026-12-31). So a mark that the user
-  made on another message stays, here or on another device. A [suspect one](PLAN.md#one-message-read-or-unread) waits for the
+- **Once it has been in sight, that message is marked seen, and no other** (the owner, 2026-12-31). So a mark that the user
+  made on another message stays, here or on another device. A [suspect one](PLAN.md#one-message-seen-or-unseen) waits for the
   user. This supersedes "the thread is marked read".
 - **What the user marked by hand the app never marks itself,** until the thread is opened again. That goes for a new message
-  that they marked before it counted as seen, too.
-- **A dot shows which messages are unread,** also if that changed on another device. Core gives the newest 50 again, so the dots
-  of older ones stay as they were. What is unfolded doesn't change with it.
+  that they marked before it had been in sight, too.
+- **The envelope shows which messages are unseen,** also if that changed on another device. Core gives the newest 50 again, so
+  the envelopes of older ones stay as they were. What is unfolded doesn't change with it.
 
 ### The types from core
 
@@ -451,7 +453,7 @@ proves that they do nothing. It also proves what the user sees of pictures and f
 | Lists | Every place, back about three months |
 | Reading | Anything in New or Now, and anything opened recently |
 | Attachments and pictures | Only those already opened |
-| Moving, labelling, marking read | Work at once, and are sent when back online |
+| Moving, labelling, marking seen | Work at once, and are sent when back online |
 | Writing | A reply stays as a draft on the device, and shows "Waiting to send" |
 | Search, rules and settings | Need a connection |
 

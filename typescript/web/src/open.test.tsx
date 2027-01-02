@@ -98,11 +98,11 @@ const saying = (text: string, more: Partial<Message> = {}) =>
 const first = saying("The first");
 const second = saying("The second");
 
-/** What core is asked for when the newest message has been seen. */
-const seen = () => ({
+/** What core is asked for when the newest message has been in sight. */
+const inSight = () => ({
   thread: "kiaora",
   messages: [world.reads.get("kiaora")?.messages[0]?.id],
-  read: true,
+  seen: true,
 });
 
 /** What core has of the thread. The newest is first. */
@@ -111,8 +111,8 @@ function has(messages: Message[], changes: Partial<Thread> = {}, more = false): 
   world.reads.set("kiaora", { thread: now, messages, more });
 }
 const comes = (text = "The third", more: Partial<Message> = {}, changes: Partial<Thread> = {}) =>
-  has([saying(text, { read: false, ...more }), second, first], {
-    unread: true,
+  has([saying(text, { seen: false, ...more }), second, first], {
+    seen: false,
     lastAt: LATER,
     arrived: 2,
     ...changes,
@@ -188,7 +188,7 @@ test("one that is late is added at the bottom too, and one that core left off st
   expect(screen.queryByRole("button", { name: /older/ })).toBeNull();
 });
 
-const at = (minute: number) => ({ sortAt: `2026-12-30T00:${minute}:00Z`, read: false });
+const at = (minute: number) => ({ sortAt: `2026-12-30T00:${minute}:00Z`, seen: false });
 
 test("if more came than core gives at once, those between come too", async () => {
   world.most = 2;
@@ -291,7 +291,7 @@ test("a thread that was moved elsewhere stays open, and says where it is", async
   expect(here()).toContain("Archive");
 });
 
-test("a new message is marked read once the user has scrolled to it", async () => {
+test("a new message is marked seen once the user has scrolled to it", async () => {
   await show();
   comes();
   await says("kiaora");
@@ -301,7 +301,7 @@ test("a new message is marked read once the user has scrolled to it", async () =
   expect(world.marks).toEqual([]);
   await scrollToIt();
   await scrollToIt();
-  expect(world.marks).toEqual([seen()]);
+  expect(world.marks).toEqual([inSight()]);
   await wait(3_000);
   await says("kiaora");
   await scrollToIt();
@@ -309,28 +309,28 @@ test("a new message is marked read once the user has scrolled to it", async () =
   expect(world.changes).toEqual([]);
 });
 
-test("a new message is marked read too, while core hasn't answered an older mark", async () => {
+test("a new message is marked seen too, while core hasn't answered an older mark", async () => {
   let give: (() => void) | undefined;
   const wanted = new Promise<void>((resolve) => {
     give = resolve;
   });
-  const older = thread({ id: "kiaora", unread: false, lastAt: BEFORE });
+  const older = thread({ id: "kiaora", seen: true, lastAt: BEFORE });
   world.next.set("/v1/accounts/madeup1/threads:modify", async () => {
     await wanted;
     return Response.json({ threads: [{ id: "kiaora", thread: older }] });
   });
-  await show([saying("The second", { read: false }), first], { unread: true });
+  await show([saying("The second", { seen: false }), first], { seen: false });
   comes();
   await says("kiaora");
   await scrollToIt();
-  expect(world.changes).toEqual([{ id: "kiaora", read: true, arrived: 1 }]);
+  expect(world.changes).toEqual([{ id: "kiaora", seen: true, arrived: 1 }]);
   expect(world.marks).toEqual([]);
   await after(() => give?.());
-  expect(world.marks).toEqual([seen()]);
+  expect(world.marks).toEqual([inSight()]);
   expect(world.changes).toHaveLength(1);
 });
 
-test("a new message in a tab that nobody sees is seen only once they come back and it is in sight", async () => {
+test("a new message in a tab that nobody sees counts only once they come back and it is in sight", async () => {
   await show();
   const tab = vi.spyOn(document, "visibilityState", "get").mockReturnValue("hidden");
   comes();
@@ -356,7 +356,7 @@ test("a move covers a new message only once the user has scrolled to it", async 
 
 test("a move after that covers it", async () => {
   await show();
-  comes("The third", {}, { unread: false });
+  comes("The third", {}, { seen: true });
   await says("kiaora");
   await scrollToIt();
   await press("Trash");
@@ -373,18 +373,18 @@ test("a suspect one waits for Show it anyway", async () => {
   await says("kiaora");
   expect(world.marks).toEqual([]);
   await press("Show it anyway");
-  expect(world.marks).toEqual([seen()]);
+  expect(world.marks).toEqual([inSight()]);
   expect(world.changes).toEqual([]);
 });
 
 test.each([
-  ["with nothing new", () => has([second, first], { unread: true })],
+  ["with nothing new", () => has([second, first], { seen: false })],
   [
     "with only a new message from the user",
-    () => comes("My answer", { direction: "out", read: true }),
+    () => comes("My answer", { direction: "out", seen: true }),
   ],
-])("a thread that was marked unread elsewhere stays so, %s", async (_name, change) => {
-  await show(undefined, { unread: true });
+])("a thread that was marked unseen elsewhere stays so, %s", async (_name, change) => {
+  await show(undefined, { seen: false });
   expect(world.changes).toHaveLength(1);
   change();
   await says("kiaora");
@@ -401,9 +401,9 @@ const spoken = () => status().textContent;
 /** So many new ones came, each after the others. */
 const come = (many: number) => {
   const came = Array.from({ length: many }, (_, nth) =>
-    saying(`New ${nth + 1}`, { id: `new${nth + 1}`, read: false }),
+    saying(`New ${nth + 1}`, { id: `new${nth + 1}`, seen: false }),
   );
-  has([...came.toReversed(), second, first], { unread: true, lastAt: LATER });
+  has([...came.toReversed(), second, first], { seen: false, lastAt: LATER });
   return says("kiaora");
 };
 /** The user scrolls until the first line of this card is in sight. */
@@ -453,7 +453,7 @@ test("older messages that come above don't count as new, and leave the notice as
   world.most = 2;
   await show(whole.slice(2));
   world.most = 3;
-  has(whole, { unread: true, lastAt: LATER });
+  has(whole, { seen: false, lastAt: LATER });
   await says("kiaora");
   await scrollToCard(2);
   expect([texts().slice(-1), notice()]).toEqual([["At 5"], "New message below"]);
@@ -482,7 +482,7 @@ test("a new message that is in sight as it arrives is never told of", async () =
 
 test("an answer from the user, sent from elsewhere, is told of too", async () => {
   await show();
-  comes("My answer", { direction: "out", read: true });
+  comes("My answer", { direction: "out", seen: true });
   await says("kiaora");
   expect(notice()).toBe("New message below");
 });

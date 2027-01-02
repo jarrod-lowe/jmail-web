@@ -119,7 +119,7 @@ test("it says what is in it: new ones, each name, flags and labels", async () =>
   await open(
     [
       shop(9, from("Books")),
-      shop(8, { ...from("Sale"), unread: true, ...on("flagged") }),
+      shop(8, { ...from("Sale"), seen: false, ...on("flagged") }),
       shop(7, { subject: "", ...on("lb_house") }),
     ],
     "/",
@@ -128,8 +128,8 @@ test("it says what is in it: new ones, each name, flags and labels", async () =>
   const text = opener().textContent;
   expect(text).toMatch(/^Books, Sale/);
   expect(text).toContain("1 flagged");
-  expect(text).toContain("New 3 threads");
-  expect(text).toContain("New: T8");
+  expect(text).toContain("Unseen 3 threads");
+  expect(text).toContain("Unseen: T8");
   expect(text).toContain("(no subject)");
   expect(text).not.toContain("more");
   expect(text).toContain("House");

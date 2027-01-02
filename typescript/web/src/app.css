@@ -126,7 +126,7 @@ nav b {
   line-height: var(--count);
 }
 
-/* Some are unread. */
+/* Some are unseen. */
 nav .some {
   min-width: var(--count);
   padding: 0 var(--space-tiny);
@@ -287,7 +287,7 @@ button {
 }
 
 /* Only for screen readers. */
-.unseen {
+.spoken {
   position: absolute;
   width: 1px;
   height: 1px;
@@ -1331,7 +1331,7 @@ time {
   white-space: nowrap;
 }
 
-.subjects .unread {
+.subjects .unseen {
   color: var(--ink);
   font-weight: var(--weight-strong);
 }
@@ -1782,21 +1782,34 @@ dialog input::placeholder,
   background: var(--quiet-fill);
 }
 
-.unread .names {
+.unseen .names {
   font-weight: var(--weight-strong);
 }
 
-.unread .subject {
+.unseen .subject {
   font-weight: var(--weight-title);
 }
 
-.new {
-  margin-inline-end: var(--space-tiny);
+/* The mark of what is unseen. It is as high as its line of text, so no line moves when it comes or goes. */
+.envelope {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  height: 1lh;
   padding: 0 var(--space-small);
   border-radius: var(--radius-full);
   background: var(--new);
   color: var(--new-ink);
-  font-size: var(--tiny);
+  vertical-align: top;
+}
+
+.subject .envelope {
+  margin-inline-end: var(--space-tiny);
+}
+
+.envelope svg {
+  width: var(--icon-small);
+  height: var(--icon-small);
 }
 
 .messages {
@@ -1936,8 +1949,8 @@ dialog input::placeholder,
   grid-row: 1 / span 2;
 }
 
-/* Its name is stronger than that of one that was read. */
-.message.unread .names {
+/* Its name is stronger than that of one that was seen. */
+.message.unseen .names {
   font-weight: var(--weight-title);
 }
 
@@ -2751,7 +2764,7 @@ dialog input::placeholder,
     padding-inline: var(--space-row);
   }
 
-  /* There are six, and "Unread" is the longest. */
+  /* There are six, and "Unseen" is the longest. */
   .chooser .boxes button {
     font-size: var(--tiny);
   }

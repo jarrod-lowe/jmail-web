@@ -6,7 +6,7 @@ test("the tabs, and what is in them", () => {
     ["Sweep", "inbox"],
     ["Now", "now"],
     ["Waiting", "listen", "desk", "think", "day"],
-    ["Everything", "all", "unread", "flagged", "archive", "trash", "spam"],
+    ["Everything", "all", "unseen", "flagged", "archive", "trash", "spam"],
   ]);
   expect(ROW.map(({ name }) => name)).toEqual([
     "Now",
@@ -39,7 +39,7 @@ test("each list has an address of its own", () => {
 });
 
 test("a place has the app's name for it, or none", () => {
-  const ids = ["inbox", "desk", "trash", "day", "all", "unread", "flagged", "constructor"];
+  const ids = ["inbox", "desk", "trash", "day", "all", "unseen", "flagged", "constructor"];
   expect(ids.map(placeName)).toEqual([
     "Sweep",
     "Desk",
@@ -53,14 +53,14 @@ test("a place has the app's name for it, or none", () => {
 });
 
 test.each([
-  ["inbox", true, ["inbox", "all", "unread"]],
+  ["inbox", true, ["inbox", "all", "unseen"]],
   ["desk", false, ["desk", "all"]],
   ["trash", true, ["trash"]],
   ["spam", true, ["spam"]],
-  ["madeup", true, ["all", "unread"]],
-])("a thread in %s, unread %s, is in %s", (place, unread, lists) => {
+  ["madeup", true, ["all", "unseen"]],
+])("a thread in %s, unseen %s, is in %s", (place, unseen, lists) => {
   const all = TABS.flatMap((tab) => tab.lists).map(({ id }) => id);
-  expect(all.filter((list) => belongs({ place, unread, labels: [] }, list))).toEqual(lists);
+  expect(all.filter((list) => belongs({ place, seen: !unseen, labels: [] }, list))).toEqual(lists);
 });
 
 test.each([
@@ -69,7 +69,7 @@ test.each([
   ["trash", ["trash"]],
   ["spam", ["spam"]],
 ])("a thread in %s with a flag and a label is in %s", (place, lists) => {
-  const one = { place, unread: false, labels: [{ id: place }, { id: "flagged" }, { id: "lb_a" }] };
+  const one = { place, seen: true, labels: [{ id: place }, { id: "flagged" }, { id: "lb_a" }] };
   const all = [...TABS.flatMap((tab) => tab.lists).map(({ id }) => id), "lb_a", "lb_b"];
   expect(all.filter((list) => belongs(one, list))).toEqual(lists);
 });

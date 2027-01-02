@@ -17,7 +17,7 @@ export interface List {
 export interface Count {
   list: string;
   total: number;
-  unread: number;
+  unseen: number;
 }
 
 export interface Tab {
@@ -43,10 +43,10 @@ export const DAY: List = {
   counted: true,
   isLater: true,
 };
-export const UNREAD: List = {
-  id: "unread",
-  name: "Unread",
-  path: "/everything/unread",
+export const UNSEEN: List = {
+  id: "unseen",
+  name: "Unseen",
+  path: "/everything/unseen",
   counted: true,
   icon: "mail",
 };
@@ -67,7 +67,7 @@ export const SEARCH: List = { id: "search", name: "Search", path: "/everything/s
 export const WAITING: Tab = { name: "Waiting", lists: [LISTEN, DESK, THINK, DAY] };
 export const EVERYTHING: Tab = {
   name: "Everything",
-  lists: [ALL, UNREAD, FLAGGED, ARCHIVE, TRASH, SPAM],
+  lists: [ALL, UNSEEN, FLAGGED, ARCHIVE, TRASH, SPAM],
 };
 export const TABS: readonly Tab[] = [
   { name: "Sweep", lists: [SWEEP] },
@@ -93,12 +93,12 @@ export function sumOf(counts: Count[], lists: readonly List[]): Omit<Count, "lis
   const those = counts.filter(({ list }) => ids.has(list));
   const total = those.reduce((sum, one) => sum + one.total, 0);
   return total > 0
-    ? { total, unread: those.reduce((sum, one) => sum + unreadOf(one), 0) }
+    ? { total, unseen: those.reduce((sum, one) => sum + unseenOf(one), 0) }
     : undefined;
 }
 
-/** That all of Unread is unread goes without saying. */
-const unreadOf = ({ list, unread }: Count) => (list === UNREAD.id ? 0 : unread);
+/** That all of Unseen is unseen goes without saying. */
+const unseenOf = ({ list, unseen }: Count) => (list === UNSEEN.id ? 0 : unseen);
 
 /** The list at a path, or nothing if it is any other page. */
 export function listAt(path: unknown): List | undefined {
@@ -132,11 +132,11 @@ export function placeName(place: string): string | undefined {
 
 /** These aren't places, so a thread can be in them as well. Trash and spam are left out of them all. */
 const isWorkedOut = (id: string) =>
-  [ALL, UNREAD, FLAGGED, SEARCH].some((list) => list.id === id) || isOwnLabel(id);
+  [ALL, UNSEEN, FLAGGED, SEARCH].some((list) => list.id === id) || isOwnLabel(id);
 
 /** Whether core would have a thread in a list. */
 export function belongs(
-  { place, unread, labels }: { place: string; unread: boolean; labels: { id: string }[] },
+  { place, seen, labels }: { place: string; seen: boolean; labels: { id: string }[] },
   list: string,
 ): boolean {
   if (!isWorkedOut(list)) {
@@ -145,7 +145,7 @@ export function belongs(
   if (place === TRASH.id || place === SPAM.id) {
     return false;
   }
-  return list === ALL.id || (list === UNREAD.id ? unread : labels.some(({ id }) => id === list));
+  return list === ALL.id || (list === UNSEEN.id ? !seen : labels.some(({ id }) => id === list));
 }
 
 /** Whether a thread in `place` may be among what a search found. Core looks in Trash and Spam only if it is asked to. */
