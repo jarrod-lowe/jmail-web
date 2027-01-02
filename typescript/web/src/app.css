@@ -557,6 +557,17 @@ search {
   height: var(--filter-icon);
 }
 
+/* The star of a flagged thread. On the button's own colour it has that of the words, so that it can be seen. */
+.filters [data-filter="flagged"] svg:first-child {
+  fill: var(--star);
+  stroke: var(--star);
+}
+
+.filters [data-filter="flagged"][aria-pressed="true"] svg:first-child {
+  fill: currentcolor;
+  stroke: currentcolor;
+}
+
 /* What a search says under its cards, and the way on from there. */
 .missing {
   display: grid;
@@ -1440,6 +1451,29 @@ dialog::backdrop {
   align-items: center;
   justify-content: space-between;
   gap: var(--space);
+}
+
+.end > :only-child {
+  margin-inline-start: auto;
+}
+
+/* Only what there is to choose from scrolls, so that the title and "Done" stay in view. */
+.sheet:has(> .list) {
+  display: flex;
+  flex-direction: column;
+  max-height: inherit;
+}
+
+/* The room around it is for the rings of what has the focus, which it would cut off. */
+.list {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-row);
+  min-height: var(--touch);
+  margin: calc(-1 * var(--space-tiny));
+  padding: var(--space-tiny);
+  overflow: auto;
+  overscroll-behavior: contain;
 }
 
 .top h2 {

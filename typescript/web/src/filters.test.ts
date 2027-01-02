@@ -76,16 +76,16 @@ test("the days that the user chose are whole ones, where the device is, and both
 });
 
 test.each([
-  ["", "", false],
-  ["2026-12-31", "2026-12-31", false],
-  ["2026-12-31", "", false],
-  ["2026-12-31", "2026-12-30", true],
-  ["0202-12-31", "", true],
-  ["", "1970-01-01", true],
-  ["", "9999-12-31", true],
-  ["2026-02-30", "", true],
-])("from %s to %s is a problem: %s", (from, to, isWrong) => {
-  expect(datesProblem(from, to) !== undefined).toBe(isWrong);
+  ["", "", undefined],
+  ["2026-12-31", "2026-12-31", undefined],
+  ["2026-12-31", "", undefined],
+  ["2026-12-31", "2026-12-30", "to"],
+  ["0202-12-31", "", "from"],
+  ["", "1970-01-01", "to"],
+  ["", "9999-12-31", "to"],
+  ["2026-02-30", "", "from"],
+])("from %s to %s, what is wrong is: %s", (from, to, wrong) => {
+  expect(datesProblem(from, to)?.which).toBe(wrong);
 });
 
 test("a search needs words or a sender, and not too many", () => {
