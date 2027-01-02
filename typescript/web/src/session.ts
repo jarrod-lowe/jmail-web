@@ -27,13 +27,15 @@ import {
   type Place,
   type ReadThread,
   type Rule,
+  type SearchQuery,
   type Thread,
   type ThreadChange,
   type ThreadPage,
   Unsure,
   Wrong,
 } from "./core";
-import { isSearchable, textsIn, threadEntry, threadFrom } from "./entry";
+import { searchesIn, threadEntry, threadFrom } from "./entry";
+import { accountsFor, isSearchable, keyOf, queryOf, type Wanted } from "./filters";
 import {
   alreadyHave,
   isFlagged,
@@ -53,6 +55,7 @@ import {
   isLabelList,
   type List,
   listAt,
+  mayBeFound,
   placeName,
   SEARCH,
   SWEEP,
@@ -62,7 +65,7 @@ import { type Live, openLive } from "./live";
 import { type Browser, type Login, LoginEnded, openLogin } from "./login";
 import { createPace } from "./pace";
 import { openRules, type RuleNames, type RulesSeen, type Spot, type Way } from "./rules";
-import type { Found, Search } from "./search";
+import { backTo, type Found, type Given, resultsIn, type Search, type Trouble } from "./search";
 import { loadSettings } from "./settings";
 import { rulesOn } from "./which";
 
@@ -111,10 +114,10 @@ export interface LoggedIn {
   list: List;
   /** The part of Waiting that was looked at last. */
   waiting: List;
-  /** What was searched for since the login, by the text. It is kept so that going back to one doesn't search again. */
+  /** What was searched for since the login, by its key. It is kept so that going back to one doesn't search again. */
   searches: ReadonlyMap<string, Search>;
-  /** The text of the one that shows, or that was looked at last. */
-  sought: string | undefined;
+  /** The one that shows, or that was looked at last. */
+  sought: Wanted | undefined;
   /** That search, if the list is its results. */
   search: Search | undefined;
   accounts: Listed[];
@@ -215,10 +218,12 @@ export interface Session {
   open: () => Promise<void>;
   /** Gets the list that shows again, and all the counts. What there is still shows. */
   refresh: () => Promise<void>;
-  /** Searches all mail, and shows what that finds. Nothing else but `refresh` and `searchAgain` ever searches. */
-  search: (text: string) => void;
+  /** Searches all mail, and shows what that finds. Nothing else but `refresh` and the two after this ever searches. */
+  search: (wanted: Wanted) => void;
   /** Searches an account again for what shows, as it gave nothing. */
   searchAgain: (account: string) => Promise<void>;
+  /** Searches an account for what is from before all that the search looked at. */
+  searchBack: (account: string) => Promise<void>;
   /** Gets older threads of an account, for the list that shows. */
   older: (account: string) => Promise<void>;
   /** Gets older messages of the open thread. */
@@ -293,6 +298,7 @@ export interface Session {
 const PATIENCE = 60_000;
 /** Of an account that came since the search. */
 const NOT_SEARCHED: Found = { trouble: { why: "failed" } };
+const isGoingBack = ({ back }: Found) => back !== undefined && "asking" in back;
 const LOGIN_FAILED = "Logging in didn't work. Try again.";
 
 /** Why a move didn't happen, by what core or the app calls it. */
@@ -339,7 +345,7 @@ export function createSession(page: Document, browser: Browser): Session {
     redraw,
     (error) => endIfRefused(error, turns.screen),
   );
-  const texts = textsIn(() => browser.sessionStorage);
+  const entries = searchesIn(() => browser.sessionStorage);
   /** The last change to the labels of each account, as they go to core one after the other. */
   const queue = new Map<string, Promise<unknown>>();
   /** Whether the page shows how many threads each label is on. */
@@ -362,7 +368,7 @@ export function createSession(page: Document, browser: Browser): Session {
       batches.clear();
       labels.clear();
       rules.clear();
-      texts.forget();
+      entries.forget();
       // The next person here has no use for the address of a thread.
       browser.history.replaceState(null, "", "/");
     }
@@ -382,7 +388,7 @@ export function createSession(page: Document, browser: Browser): Session {
   /** Works out what the user sees, from what core gave and the changes since. */
   function asSeen(next: LoggedIn): LoggedIn {
     const { given, asked, counted, lists, list, thread, searches, sought } = next;
-    const now = list === SEARCH && sought !== undefined ? searches.get(sought) : undefined;
+    const now = list === SEARCH && sought ? searches.get(keyOf(sought)) : undefined;
     return {
       ...next,
       search: now,
@@ -404,7 +410,7 @@ export function createSession(page: Document, browser: Browser): Session {
           labels: labels.of(id, named, asked),
           ...(those && all && list === SWEEP
             ? sweepNow(id, those.threads, all, numbers)
-            : { page: found ? resultsNow(id, found) : those }),
+            : { page: now && found ? resultsNow(id, found, now.wanted) : those }),
           found,
           older: next.older[id],
           rules: rules.of(id),
@@ -434,14 +440,18 @@ export function createSession(page: Document, browser: Browser): Session {
     return { page: { threads: now.threads, more: false }, batch: now.batch };
   }
 
-  /** The threads that a search found, as they are now, in core's order. */
-  function resultsNow(account: string, { given }: Found): Listed["page"] {
-    if (!given) {
+  /**
+   * The threads that a search found, as they are now, in core's order. One that doesn't fit the filters any more stays, but
+   * not if it went to Trash or Spam and those weren't asked for.
+   */
+  function resultsNow(account: string, found: Found, { filters }: Wanted): Listed["page"] {
+    if (!found.given) {
       return undefined;
     }
-    const threads = given.results.map(({ thread }) => thread);
-    const now = changes.among(account, SEARCH.id, { threads, asked: given.asked });
-    return { threads: now, more: false };
+    const threads = resultsIn(found)
+      .map(({ thread, asked }) => changes.thread({ account, thread: thread.id }, thread, asked))
+      .filter(({ place }) => mayBeFound(place, filters.places));
+    return { threads, more: false };
   }
 
   /** Those of these messages of the open thread that are unread now. */
@@ -745,74 +755,174 @@ export function createSession(page: Document, browser: Browser): Session {
 
   /** What was searched for, by the entry of the browser's history that shows now. */
   const soughtHere = () =>
-    browser.location.pathname === SEARCH.path ? texts.textOf(browser.history.state) : undefined;
+    browser.location.pathname === SEARCH.path ? entries.wantedOf(browser.history.state) : undefined;
 
-  function search(given: string): void {
-    const text = given.trim();
-    if (screen.name !== "loggedIn" || !isSearchable(text)) {
+  function search(given: Wanted): void {
+    const wanted = { ...given, text: given.text.trim() };
+    if (screen.name !== "loggedIn" || !isSearchable(wanted)) {
       return;
     }
-    if (soughtHere() === text) {
+    const key = keyOf(wanted);
+    const here = soughtHere();
+    if (here && keyOf(here) === key) {
       void refreshNow();
       return;
     }
     const searches = new Map(screen.searches);
     // The user asks for it anew, also if it is there from before.
-    searches.delete(text);
-    browser.history.pushState(texts.entry(text), "", SEARCH.path);
+    searches.delete(key);
+    browser.history.pushState(entries.entry(wanted), "", SEARCH.path);
     put({ ...screen, searches, problem: undefined });
     void arrive();
   }
 
   async function searchAgain(account: string): Promise<void> {
     if (screen.name === "loggedIn" && jmail && screen.search) {
-      await lookFor(jmail.core, screen.search.text, [account]);
+      await lookFor(jmail.core, screen.search.wanted, [account]);
     }
   }
+
+  /** What became of a search in an account so far. */
+  const foundIn = (key: string, account: string) =>
+    screen.name === "loggedIn" ? screen.searches.get(key)?.found[account] : undefined;
+
+  function keepFound(key: string, account: string, found: Found): void {
+    const had = screen.name === "loggedIn" ? screen.searches.get(key) : undefined;
+    if (screen.name === "loggedIn" && had) {
+      const now = { ...had, found: { ...had.found, [account]: found } };
+      put({
+        ...screen,
+        searches: new Map(screen.searches).set(key, now),
+        ...(screen.search === had && { now: new Date() }),
+      });
+    }
+  }
+
+  /** The IDs of the accounts to search for this. */
+  const accountsOf = ({ filters }: Wanted) =>
+    screen.name === "loggedIn" ? accountsFor(filters, screen.accounts).map(({ id }) => id) : [];
 
   /**
    * Searches these accounts, each by itself, so that one that fails doesn't hide what the others gave. One that has no
    * answer yet isn't asked again meanwhile, and none is asked again by itself, as each search costs.
    */
-  async function lookFor(core: Core, text: string, accounts: string[]): Promise<void> {
+  async function lookFor(core: Core, wanted: Wanted, accounts: string[]): Promise<void> {
     const turn = turns.screen;
-    const foundIn = (account: string) =>
-      screen.name === "loggedIn" ? screen.searches.get(text)?.found[account] : undefined;
-    const keep = (account: string, found: Found) => {
-      const had = screen.name === "loggedIn" ? screen.searches.get(text) : undefined;
-      if (screen.name === "loggedIn" && had) {
-        const now = { ...had, found: { ...had.found, [account]: found } };
-        put({
-          ...screen,
-          searches: new Map(screen.searches).set(text, now),
-          ...(screen.search === had && { now: new Date() }),
-        });
-      }
-    };
+    const key = keyOf(wanted);
+    const before = accountsOf(wanted).length;
     await Promise.all(
       accounts.map(async (account) => {
-        const had = foundIn(account);
+        const had = foundIn(key, account);
         if (had?.asking !== undefined) {
           return;
         }
-        const kept: Found = had?.given ? { given: had.given } : {};
+        const { trouble: _old, ...kept } = had ?? {};
         const asked = changes.tick();
-        keep(account, { ...kept, asking: asked });
-        let found: Found;
-        try {
-          found = { given: { ...(await core.search(account, text)), asked } };
-        } catch (error) {
-          endIfRefused(error, turn);
-          const trouble: Found["trouble"] =
-            error instanceof Limited ? { why: "limited", until: error.until } : { why: "failed" };
-          found = { ...kept, trouble };
-        }
+        keepFound(key, account, { ...kept, asking: asked });
+        const query = queryOf(wanted, labelsIn(account), new Date());
+        const answer = await ask(core, account, query, asked);
         // The user may have logged out, or asked for the same anew.
-        if (turn === turns.screen && foundIn(account)?.asking === asked) {
-          keep(account, found);
+        const now = foundIn(key, account);
+        if (turn === turns.screen && now?.asking === asked) {
+          const { asking: _done, ...rest } = now;
+          keepFound(
+            key,
+            account,
+            "why" in answer ? { ...rest, trouble: answer } : { given: answer },
+          );
         }
       }),
     );
+    // If the label that kept the others out turns out to be gone, they are part of the search after all.
+    const others = accountsOf(wanted);
+    if (turn === turns.screen && others.length > before) {
+      const rest = others.filter((account) => !foundIn(key, account));
+      await lookFor(core, wanted, rest);
+    }
+  }
+
+  async function searchBack(account: string): Promise<void> {
+    if (screen.name !== "loggedIn" || !jmail || !screen.search) {
+      return;
+    }
+    const turn = turns.screen;
+    const key = keyOf(screen.search.wanted);
+    const had = foundIn(key, account);
+    const before = had && backTo(had);
+    if (!had?.given || before === undefined || had.asking !== undefined || isGoingBack(had)) {
+      return;
+    }
+    const { sent } = had.given;
+    const asked = changes.tick();
+    keepFound(key, account, { ...had, back: { asking: asked } });
+    const query = { ...sent, filters: { ...sent.filters, before } };
+    const answer = await ask(jmail.core, account, query, asked);
+    const now = foundIn(key, account);
+    // After a new search there is another end to go back from.
+    if (turn === turns.screen && now?.back && "asking" in now.back && now.back.asking === asked) {
+      const { back: _done, further = [], ...rest } = now;
+      keepFound(
+        key,
+        account,
+        "why" in answer
+          ? { ...now, back: { trouble: answer } }
+          : { ...rest, further: [...further, answer] },
+      );
+    }
+  }
+
+  /** The labels of an account that core knows, by their IDs. */
+  const labelsIn = (account: string): ReadonlySet<string> => {
+    const own = screen.name === "loggedIn" && screen.accounts.find(({ id }) => id === account);
+    return new Set(own ? own.labels.filter(({ isNew }) => !isNew).map(({ id }) => id) : []);
+  };
+
+  /** Searches once, or finds out why it couldn't. Only if a label isn't there any more it searches again, without that. */
+  async function ask(
+    core: Core,
+    account: string,
+    sent: SearchQuery,
+    asked: number,
+  ): Promise<Given | Trouble> {
+    const turn = turns.screen;
+    try {
+      return { ...(await core.search(account, sent)), sent, asked };
+    } catch (error) {
+      endIfRefused(error, turn);
+      if (error instanceof NotThere && sent.filters?.labels && turn === turns.screen) {
+        const rest = await withoutGoneLabels(core, account, sent);
+        if (rest && turn === turns.screen) {
+          return ask(core, account, rest, asked);
+        }
+      }
+      return error instanceof Limited ? { why: "limited", until: error.until } : { why: "failed" };
+    }
+  }
+
+  /** The same search without the labels that core doesn't have any more, or nothing if that changes nothing. */
+  async function withoutGoneLabels(
+    core: Core,
+    account: string,
+    { filters: { labels: wanted = [], ...filters } = {}, ...query }: SearchQuery,
+  ): Promise<SearchQuery | undefined> {
+    const turn = turns.screen;
+    try {
+      const there = new Set((await core.labels(account)).map(({ id }) => id));
+      const gone = wanted.filter((id) => !there.has(id));
+      if (gone.length === 0 || turn !== turns.screen) {
+        return undefined;
+      }
+      for (const id of gone) {
+        labels.gone(account, id);
+      }
+      redraw();
+      const kept = wanted.filter((id) => there.has(id));
+      const rest = { ...filters, ...(kept.length > 0 && { labels: kept }) };
+      return { ...query, ...(Object.keys(rest).length > 0 && { filters: rest }) };
+    } catch (error) {
+      endIfRefused(error, turn);
+      return undefined;
+    }
   }
 
   /** For the button. */
@@ -831,7 +941,7 @@ export function createSession(page: Document, browser: Browser): Session {
       return;
     }
     const { core } = jmail;
-    const { list, thread, given, search: shown } = screen;
+    const { list, thread, search: shown } = screen;
     const isBehind = thread !== undefined || screen.rules !== undefined;
     const wasThere = isThere(list);
     const { show, fail } = beginPart("again");
@@ -855,14 +965,7 @@ export function createSession(page: Document, browser: Browser): Session {
         getSweep(),
         // Sweep came with the accounts, or its first page did. Behind an open thread, a list is got when the user comes back to it.
         !thread && list !== SWEEP && list !== SEARCH && wasThere && getList(core, list),
-        !quietly &&
-          !isBehind &&
-          shown &&
-          lookFor(
-            core,
-            shown.text,
-            given.map(({ id }) => id),
-          ),
+        !quietly && !isBehind && shown && lookFor(core, shown.wanted, accountsOf(shown.wanted)),
         counting && getOnLabels(),
       ]);
       show(fresh());
@@ -969,8 +1072,8 @@ export function createSession(page: Document, browser: Browser): Session {
       return;
     }
     const { core } = jmail;
-    const sought = soughtHere();
-    if (browser.location.pathname === SEARCH.path && sought === undefined) {
+    const wanted = soughtHere();
+    if (browser.location.pathname === SEARCH.path && !wanted) {
       // Somebody typed the address, or it is from before a log out. Nothing says what to search for.
       browser.history.replaceState(null, "", ALL.path);
     }
@@ -997,18 +1100,19 @@ export function createSession(page: Document, browser: Browser): Session {
     if (list.id !== screen.list.id) {
       leaveList(screen);
     }
-    if (sought !== undefined) {
-      const accounts = screen.given.map(({ id }) => id);
-      const had = screen.searches.get(sought);
+    if (wanted) {
+      const key = keyOf(wanted);
+      const accounts = accountsOf(wanted);
+      const had = screen.searches.get(key);
       const now = had ?? {
-        text: sought,
+        wanted,
         nth: changes.tick(),
         found: Object.fromEntries(accounts.map((id) => [id, {}])),
       };
-      const searches = new Map(screen.searches).set(sought, now);
-      show({ thread: undefined, rules: undefined, list, waiting, sought, searches });
+      const searches = new Map(screen.searches).set(key, now);
+      show({ thread: undefined, rules: undefined, list, waiting, sought: wanted, searches });
       if (!had) {
-        await lookFor(core, sought, accounts);
+        await lookFor(core, wanted, accounts);
       }
       return;
     }
@@ -2007,15 +2111,14 @@ export function createSession(page: Document, browser: Browser): Session {
   /** What the browser's history is to remember of a page that the user goes to. entry.ts says what that can be. */
   function entryFor(path: string, { list, thread, search: shown, sought }: LoggedIn): unknown {
     if (path === SEARCH.path) {
-      return sought === undefined ? null : texts.entry(sought);
+      return sought ? entries.entry(sought) : null;
     }
     if (thread) {
       return rulesAt(path)?.at ? threadPath(thread) : null;
     }
     const at = threadAt(path);
-    const result = shown?.found[at?.account ?? ""]?.given?.results.find(
-      (one) => one.thread.id === at?.thread,
-    );
+    const found = shown?.found[at?.account ?? ""];
+    const result = found && resultsIn(found).find((one) => one.thread.id === at?.thread);
     return at ? threadEntry(list, result?.messages[0]) : null;
   }
 
@@ -2067,7 +2170,7 @@ export function createSession(page: Document, browser: Browser): Session {
 
   async function logOut(): Promise<void> {
     const show = begin();
-    texts.forget();
+    entries.forget();
     // First, as this may leave for another page, and Back would return here.
     browser.history.replaceState(null, "", "/");
     show({ name: "loading" });
@@ -2116,6 +2219,7 @@ export function createSession(page: Document, browser: Browser): Session {
     refresh: refreshNow,
     search,
     searchAgain,
+    searchBack,
     older,
     olderMessages,
     go,

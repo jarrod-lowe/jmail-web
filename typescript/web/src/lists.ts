@@ -113,7 +113,7 @@ export function placeName(place: string): string | undefined {
 const isWorkedOut = (id: string) =>
   [ALL, UNREAD, FLAGGED, SEARCH].some((list) => list.id === id) || isOwnLabel(id);
 
-/** Whether core would have a thread in a list. Of a search that says only whether a result may stay. */
+/** Whether core would have a thread in a list. */
 export function belongs(
   { place, unread, labels }: { place: string; unread: boolean; labels: { id: string }[] },
   list: string,
@@ -124,9 +124,9 @@ export function belongs(
   if (place === TRASH.id || place === SPAM.id) {
     return false;
   }
-  return (
-    list === ALL.id ||
-    list === SEARCH.id ||
-    (list === UNREAD.id ? unread : labels.some(({ id }) => id === list))
-  );
+  return list === ALL.id || (list === UNREAD.id ? unread : labels.some(({ id }) => id === list));
 }
+
+/** Whether a thread in `place` may be among what a search found. Core looks in Trash and Spam only if it is asked to. */
+export const mayBeFound = (place: string, asked: string[]): boolean =>
+  (place !== TRASH.id && place !== SPAM.id) || asked.includes(place);

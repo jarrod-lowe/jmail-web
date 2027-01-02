@@ -519,6 +519,8 @@ export function services() {
     changes: [] as ThreadChange[],
     /** What was searched for, in which account. */
     searched: [] as [string, unknown][],
+    /** With what filters, one after the other. */
+    filtered: [] as unknown[],
     /** What a search finds, by the account. */
     finds: new Map<string, SearchResults>(),
     /** The same of single messages. */
@@ -567,6 +569,7 @@ export function services() {
       const [, searcher] = /^\/v1\/accounts\/(\w+)\/search$/.exec(path) ?? [];
       if (searcher !== undefined) {
         world.searched.push([searcher, wantedOf["text"]]);
+        world.filtered.push(wantedOf["filters"]);
       }
       if (path === "/v1/rule-parts") {
         world.partsAsked.push([new URL(address, ORIGIN).search, init]);

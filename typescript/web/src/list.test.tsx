@@ -52,6 +52,7 @@ function show(
       onSearch={nothing}
       onClear={nothing}
       onSearchAgain={nothing}
+      onSearchBack={nothing}
       onManage={nothing}
       onGo={opened}
       onMove={moved}

@@ -473,15 +473,79 @@ ul {
   color: inherit;
 }
 
+search {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space);
+}
+
+/* What the results have to be as well. One that is set is filled in, and says to what. */
+.filters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-tiny);
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.filters > button {
+  display: flex;
+  align-items: center;
+  gap: var(--space-tiny);
+  max-width: 100%;
+  padding: 0 var(--filter-space);
+  border-radius: var(--radius-full);
+  background: var(--card);
+  box-shadow: inset 0 0 0 var(--hairline) var(--edge);
+  color: inherit;
+}
+
+.filters > :is(.set, [aria-pressed="true"]) {
+  background: var(--button);
+  box-shadow: none;
+  color: var(--button-ink);
+}
+
+.filters > button bdi {
+  max-width: var(--filter-width);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.filters > button svg {
+  flex: none;
+  width: var(--filter-icon);
+  height: var(--filter-icon);
+}
+
+/* What a search says under its cards, and the way on from there. */
+.missing {
+  display: grid;
+  justify-items: center;
+  gap: var(--space-tiny);
+  color: var(--quiet-ink);
+  font-size: var(--small);
+  text-align: center;
+}
+
+.missing .notice {
+  justify-self: stretch;
+  text-align: start;
+}
+
 /* What a search says over its cards. */
-.found {
+.found,
+.left-out {
   margin-inline: var(--space-hair);
   color: var(--quiet-ink);
   font-weight: var(--weight-quiet);
 }
 
 /* It stays for screen readers, and takes no room. */
-.found:empty {
+:is(.found, .left-out):empty {
   position: absolute;
 }
 
@@ -1363,7 +1427,7 @@ dialog::backdrop {
 }
 
 /* A phone zooms in on a field whose text is smaller than this. */
-dialog input:not([type="checkbox"]) {
+dialog input:not([type="checkbox"], [type="radio"]) {
   width: 100%;
   min-width: 0;
   min-height: var(--touch);
@@ -1465,6 +1529,50 @@ dialog input::placeholder {
 
 .ticks input:disabled {
   opacity: 0.5;
+}
+
+.ticks:disabled {
+  color: var(--quiet-ink);
+}
+
+.ticks small {
+  display: block;
+  color: var(--quiet-ink);
+  font-size: var(--small);
+}
+
+/* One of several, with a dot in place of the tick. */
+.ticks input[type="radio"] {
+  border-radius: 50%;
+}
+
+.ticks input[type="radio"]:checked::before {
+  width: var(--radio-dot);
+  height: var(--radio-dot);
+  margin: 0;
+  border: 0;
+  border-radius: 50%;
+  background: var(--button-ink);
+  transform: none;
+}
+
+.days {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-row);
+}
+
+.days label {
+  display: grid;
+  gap: var(--space-hair);
+  font-size: var(--small);
+  font-weight: var(--weight-strong);
+}
+
+/* Without this an iPhone makes it wider than its half. */
+.days input {
+  appearance: none;
+  font-size: var(--text);
 }
 
 .manage form > label {

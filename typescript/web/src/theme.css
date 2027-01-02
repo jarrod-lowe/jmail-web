@@ -123,6 +123,10 @@
   --icon-small: 1.0625rem;
   /* The box to search in. */
   --find: 3.125rem;
+  /* The buttons of the filters under it. */
+  --filter-space: 0.8125rem;
+  --filter-width: 14rem;
+  --filter-icon: 0.875rem;
   --dialog-width: 27.5rem;
   --dialog-title: 1.375rem;
   --radius-dialog: 1.125rem;
@@ -132,6 +136,7 @@
   --check-width: 0.4375rem;
   --check-height: 0.75rem;
   --check-line: 2.5px;
+  --radio-dot: 0.5rem;
   --edge-strong: 1.5px;
   /* The number and the kind of a rule's step, and the switch that turns a rule on. */
   --step-number: 1rem;
