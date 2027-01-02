@@ -2,9 +2,9 @@
 
 How the web app is built, delivered and connected to `jmail-core`. **Agreed with the owner on 2026-12-30.** Only
 the login, the lists, live updates, reading a thread with its pictures and files, marking it or one message read or unread,
-moving it, its labels and flag, and the page of the rules are built. **[The first version](PLAN.md) has only part of it:** no local
-store, sync, service worker or offline use. Which domain names to use is still open, and until then the app is at the
-address that AWS gives it.
+moving it, its labels and flag, the page of the rules, and searching by text are built. **[The first version](PLAN.md) has only
+part of it:** no local store, sync, service worker or offline use. Which domain names to use is still open, and until then
+the app is at the address that AWS gives it.
 [RDK-REQUIREMENTS.md](RDK-REQUIREMENTS.md) has what this needs from rdk.
 
 ## The shape
@@ -101,7 +101,7 @@ on core's API, which needs no login. `web` is this client's name there. Any othe
   It also asks again after a change to a thread that didn't come with the counts, as it can't know how that was counted.
 - **Each list has an address of its own,** with only fixed words in it, such as `/waiting/desk`. A label's has its ID, and not
   its name: `/everything/label/<label>`. The browser's history
-  remembers which list a thread was opened from, by that address.
+  remembers which list a thread was opened from, by that address. What [a search](#search) was for is in no address.
 - **A thread has one too,** `/threads/<account>/<thread>`, with only IDs in it (the owner, 2026-12-31). So
   Back, a reload and a new tab work as on any site. The page's title stays "jmail", as the browser saves titles in its
   history.
@@ -151,6 +151,33 @@ on core's API, which needs no login. `web` is this client's name there. Any othe
 - **A value whose name a rule chose shows under that name,** such as `what` in `timer.what`. Only core says where there can be
   such values, and which names they can't have.
 - **An ID is never shown.** For a label that isn't there, or anything that core gives no name for, the page says so.
+
+### Search
+
+[What the user sees](PLAN.md#web-22-search) was agreed on 2027-01-02. The results are at `/everything/search`, whatever was
+searched for.
+
+- **The results are a list that only the user gets again.** Each search costs, so nothing else ever searches: no live
+  update, no return to the page and no Undo. Those still fetch Sweep and the counts. `search`, `searchAgain` and "Refresh"
+  in `src/session.ts` are the only ways.
+- **A search is sent once.** If there is no answer, or an error, the app doesn't send it again by itself, as it does a
+  change.
+- **The app keeps what core gave, and when it was asked for that,** as it does for any list. The user's own changes since
+  are worked out on top of it in `src/changes.ts`, so they show at once and never go back. No other thread is added, and
+  the order stays core's.
+- **All searches since the login are kept in memory,** so Back and Forward don't search again. Asking for the same again
+  does.
+- **Each account answers by itself,** so one that fails or is slow hides nothing of the others.
+- **The text is never in the browser's history,** as the browser keeps and shows that. The entry has a short random ID,
+  and the text is by that ID in the tab's `sessionStorage`, and in memory. `src/entry.ts` does this, and checks what it
+  reads. An ID without a text goes to Everything. The text goes to core in the body of a POST.
+- **After a log out nothing of it is left.** The app can't wipe the entries of the history behind the page that shows, but
+  they have only IDs. It wipes the texts when the user logs out, and when a login ends.
+- **If the browser refuses to store the texts,** search still works, and only a reload loses it.
+- **A thread from the results has the ID of the message that fits best** in its entry of the history. The app gets older
+  messages until that one is there. If it never comes, the thread opens as any other does.
+- **When there can be more searches** comes from core's `Retry-After`, which core lets the page read. A 429 without core's
+  `rateLimited` is from AWS, and counts as any other failure.
 
 ### Batches of Sweep
 
@@ -422,7 +449,7 @@ end the rule that this repo has none.
 | --- | --- | --- |
 | **Unit** | Sync, the queue and the local store, with no browser | Every push |
 | **Browser** | The whole app against a stand-in for core, made from its OpenAPI document, with invented mail. Includes hostile emails, going offline, two tabs, updating, and accessibility checks | Every push |
-| **After a deploy** | [A real browser on test](#the-browser-test-after-a-deploy) logs in with core's test login, then reads, marks and moves a made-up email. A failure holds back prod | Every deploy of this repo |
+| **After a deploy** | [A real browser on test](#the-browser-test-after-a-deploy) logs in with core's test login, then searches for a made-up email, and reads, marks and moves it. A failure holds back prod | Every deploy of this repo |
 | **By hand** | Real phones, passkeys and a screen reader | Before a big change goes to people |
 
 The app also runs on a laptop against the same stand-in, so nobody needs AWS or real mail to work on it.
@@ -439,4 +466,6 @@ only the site and the addresses in [web.yaml](../rdk/web.yaml).
 - **It passes whatever an earlier run left behind,** as rdk tries a failed test once more.
 - **It runs only after this repo's deploys.** A change in core that breaks the app shows at the next one. Core's own tests check
   its calls after each of its deploys.
+- **A search may find nothing,** as core may have stored that email before it had an index to search. So the test checks
+  that the page shows what core answered, whichever it was.
 - **It leaves out attached pictures,** as it can't reach where core keeps files.

@@ -40,6 +40,7 @@ afterEach(() => {
 const A = thread({ id: "a", subject: "A" });
 const B = thread({ id: "b", subject: "B" });
 const left = keepLeft()("inbox");
+const nothing = () => undefined;
 const page = (threads: Thread[], batch?: BatchNow) => (
   <ListPage
     list={SWEEP}
@@ -61,6 +62,9 @@ const page = (threads: Thread[], batch?: BatchNow) => (
     canMoveTo={new Set(["now", "listen", "desk", "think", "archive"])}
     left={left}
     many={many}
+    onSearch={nothing}
+    onClear={nothing}
+    onSearchAgain={nothing}
     onManage={() => undefined}
     onGo={opened}
     onMove={moved}

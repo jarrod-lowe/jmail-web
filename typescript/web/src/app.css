@@ -416,11 +416,85 @@ ul {
   box-shadow: var(--lift);
 }
 
+/* The box to search in. Its words are large enough that a phone doesn't zoom in on them. */
+.find {
+  position: relative;
+  --inside: calc(var(--space) + var(--icon) + var(--space-row));
+}
+
+.find > svg {
+  position: absolute;
+  inset-block: 0;
+  inset-inline-start: var(--space);
+  margin-block: auto;
+  color: var(--quiet-ink);
+  pointer-events: none;
+}
+
+.find input {
+  width: 100%;
+  height: var(--find);
+  margin: 0;
+  padding: 0 var(--inside);
+  border: var(--edge-strong) solid var(--edge);
+  border-radius: var(--radius);
+  appearance: none;
+  background: var(--card);
+  color: inherit;
+  font: inherit;
+  font-size: var(--subject);
+}
+
+.find input:focus-visible {
+  border-radius: var(--radius);
+}
+
+.find input::placeholder {
+  color: var(--quiet-ink);
+  opacity: 1;
+}
+
+/* The app has its own, which also leaves the results. */
+.find input::-webkit-search-cancel-button {
+  display: none;
+}
+
+.find button {
+  position: absolute;
+  inset-block: 0;
+  inset-inline-end: var(--ring-gap);
+  display: grid;
+  place-items: center;
+  width: var(--touch);
+  margin-block: auto;
+  padding: 0;
+  border-radius: var(--radius-inner);
+  background: none;
+  color: inherit;
+}
+
+/* What a search says over its cards. */
+.found {
+  margin-inline: var(--space-hair);
+  color: var(--quiet-ink);
+  font-weight: var(--weight-quiet);
+}
+
+/* It stays for screen readers, and takes no room. */
+.found:empty {
+  position: absolute;
+}
+
 /* The parts of Everything: beside the list where there is room, and over it where there isn't. */
 .places {
   display: flex;
   flex-wrap: wrap;
   gap: var(--space-tiny);
+}
+
+/* Over what a search found they would only be in the way. */
+.results .places {
+  display: none;
 }
 
 .parts a,
@@ -552,7 +626,8 @@ ul {
     display: none;
   }
 
-  .places {
+  .places,
+  .results .places {
     position: absolute;
     top: var(--space-page);
     inset-inline-start: 100%;

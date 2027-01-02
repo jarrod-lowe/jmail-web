@@ -1,5 +1,15 @@
 import { expect, test, vi } from "vitest";
-import { Busy, NameTaken, NoAccount, NotThere, openCore, TooMany, Wrong } from "./core";
+import {
+  Busy,
+  Limited,
+  NameTaken,
+  NoAccount,
+  NotThere,
+  openCore,
+  TooMany,
+  Unsure,
+  Wrong,
+} from "./core";
 import { account, API, message, places, ruleParts, startingRule, thread } from "./fakes";
 
 const refuse = () => new Response(null, { status: 401 });
@@ -593,6 +603,78 @@ test.each<[string, object]>([
 ])("starting rules with %s are an error", async (_name, broken) => {
   const given = { version: "a1", lists: [], ...broken };
   await expect(core(() => Response.json(given)).opened.startingRules()).rejects.toThrow(
+    "isn't as its document says",
+  );
+});
+
+const found = (changes: object = {}) => ({
+  results: [{ thread: thread(), messages: ["abc"], foundBy: ["words", "meaning"] }],
+  searchedByMeaning: true,
+  ...changes,
+});
+
+test("what is searched for is in the body, and never in an address", async () => {
+  const { get, opened } = core(refuse, () => Response.json(found()));
+  expect((await opened.search("home", "roof quote")).results[0]?.messages).toEqual(["abc"]);
+  expect(get).toHaveBeenCalledTimes(2);
+  const [address, init] = get.mock.calls[1] ?? [];
+  expect(address).toBe(`${API}/v1/accounts/home/search`);
+  expect([init?.method, init?.body]).toEqual(["POST", '{"text":"roof quote"}']);
+});
+
+test.each<[string, () => Response]>([
+  ["a 500", () => new Response(null, { status: 500 })],
+  ["no answer", () => Response.error()],
+])("a search that gets %s isn't sent again, as each one costs", async (_name, given) => {
+  const { get, opened } = core(given);
+  await expect(opened.search("home", "roof")).rejects.toThrow(/core|JSON/);
+  expect(get).toHaveBeenCalledTimes(1);
+});
+
+test("a search with no network may have been done, and isn't sent again either", async () => {
+  const get = vi.fn<typeof fetch>(async () => {
+    throw new TypeError("no network");
+  });
+  const { search } = openCore(API, async () => "one", get);
+  await expect(search("home", "roof")).rejects.toBeInstanceOf(Unsure);
+  expect(get).toHaveBeenCalledTimes(1);
+});
+
+const limited = (body: object, after?: string) =>
+  Response.json(body, {
+    status: 429,
+    headers: after === undefined ? {} : { "retry-after": after },
+  });
+const LIMIT = { error: { kind: "rateLimited" } };
+
+test.each<[string, string | undefined, string | undefined]>([
+  ["when core says so", "1200", "2027-01-01T01:00:00.000Z"],
+  ["at an unknown time without that", undefined, undefined],
+  ["at an unknown time if it is no number", "soon", undefined],
+])("after too many searches there can be more %s", async (_name, after, until) => {
+  vi.useFakeTimers({ toFake: ["Date"], now: new Date("2027-01-01T00:40:00Z") });
+  const { opened } = core(() => limited(LIMIT, after));
+  const error = await opened.search("home", "roof").catch((why: unknown) => why);
+  vi.useRealTimers();
+  expect(error).toBeInstanceOf(Limited);
+  expect(error instanceof Limited && error.until?.toISOString()).toBe(until);
+});
+
+test("a 429 that isn't from core says nothing of the user's own limit", async () => {
+  const { opened } = core(() => limited({ message: "Too Many Requests" }));
+  const error = await opened.search("home", "roof").catch((why: unknown) => why);
+  expect(error).not.toBeInstanceOf(Limited);
+});
+
+test.each<[string, unknown]>([
+  ["nothing", null],
+  ["no results", found({ results: undefined })],
+  ["no word on how it searched", found({ searchedByMeaning: undefined })],
+  ["a result with no thread", found({ results: [{ messages: ["abc"], foundBy: [] }] })],
+  ["a result with no message", found({ results: [{ thread: thread(), foundBy: [] }] })],
+  ["a result that says no reason", found({ results: [{ thread: thread(), messages: [] }] })],
+])("a search that gives %s is an error", async (_name, given) => {
+  await expect(core(() => Response.json(given)).opened.search("home", "roof")).rejects.toThrow(
     "isn't as its document says",
   );
 });

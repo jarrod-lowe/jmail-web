@@ -13,7 +13,7 @@ that real mail can be tried in a UI early.
 | It does | It doesn't yet |
 | --- | --- |
 | Log in, stay logged in, and log out | Change anything. Marking as read came [straight after](#what-comes-next), as Web 8 |
-| Show the inbox: the newest 50 threads | Older threads, search, labels or places |
+| Show the inbox: the newest 50 threads | Older threads, search, labels or places. All came [later](#what-comes-next) |
 | Open a thread, and show each email safely | Write or send |
 | Show an email's pictures when asked, and open its attachments | Work offline, install, or notify |
 
@@ -85,7 +85,7 @@ order](https://github.com/jarrod-lowe/jmail-core/blob/main/docs/design/IMPLEMENT
 | 4 | [Use your own labels and flags](#step-4-labels-and-flags), and [change many threads at once](#many-threads-at-once) | Core 5.5, done | |
 | 5 | Have your own rules label and move new mail, through core's API and not in the app | Core 6.14, 6.15, 6.23 and 6.18 | |
 | 6 | [Work with your rules, put a thread off until a date, sweep in batches, use the keyboard, and write notes and next steps](#step-6-rules-a-day-batches-shortcuts-and-notes) | Core 6.12, 6.24, 6.25, 11.1 to 11.3, 11.7 and 11.8, and note 11.4 | |
-| 7 | Search | Core 6.1 to 6.6, and 6.8 | R17 to R21, and R23 |
+| 7. Web 22 | [Search](#web-22-search) by text, and then with filters too | Core 6.1 to 6.6, done, and 6.8 for the filters | |
 | 8 | [Write drafts, reply and send](#step-8-write-and-send) | Core 12.1, 12.4 and 12.8 to 12.10, `ses-mail` 12.11, and email 12.5 | R34, for core 12.10 |
 
 - **5, 7 and 8 were settled later that day** (the owner, 2026-12-31), and 6 on 2027-01-01.
@@ -94,7 +94,8 @@ order](https://github.com/jarrod-lowe/jmail-core/blob/main/docs/design/IMPLEMENT
   for them (the owner, 2026-12-31). The editor is in step 6.
 - **A status such as "Failed" is a label that a rule puts on,** and not a mark of its own in the app
   ([why](BACKLOG.md#a-status-beside-the-labels)).
-- **Step 7 has no close plan yet.**
+- **Step 7 is Web 22,** in two PRs (the owner, 2027-01-02): first [the text](#web-22-search), which is built, and then the
+  filters.
 - **Sending waits for R34,** which lets core tell `jmail-email` to send. R17 to R23 are released. The numbers are from [core's
   list](https://github.com/jarrod-lowe/jmail-core/blob/main/docs/design/RDK-REQUIREMENTS.md).
 - **Writing a note comes before sending** (the owner, 2027-01-02). Both create a message in the same way, and a note needs
@@ -374,6 +375,38 @@ Agreed with the owner on 2027-01-01, from sketches. **Done** (2027-01-01): the o
 - **A batch has up to 13 cards** in place of 13 threads, and up to 100 threads. This changes Web 14. The numbers on the buttons
   are still of threads.
 - **New mail from the sender waits behind "Show 2 new",** and then joins the card.
+
+### Web 22: search
+
+Agreed with the owner on 2027-01-02, from sketches. **Built** (2027-01-02), and still to be tried in `test`. It needs
+core 6.6.
+
+- **A button in the band, on every page, puts the cursor in the search box.** The box is at the top of Everything, over
+  its parts, and "Search all mail" is in it. On a phone the parts hide while the results show. The cross empties the box,
+  and goes back to Everything.
+- **It searches only on Enter, or "Search" on a phone's keyboard,** and never while you type. Each search costs, and core
+  allows 200 an hour.
+- **The results are in core's order, the best match first,** and not by date. Each says which place it is in. A line over
+  them says how many there are, or "The best 50 matches", as core gives no more.
+- **A result that has none of the words says "Close in meaning".** If none of them has any, the line over them says that
+  in place of the cards. If nothing is found, it says "No email matches this".
+- **Core may manage only the words for a moment.** Then a line says so, and that searching again later may find more.
+- **You can do everything with the results** that you can in a list. One that you move stays, with its new place, unless
+  it goes to Trash or Spam. Undo works too.
+- **A result opens at the message that fits best.** "Search" goes back to the same results, at the same spot, without
+  another search. A suspect message is still behind its warning.
+- **Only "Refresh" searches again.** New mail doesn't come into the results, and neither do changes made on another
+  device. If it fails, the old results stay.
+- **After too many searches** it says at what time you can search again.
+- **What you searched for is in no address,** and the app keeps no list of recent searches. A reload, Back and Forward
+  bring it back in that tab, until you log out.
+- **With several accounts, each is searched,** and its results are under its name. One that fails hides nothing of the
+  others.
+- **Filters are the second PR:** by date, sender, place, label, unread and flagged, once core has them in `test` (core
+  6.8).
+- **Showing which words matched waits for core 6.28.**
+
+[How it works](ARCHITECTURE.md#search).
 
 ### Step 8: write and send
 
