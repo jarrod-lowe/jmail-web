@@ -143,6 +143,8 @@ on core's API, which needs no login. `web` is this client's name there. Any othe
   a rule turns up that it hasn't asked about. Without them the line says "a rule", and nothing else changes.
 - **What is being read stays where it is when those lines change.** Most browsers see to that themselves, and for the others the app
   scrolls.
+- **A value whose name a rule chose shows under that name,** such as `what` in `timer.what`. Only core says where there can be
+  such values, and which names they can't have.
 - **An ID is never shown.** For a label that isn't there, or anything that core gives no name for, the page says so.
 
 ### Batches of Sweep

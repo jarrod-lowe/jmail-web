@@ -4,8 +4,8 @@ import { API, ruleParts } from "./fakes";
 import { eventName, lineOf } from "./words";
 
 const labels = [{ id: "lb_school", name: "School" }];
-const say = (step: unknown, names = ruleParts()) => {
-  const { kind, parts } = lineOf(step, { names, when: "message.arrives", labels });
+const say = (step: unknown, names = ruleParts(), when = "message.arrives") => {
+  const { kind, parts } = lineOf(step, { names, when, labels });
   return `${kind ?? "-"}|${parts.map(({ text }) => text).join("")}`;
 };
 const message = { message: { ref: "trigger.message" } };
@@ -114,4 +114,47 @@ test.each<[unknown, string]>([
   [null, "-|A step with something that this app doesn’t know"],
 ])("what the app doesn't know it says so of, and shows no ID: %j", (step, says) => {
   expect(say(step)).toBe(says);
+});
+
+const itsThread = { thread: { ref: "trigger.thread" } };
+const sayLater = (step: unknown) => say(step, ruleParts(), "time.comes");
+
+test.each<[unknown, string]>([
+  [{ if: ["timer.next", "exists"] }, "If|Timer › next exists"],
+  [{ if: ["timer.by", "is", ["you"]] }, "If|Timer › by is you"],
+  [{ if: ["timer.what", "is", ["bins", 3, true]] }, "If|Timer › what is bins or 3 or yes"],
+  [
+    { if: ["timer.goTo", "is", [{ id: "archive" }, { id: "lb_school" }, { id: "lb_gone" }]] },
+    "If|Timer › goTo is Archive or School or a label that isn’t there",
+  ],
+  [
+    { do: "moveThread", args: { ...itsThread, place: { ref: "timer.next" } } },
+    "Do|Move thread thread: trigger › thread, place: Timer › next",
+  ],
+  [
+    {
+      do: "setTimer",
+      args: { ...itsThread, at: { ref: "times.time" }, next: { id: "archive" }, what: "bins" },
+    },
+    "Do|Set timer thread: trigger › thread, at: Times › time, next: Archive, what: bins",
+  ],
+  [
+    { do: "setTimer", args: { ...itsThread, what: { ref: "timer.what" }, again: false } },
+    "Do|Set timer thread: trigger › thread, what: Timer › what, again: no",
+  ],
+])("a timer's values have the names that the rule chose: %j", (step, says) => {
+  expect(sayLater(step)).toBe(says);
+});
+
+test.each<[unknown, string]>([
+  // Core gives these names to nobody.
+  [{ if: ["timer.thread", "exists"] }, `If|S${UNKNOWN.slice(1)}`],
+  [{ if: ["timer.Next day", "exists"] }, `If|S${UNKNOWN.slice(1)}`],
+  [{ if: ["timer", "exists"] }, `If|S${UNKNOWN.slice(1)}`],
+  // Only some modules and actions have such values.
+  [{ if: ["thread.next", "exists"] }, `If|S${UNKNOWN.slice(1)}`],
+  [{ do: "setTimer", args: { by: "me" } }, `Do|Set timer ${UNKNOWN}: ${UNKNOWN}`],
+  [{ do: "moveThread", args: { next: "now" } }, `Do|Move thread ${UNKNOWN}: ${UNKNOWN}`],
+])("any other name is still unknown: %j", (step, says) => {
+  expect(sayLater(step)).toBe(says);
 });

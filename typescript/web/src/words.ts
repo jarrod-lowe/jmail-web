@@ -73,7 +73,8 @@ function saysPart(
     return ONLY_UNKNOWN;
   }
   const takes = Object.entries(fields(args)).flatMap(([key, value], nth): Part[] => {
-    const sort = part.takes.find((one) => one.key === key);
+    const sort =
+      part.takes.find((one) => one.key === key) ?? ownSort(key, part.takesOwn?.kind, given);
     return [
       { as: "word", text: `${nth > 0 ? ", " : " "}${sort?.name ?? UNKNOWN}: ` },
       { as: "value", text: valueOf(value, sort, given) },
@@ -98,16 +99,31 @@ function saysTest(ref: string, how: string, values: unknown[], given: Given): Pa
   ];
 }
 
+/** How core writes a name that a rule can choose. */
+const OWN_NAME = /^[a-z][A-Za-z0-9]{0,39}$/;
+
+/**
+ * An argument or a value whose name a rule chose, such as `what` in `timer.what`. It shows under that name, as nobody has
+ * another. `kind` is what core says that such ones are here, if there can be any.
+ */
+function ownSort(key = "", kind: string | undefined, { names }: Given): Sort | undefined {
+  const isTaken = [...names.modules, ...names.actions].some(
+    ({ takesOwn }) => takesOwn?.kind === kind && takesOwn?.notNamed.includes(key),
+  );
+  return kind !== undefined && OWN_NAME.test(key) && !isTaken
+    ? { key, name: key, kind }
+    : undefined;
+}
+
 /** A value of the event, or of a step above. `findThread.youWrote` is "Find thread › you wrote". */
-function refOf(ref: string, { names, when }: Given): { path: string; sort: Sort } | undefined {
+function refOf(ref: string, given: Given): { path: string; sort: Sort } | undefined {
+  const { names, when } = given;
   const [of = "", key] = ref.split(".");
   const { trigger, events, modules, actions } = names;
-  const isTrigger = of === trigger.id;
-  const giver = isTrigger ? trigger : (byId(modules, of) ?? byId(actions, of));
-  const gives = isTrigger
-    ? byId(events, when)?.gives
-    : (byId(modules, of) ?? byId(actions, of))?.gives;
-  const sort = gives?.find((one) => one.key === key);
+  const part = of === trigger.id ? undefined : (byId(modules, of) ?? byId(actions, of));
+  const giver = of === trigger.id ? trigger : part;
+  const gives = part?.gives ?? byId(events, when)?.gives;
+  const sort = gives?.find((one) => one.key === key) ?? ownSort(key, part?.givesOwn, given);
   return giver && sort && { path: `${giver.name} › ${sort.name}`, sort };
 }
 

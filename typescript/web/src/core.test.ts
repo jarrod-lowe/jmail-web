@@ -557,6 +557,16 @@ test.each<[string, object]>([
     "an argument with no name",
     { actions: [{ id: "a", name: "A", gives: [], takes: [{ key: "b", kind: "text" }] }] },
   ],
+  [
+    "no list of what an argument can't be called",
+    {
+      actions: [{ id: "a", name: "A", gives: [], takes: [], takesOwn: { kind: "value", most: 2 } }],
+    },
+  ],
+  [
+    "a wrong kind for values of a rule's own",
+    { modules: [{ id: "a", name: "A", gives: [], takes: [], givesOwn: 1 }] },
+  ],
   ["no comparisons", { comparisons: undefined }],
   ["a place with no name", { kinds: [{ kind: "place", written: { ids: [{ id: "now" }] } }] }],
 ])("names with %s are an error", async (_name, broken) => {

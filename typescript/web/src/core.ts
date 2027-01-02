@@ -425,8 +425,14 @@ function isNamed(value: unknown): value is { id: string; name: string } {
 
 /** A module or an action. */
 function isPart(value: unknown): value is RuleParts["modules"][number] {
-  const { takes, gives } = fields(value);
-  return isListOf(takes, isSort) && isListOf(gives, isSort);
+  const { takes, gives, takesOwn, givesOwn } = fields(value);
+  const { kind, notNamed } = fields(takesOwn);
+  return (
+    isListOf(takes, isSort) &&
+    isListOf(gives, isSort) &&
+    (takesOwn === undefined || (isText(kind) && isListOf(notNamed, isText))) &&
+    isMaybeText(givesOwn)
+  );
 }
 
 /** An argument, or a value that a step gives. */
