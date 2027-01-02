@@ -548,7 +548,7 @@ function IfFields({ step, given, values, onStep }: StepFields) {
   );
 }
 
-/** The user isn't writing a value. */
+/** The user isn't writing a value to compare with. */
 const NOTHING = { text: "", isLast: false };
 
 /** All that an `if` compares with. Any one of them is enough. */
@@ -566,8 +566,14 @@ function Compared({
   onValues: (values: unknown[]) => void;
 }) {
   const { fixed, refs, typed } = choicesFor(sort, values, given);
-  /** What the user is writing. If that is another value, it is already the last one, so Save never misses it. */
-  const [{ text, isLast }, setOwn] = useState(NOTHING);
+  const last = compared.at(-1);
+  /**
+   * What the user is writing. If that is another value, it is already the last one, so Save never misses it. So is what isn't
+   * the number that it has to be, which is still here after the step was closed.
+   */
+  const [{ text, isLast }, setOwn] = useState(() =>
+    typed === "number" && typeof last === "string" ? { text: last, isLast: true } : NOTHING,
+  );
   const held = isLast ? compared.slice(0, -1) : compared;
   const says = (one: unknown) => valueOf(one, sort, given);
   const options = (all: unknown[]) =>
@@ -575,7 +581,7 @@ function Compared({
   const from = options(refs.map((ref) => ({ ref })));
   const add = (one: unknown) => {
     setOwn(NOTHING);
-    onValues([...compared, one]);
+    onValues([...(isNoValue(text, typed) ? held : compared), one]);
   };
   const box = useRef<HTMLDivElement>(null);
   const isFull = held.length >= given.names.limits.values;
@@ -634,7 +640,7 @@ function Compared({
               most={given.names.limits.text}
               placeholder={held.length > 0 ? "Another, then Enter" : "Write one, then Enter"}
               onText={(next) => {
-                const now = written(next, typed);
+                const now = isNoValue(next, typed) ? next : written(next, typed);
                 const isNew = now !== undefined && !has(held, now);
                 setOwn({ text: next, isLast: isNew });
                 onValues(isNew ? [...held, now] : held);
@@ -663,7 +669,10 @@ function Compared({
 /** Stands for what the user writes themselves, among what they can pick. */
 const WRITE = "write";
 
-/** What a text that the user writes is as a value, if it is one. */
+/**
+ * What a text that the user writes is as a value, if it is one. The spaces around it go: nobody sees them, a phone's keyboard
+ * adds them, and core would never find an address or a domain that has one.
+ */
 function written(text: string, typed: "text" | "number"): string | number | undefined {
   const own = text.trim();
   if (own === "" || typed === "text") {
@@ -671,6 +680,9 @@ function written(text: string, typed: "text" | "number"): string | number | unde
   }
   return Number.isFinite(Number(own)) ? Number(own) : undefined;
 }
+
+const isNoValue = (text: string, typed: "text" | "number" | undefined) =>
+  typed !== undefined && text.trim() !== "" && written(text, typed) === undefined;
 
 /** A field in which the user writes a text or a number. */
 function Type({
@@ -698,7 +710,7 @@ function Type({
   /** What is written, which may not be a number yet. */
   const [text, setText] = useState(String(value));
   const shown = onText ? String(value) : text;
-  const isNoNumber = shown.trim() !== "" && written(shown, typed) === undefined;
+  const isNoNumber = isNoValue(shown, typed);
   return (
     <>
       <input

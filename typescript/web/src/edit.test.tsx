@@ -239,6 +239,26 @@ test("what begins like one that is there doesn't take its place", async () => {
   ]);
 });
 
+test("what isn't a number has to be put right or cleared first", async () => {
+  await edit();
+  await press(/Message › domains contains/);
+  await pick("value", "Message › to count");
+  await pick("compare", "at least");
+  await write("any of", "5");
+  await after(() => fireEvent.keyDown(field("any of"), { key: "Enter" }));
+  await write("any of", "many");
+  await press("Save");
+  expect(sent()).toEqual([]);
+  expect(wrongs()).toContain("Compare it with a number.");
+  // It is still there after the step was closed.
+  await press("Close this step");
+  await press(/Message › to count at least/);
+  expect(field("any of").value).toBe("many");
+  await write("any of", "");
+  await press("Save");
+  expect(sent()).toEqual([{ steps: [look, { if: ["message.toCount", "atLeast", [5]] }, onLabel] }]);
+});
+
 test("yes or no takes the place of the other, and a number has to be one", async () => {
   await edit();
   await press(/^2 If/);
