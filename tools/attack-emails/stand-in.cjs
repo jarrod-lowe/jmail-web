@@ -44,7 +44,7 @@ const message = (id, body, more = {}) => ({
 
 const places = ["inbox", "now", "archive", "trash", "spam"].map((id) => ({ id, canMoveTo: true }));
 const account = (threads = [], more = false) => ({
-  id: "home", name: "Home", language: "en", counts: [{ list: "inbox", total: threads.length, unread: 0 }], inbox: { threads, more }, labels: [],
+  id: "home", name: "Home", language: "en", timeZone: "Pacific/Auckland", dayStartsAt: 7, counts: [{ list: "inbox", total: threads.length, unread: 0 }], inbox: { threads, more }, labels: [],
   liveChannel: "/madeup-live/changes/home",
 });
 

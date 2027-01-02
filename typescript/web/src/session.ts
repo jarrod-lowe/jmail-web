@@ -9,8 +9,10 @@ import {
 import { type BatchNow, type Before, openBatches } from "./batches";
 import {
   type Change,
+  hasWayBack,
   isAsAsked,
   isAt,
+  isSameTimer,
   isUnmoved,
   type Mark,
   openChanges,
@@ -44,6 +46,7 @@ import {
   Wrong,
 } from "./core";
 import { changesOf, type Draft, isChanged, openDraft, refused as withRefusals } from "./draft";
+import { dayOf, longDay, momentOf, soonest, type Zone } from "./days";
 import { searchesIn, threadEntry, threadFrom } from "./entry";
 import { accountsFor, isSearchable, keyOf, queryOf, type Wanted } from "./filters";
 import {
@@ -61,11 +64,13 @@ import {
 import {
   ALL,
   type Count,
+  DAY,
   FLAGGED,
   isLabelList,
   type List,
   listAt,
   mayBeFound,
+  NOW,
   placeName,
   SEARCH,
   SWEEP,
@@ -92,6 +97,8 @@ import { rulesOn } from "./which";
 export interface Listed {
   id: string;
   name: string;
+  /** Where it is, and when a day starts there. */
+  zone: Zone;
   /** How many threads its lists have. */
   counts: Count[];
   /** The labels that people made, in the order of their names. */
@@ -106,6 +113,9 @@ export interface Listed {
   /** What became of the search in this account, if the list is that of a search. */
   found?: Found | undefined;
 }
+
+/** Where a thread is to go, and for a day, when its time comes. */
+type MoveTo = Pick<What, "timer"> & { place: string };
 
 /** What becomes of asking core for older ones, if they aren't there. */
 export type Older = "loading" | "failed" | undefined;
@@ -280,12 +290,16 @@ export interface Session {
   move: (at: ThreadAddress, thread: Thread, place: string) => Promise<void>;
   /** Moves the open thread, and leaves it. */
   moveOpen: (place: string) => Promise<void>;
+  /** Moves the open thread to where it waits until a day, such as `2027-01-08`, and goes back to the list. */
+  putOffOpen: (day: string) => Promise<void>;
   /** Puts the flag on the open thread, or takes it off. */
   flag: () => Promise<void>;
   /** Changes the labels of a thread, with new ones made first. */
   label: (at: ThreadAddress, thread: Thread, picked: Picked) => Promise<void>;
   /** Moves the chosen threads. */
   moveAll: (chosen: Chosen[], place: string) => Promise<void>;
+  /** Moves them to where they wait until a day, also if they wait for another. It starts in each account when it does there. */
+  putOffAll: (chosen: Chosen[], day: string) => Promise<void>;
   /** Puts the flag on them all, or takes it off if they all have it. */
   flagAll: (chosen: Chosen[]) => Promise<void>;
   /** Marks them all read, or unread if none is unread. */
@@ -442,7 +456,7 @@ export function createSession(page: Document, browser: Browser): Session {
       drafts: new Map([...drafts].filter(([, draft]) => !isDeleted(draft))),
       starting: rules.starting(),
       hasStartingDot: startingDot.shows(),
-      accounts: given.map(({ id, name, counts, inbox, labels: named }) => {
+      accounts: given.map(({ id, name, counts, inbox, labels: named, timeZone, dayStartsAt }) => {
         // An account that is new has no earlier counts.
         const base = counted.given.find((one) => one.id === id);
         const came = base ? { ...base.inbox, asked: counted.asked } : { ...inbox, asked };
@@ -450,11 +464,15 @@ export function createSession(page: Document, browser: Browser): Session {
         const pages = held?.pages[id];
         const numbers = changes.counts(id, base ? base.counts : counts, came);
         const all = pages && joined(pages, held.asked);
-        const those = all && changes.list(id, list.id, all);
+        const listed = all && changes.list(id, list.id, all);
+        // Core has the one with the latest message first.
+        const those =
+          listed && list === DAY ? { ...listed, threads: soonest(listed.threads) } : listed;
         const found = now && (now.found[id] ?? NOT_SEARCHED);
         return {
           id,
           name,
+          zone: { timeZone, dayStartsAt },
           counts: numbers,
           labels: labels.of(id, named, asked),
           ...(those && all && list === SWEEP
@@ -602,7 +620,8 @@ export function createSession(page: Document, browser: Browser): Session {
   /**
    * Gets a list for each account, and keeps it, unless a newer one is there. It has as many threads as there were, so
    * nothing that somebody scrolled to goes. Each page starts where the one before it ended, so none is missed between
-   * two. `first` has the first pages, if they are there already.
+   * two. `first` has the first pages, if they are there already. Of what is coming back it gets all, as core doesn't
+   * have that in the order of the days.
    */
   async function getList(
     core: Core,
@@ -621,7 +640,10 @@ export function createSession(page: Document, browser: Browser): Session {
     const ids = (first?.given ?? screen.given).map(({ id }) => id).filter((id) => has(id, list));
     const isShort = (id: string) => {
       const got = pages[id];
-      return !got || (got.at(-1)?.next !== undefined && size(got) < size(pagesOf(list, id)));
+      return (
+        !got ||
+        (got.at(-1)?.next !== undefined && (list === DAY || size(got) < size(pagesOf(list, id))))
+      );
     };
     let isGone = false;
     // Somebody can get more of what there is meanwhile.
@@ -1216,13 +1238,13 @@ export function createSession(page: Document, browser: Browser): Session {
 
   /**
    * Leaves only the first page of the list that showed, so that it starts from its newest when it shows again. Sweep
-   * keeps all, as its batch goes on.
+   * keeps all, as its batch goes on, and so does what is coming back, as the soonest can be on any page.
    */
   function leaveList(from: LoggedIn): void {
     turns.list += 1;
     const lists = { ...from.lists };
     const held = lists[from.list.id];
-    if (held && from.list !== SWEEP) {
+    if (held && from.list !== SWEEP && from.list !== DAY) {
       const pages: Held["pages"] = {};
       for (const [id, all] of Object.entries(held.pages)) {
         pages[id] = all.slice(0, 1);
@@ -1508,15 +1530,29 @@ export function createSession(page: Document, browser: Browser): Session {
   const isOpenTo = (id: string) =>
     screen.name === "loggedIn" && screen.places.some((one) => one.id === id && one.canMoveTo);
 
+  const accountOf = (id: string) =>
+    screen.name === "loggedIn" ? screen.given.find((one) => one.id === id) : undefined;
+
+  /** What puts a thread of an account off until a day. Its rules read `next`, and those that it began with move it there. */
+  function untilDay(account: string, day: string): MoveTo {
+    const zone = accountOf(account);
+    return {
+      place: DAY.id,
+      ...(zone && { timer: { at: momentOf(day, zone), values: { next: { id: NOW.id } } } }),
+    };
+  }
+
   /** Moves a thread, and says so. With `undone`, that is the move that this takes back. */
-  async function move(
+  async function moveTo(
     at: ThreadAddress,
     shown: Thread,
-    place: string,
+    to: MoveTo,
     undone?: Change,
   ): Promise<void> {
-    const change: Change = { at, what: { place }, shown };
-    const back = () => move(at, changes.thread(at, shown, 0), shown.place, change);
+    const change: Change = { at, what: undone ? reversed(undone) : to, shown };
+    const back = () => moveTo(at, changes.thread(at, shown, 0), { place: shown.place }, change);
+    const isOther = (now: Thread) =>
+      now.place !== shown.place || !isSameTimer(now.timer, shown.timer);
     await act({
       change,
       ...(undone && {
@@ -1528,19 +1564,27 @@ export function createSession(page: Document, browser: Browser): Session {
         },
       }),
       line: (now) => ({
-        says: whereTo(shown, place, now, undone !== undefined),
+        says: whereTo(shown, to.place, now, undone !== undefined, accountOf(at.account)),
         subject: shown.subject,
-        ...(!undone && now.place !== shown.place && isOpenTo(shown.place) && { undo: back }),
+        ...(!undone &&
+          isOther(now) &&
+          isOpenTo(shown.place) &&
+          hasWayBack(change) && { undo: back }),
       }),
       notDone: (why) => NOT_MOVED[why] ?? "Couldn’t move this",
     });
   }
 
-  async function moveOpen(place: string): Promise<void> {
+  const move = (at: ThreadAddress, shown: Thread, place: string) => moveTo(at, shown, { place });
+
+  const moveOpen = (place: string) => moveOpenTo(() => ({ place }));
+  const putOffOpen = (day: string) => moveOpenTo((account) => untilDay(account, day));
+
+  async function moveOpenTo(whereFor: (account: string) => MoveTo): Promise<void> {
     const shown = opened();
     if (shown) {
       const { account, thread } = shown;
-      const done = move({ account, thread }, asOpened(shown), place);
+      const done = moveTo({ account, thread }, asOpened(shown), whereFor(account));
       goBack();
       await done;
     }
@@ -1700,7 +1744,8 @@ export function createSession(page: Document, browser: Browser): Session {
     });
   }
 
-  const canUndo = ({ what, shown }: Change) => what.place === undefined || isOpenTo(shown.place);
+  const canUndo = (change: Change) =>
+    hasWayBack(change) && (change.what.place === undefined || isOpenTo(change.shown.place));
 
   async function undoAll(done: Change[], line: Line): Promise<void> {
     const backs = done.map((change) => ({
@@ -1744,6 +1789,30 @@ export function createSession(page: Document, browser: Browser): Session {
             ? `Moved${number} back`
             : `Moved${number}${to === place ? "" : " back"} to ${placeName(to) ?? "another place"}`;
         }),
+      });
+    }
+  }
+
+  async function putOffAll(chosen: Chosen[], day: string): Promise<void> {
+    const [first, ...rest] = chosen;
+    if (first && rest.length === 0) {
+      await moveTo(first.at, first.thread, untilDay(first.at.account, day));
+    } else if (first) {
+      const together = chosen.map(({ at, thread }) => ({
+        at,
+        what: untilDay(at.account, day),
+        shown: thread,
+      }));
+      const zone = accountOf(first.at.account);
+      const until = zone ? ` until ${longDay(day, new Date(), zone)}` : "";
+      await actOnAll({
+        together,
+        line: named((done, number) =>
+          // The same line is for taking it back.
+          done.every((one) => together.some(({ what }) => what === one.what))
+            ? `Put off${number}${until}`
+            : `Moved${number} back`,
+        ),
       });
     }
   }
@@ -2444,9 +2513,11 @@ export function createSession(page: Document, browser: Browser): Session {
     markUnread,
     move: (at, thread, place) => move(at, thread, place),
     moveOpen,
+    putOffOpen,
     flag,
     label,
     moveAll,
+    putOffAll,
     flagAll,
     readAll,
     labelAll,
@@ -2491,8 +2562,12 @@ const everyRule = (lists: AccountRules["lists"]) => lists.flatMap(({ rules }) =>
 const saysDeleted = ({ name }: Rule) => `Deleted the rule “${name}”`;
 
 /** Whether a change says nothing. */
-const isEmpty = ({ putOn = [], takeOff = [], place, read }: What) =>
-  putOn.length + takeOff.length === 0 && place === undefined && read === undefined;
+const isEmpty = ({ putOn = [], takeOff = [], place, read, timer, clearTimer }: What) =>
+  putOn.length + takeOff.length === 0 &&
+  place === undefined &&
+  read === undefined &&
+  timer === undefined &&
+  !clearTimer;
 
 /** Why a call to core about threads failed, in a word. */
 function troubleOf(error: unknown): string {
@@ -2508,7 +2583,17 @@ function fresh(): Pick<LoggedIn, "now" | "refreshing" | "failed"> {
 }
 
 /** Says where a thread went that was to go to `asked`. Core's rules decide that, and it may be elsewhere. */
-function whereTo(before: Thread, asked: string, now: Thread, back: boolean): string {
+function whereTo(
+  before: Thread,
+  asked: string,
+  now: Thread,
+  back: boolean,
+  zone: Zone | undefined,
+): string {
+  if (now.place === asked && asked === DAY.id && now.timer && zone) {
+    const until = longDay(dayOf(now.timer.at, zone), new Date(), zone);
+    return `Put off until ${until}${back ? " again" : ""}`;
+  }
   const name = placeName(now.place) ?? "another place";
   if (now.place === asked) {
     return `Moved ${back ? "back " : ""}to ${name}`;

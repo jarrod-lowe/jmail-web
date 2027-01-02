@@ -62,6 +62,7 @@ async function show(html: string, id = "one") {
       list={SWEEP}
       name={SWEEP.name}
       now={read.thread}
+      day={undefined}
       unread={new Set()}
       labels={[]}
       rules={{ state: "loading" }}

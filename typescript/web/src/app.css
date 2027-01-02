@@ -557,6 +557,17 @@ search {
   height: var(--filter-icon);
 }
 
+/* The star of a flagged thread. On the button's own colour it has that of the words, so that it can be seen. */
+.filters [data-filter="flagged"] svg:first-child {
+  fill: var(--star);
+  stroke: var(--star);
+}
+
+.filters [data-filter="flagged"][aria-pressed="true"] svg:first-child {
+  fill: currentcolor;
+  stroke: currentcolor;
+}
+
 /* What a search says under its cards, and the way on from there. */
 .missing {
   display: grid;
@@ -633,7 +644,7 @@ search {
   white-space: nowrap;
 }
 
-.places button svg {
+:is(.parts, .places) svg {
   width: var(--icon-small);
   height: var(--icon-small);
 }
@@ -952,6 +963,14 @@ search {
   cursor: default;
 }
 
+.to button {
+  font-size: var(--box-text);
+}
+
+.to button:last-child {
+  flex-grow: var(--box-last);
+}
+
 .boxes small {
   font-size: var(--tiny);
   font-weight: var(--weight-quiet);
@@ -967,11 +986,11 @@ search {
   position: absolute;
   inset-block: 0;
   inset-inline-end: 0;
-  width: calc(5 * var(--box));
+  width: calc(var(--places) * var(--box));
 }
 
 .moving .face {
-  margin-inline-end: calc(5 * var(--box));
+  margin-inline-end: calc(var(--places) * var(--box));
 }
 
 /* A finger uncovers the row. swipe.ts sets how much of it shows. */
@@ -1015,7 +1034,7 @@ search {
 }
 
 .foot button {
-  min-height: var(--box);
+  min-height: var(--box-foot);
 }
 
 /* The bar for chosen threads. */
@@ -1082,18 +1101,18 @@ search {
 }
 
 .foot ~ .moved {
-  bottom: calc(var(--box) + var(--space));
+  bottom: calc(var(--box-foot) + var(--space));
   background: none;
 }
 
 .chooser ~ .moved {
-  bottom: calc(var(--box) + var(--space) + var(--chooser-top));
+  bottom: calc(var(--box-foot) + var(--space) + var(--chooser-top));
 }
 
 /* With the line that says why not all are chosen. */
 .chooser:has(.quiet) ~ .moved {
   bottom: calc(
-    var(--box) + var(--space) + var(--chooser-top) + var(--space-large) + var(--space-hair)
+    var(--box-foot) + var(--space) + var(--chooser-top) + var(--space-large) + var(--space-hair)
   );
 }
 
@@ -1442,6 +1461,29 @@ dialog::backdrop {
   gap: var(--space);
 }
 
+.end > :only-child {
+  margin-inline-start: auto;
+}
+
+/* Only what there is to choose from scrolls, so that the title and "Done" stay in view. */
+.sheet:has(> .list) {
+  display: flex;
+  flex-direction: column;
+  max-height: inherit;
+}
+
+/* The room around it is for the rings of what has the focus, which it would cut off. */
+.list {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-row);
+  min-height: var(--touch);
+  margin: calc(-1 * var(--space-tiny));
+  padding: var(--space-tiny);
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+
 .top h2 {
   font-size: var(--dialog-title);
   letter-spacing: var(--title-spacing);
@@ -1611,6 +1653,82 @@ dialog input::placeholder,
 .days input {
   appearance: none;
   font-size: var(--text);
+}
+
+/* Over the threads that come back on one day. */
+.day {
+  margin-top: var(--space-small);
+  font-size: var(--subject);
+  letter-spacing: normal;
+}
+
+/* Seven days in a row, so that each has the same one of the next week under it. */
+.calendar {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: var(--space-hair);
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.calendar > * {
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  min-width: 0;
+  min-height: var(--day);
+  padding: 0;
+  border-radius: var(--radius-small);
+  background: none;
+  color: inherit;
+  font-weight: var(--weight-quiet);
+  line-height: var(--label-line);
+}
+
+.calendar button {
+  box-shadow: inset 0 0 0 var(--hairline) var(--edge);
+}
+
+.calendar button[aria-pressed="true"] {
+  background: var(--button);
+  color: var(--button-ink);
+}
+
+.calendar small {
+  font-size: var(--tiny);
+}
+
+.calendar span {
+  color: var(--quiet-ink);
+}
+
+.later {
+  display: flex;
+  align-items: end;
+  gap: var(--space-small);
+}
+
+.later label {
+  display: grid;
+  flex: 1;
+  gap: var(--space-hair);
+  min-width: 0;
+  font-size: var(--small);
+  font-weight: var(--weight-strong);
+}
+
+/* Without this an iPhone makes it wider than its room. */
+.later input {
+  appearance: none;
+  font-size: var(--text);
+}
+
+.later .btn {
+  flex: none;
+  min-height: var(--touch);
+  border-radius: var(--radius-inner);
 }
 
 .manage form > label {
@@ -2495,9 +2613,24 @@ dialog input::placeholder,
   .parts a,
   .places > :is(a, button) {
     flex: 1 1 auto;
-    padding: 0 var(--space-small);
+    gap: var(--space-hair);
+    padding: 0 var(--space-tiny);
     font-size: var(--small);
     justify-content: center;
+  }
+
+  /* The icon and the count are over the word, as in the row of places, as the four have no room for all in one line. */
+  .parts a {
+    flex-wrap: wrap;
+    align-content: center;
+    padding-block: var(--space-tiny);
+    white-space: nowrap;
+  }
+
+  .parts a svg + span {
+    order: 1;
+    flex: 0 0 100%;
+    text-align: center;
   }
 
   .thread {
@@ -2578,6 +2711,14 @@ dialog input::placeholder,
   /* There are six, and "Unread" is the longest. */
   .chooser .boxes button {
     font-size: var(--tiny);
+  }
+}
+
+/* The narrowest phones have room for the words of the parts, but not for their icons too. */
+@media (max-width: 22rem) {
+  .parts svg,
+  .places a svg {
+    display: none;
   }
 }
 
