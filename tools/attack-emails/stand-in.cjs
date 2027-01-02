@@ -42,7 +42,7 @@ const message = (id, body, more = {}) => ({
   files: [], fileCount: 0, content: { version: "1", ...(body && { body }) }, ...more,
 });
 
-const places = ["inbox", "now", "archive", "trash", "spam"].map((id) => ({ id, canMoveTo: true }));
+const places = ["inbox", "now", "listen", "desk", "think", "day", "archive", "trash", "spam"].map((id) => ({ id, canMoveTo: true }));
 const account = (threads = [], more = false) => ({
   id: "home", name: "Home", language: "en", timeZone: "Pacific/Auckland", dayStartsAt: 7, counts: [{ list: "inbox", total: threads.length, unseen: 0 }], inbox: { threads, more }, labels: [],
   liveChannel: "/madeup-live/changes/home",
@@ -95,18 +95,25 @@ function contact(all, method, id, wanted) {
   return [200, now];
 }
 
-/** Moves threads and nothing else. Each one that isn't in the inbox any more leaves the first page of the account. */
-function modify(mail, id, changes) {
-  const { inbox } = mail.accounts.find((one) => one.id === id);
-  return changes.map(({ id: thread, place }) => {
-    const read = mail.reads[thread];
-    if (!read) return { id: thread, problem: "notFound" };
-    if (place) read.thread = { ...read.thread, place };
-    const rest = inbox.threads.filter((one) => one.id !== thread);
-    inbox.threads = read.thread.place === "inbox" ? [read.thread, ...rest] : rest;
-    return { id: thread, thread: read.thread };
+/** Changes threads as they are asked to, and answers with them. Each one that isn't in the inbox any more leaves the first page of the account. */
+function modify(mail, account, asked) {
+  const { inbox } = mail.accounts.find((one) => one.id === account);
+  return asked.map(({ id, place, seen, putOn = [], takeOff = [], timer }) => {
+    if (!mail.reads[id]) return { id, problem: "notFound" };
+    const { thread } = mail.reads[id];
+    const labels = [...thread.labels.filter((one) => !takeOff.includes(one.id)), ...putOn.map((one) => ({ id: one, by: "you", at: thread.lastAt }))];
+    Object.assign(thread, { labels, seen: seen ?? thread.seen, place: place ?? thread.place }, timer && { timer: { ...timer, by: "you" } });
+    if (place) {
+      const rest = inbox.threads.filter((one) => one.id !== id);
+      inbox.threads = place === "inbox" ? [thread, ...rest] : rest;
+    }
+    return { id, thread };
   });
 }
+/** The threads of a list, of those that can be read. */
+const listOf = (reads, list) =>
+  Object.values(reads).map(({ thread }) => thread).filter(({ place, seen, labels }) =>
+    place === list || list === "all" || (list === "unseen" && !seen) || labels.some(({ id }) => id === list));
 
 /**
  * `mail` has `accounts`, `reads` (threads by ID), `bodies` (by message ID) and perhaps `rules` and `contacts` (by account) and `starting` (rules). `files` has what core keeps, by the ID of
@@ -185,6 +192,7 @@ async function start({ mail, files = {}, web = {}, slow = 0, channel, change = (
         });
         return undefined;
       }
+      if (kind === "threads" && !id) return json({ threads: listOf(mail.reads, at.searchParams.get("list")), more: false });
       return json(kind === "threads" ? mail.reads[id] : mail.bodies?.[id]);
     }
     if (at.origin === FILES) {

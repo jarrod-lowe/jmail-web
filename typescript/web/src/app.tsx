@@ -1,6 +1,7 @@
 import {
   type ReactNode,
   useEffect,
+  useEffectEvent,
   useLayoutEffect,
   useMemo,
   useRef,
@@ -19,6 +20,7 @@ import { dayOn, PickDay } from "./day";
 import { NO_FILTERS } from "./filters";
 import { enterBox } from "./find";
 import { RuleFromEmail } from "./from-email";
+import { listen, type PageDeeds } from "./keys";
 import { keepLeft, ListPage } from "./list";
 import { LabelsMenu } from "./label";
 import { listName } from "./labels";
@@ -29,6 +31,7 @@ import { Actions, Band, Button, Says } from "./parts";
 import { PickLabels } from "./pick";
 import { RulesPage } from "./rule";
 import type { LoggedIn, Session } from "./session";
+import { Shortcuts } from "./shortcuts";
 import type { Side } from "./smooth";
 import { ThreadPage } from "./thread";
 
@@ -184,6 +187,8 @@ function Mail({
     () => new Set(places.filter((place) => place.canMoveTo).map(({ id }) => id)),
     [places],
   );
+  const onPage = useRef<PageDeeds>(null);
+  const [isListingKeys, setListingKeys] = useState(false);
   const refresh = () => {
     void session.refresh();
     if (!isList) {
@@ -201,6 +206,25 @@ function Mail({
     }
     void session.undo();
   };
+  const search = () => {
+    if (!enterBox()) {
+      goToBox();
+    }
+  };
+  const deeds = useEffectEvent(() => ({
+    page: onPage.current,
+    waiting: screen.waiting,
+    go: session.go,
+    undo: () => {
+      if (done?.undo) {
+        undo();
+      }
+    },
+    search,
+    help: () => setListingKeys(true),
+  }));
+  const { hasKeys } = screen;
+  useEffect(() => (hasKeys ? listen(() => deeds()) : undefined), [hasKeys]);
   const listed = ofThread?.page?.threads.find(({ id }) => id === thread?.thread);
   const notes = <Notices screen={screen} session={session} onUndo={undo} />;
   return (
@@ -215,17 +239,16 @@ function Mail({
         updating={screen.updating}
         hasStartingDot={screen.hasStartingDot}
         onGo={session.go}
-        onSearch={() => {
-          if (!enterBox()) {
-            goToBox();
-          }
-        }}
+        hasKeys={hasKeys}
+        onSearch={search}
+        onKeys={() => setListingKeys(true)}
         onRefresh={refresh}
         onLogOut={onLogOut}
       />
       {thread ? (
         <ThreadPage
           key={threadPath(thread)}
+          deeds={onPage}
           open={thread}
           side={came.side}
           subject={listed?.subject}
@@ -317,6 +340,7 @@ function Mail({
       ) : (
         <ListPage
           key={listKey}
+          deeds={onPage}
           list={list}
           side={came.side}
           accounts={accounts}
@@ -427,6 +451,9 @@ function Mail({
           }}
           onClose={closeDialog}
         />
+      )}
+      {isListingKeys && (
+        <Shortcuts isOn={hasKeys} onTurn={session.turnKeys} onClose={() => setListingKeys(false)} />
       )}
       {managed && (
         <ManageLabels

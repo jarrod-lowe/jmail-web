@@ -1,9 +1,11 @@
 import {
   Fragment,
   type ReactNode,
+  type Ref,
   useCallback,
   useEffect,
   useId,
+  useImperativeHandle,
   useLayoutEffect,
   useRef,
   useState,
@@ -21,6 +23,7 @@ import { foldsWith, foldTogether } from "./folds";
 import { Front, type FrontNeeds, looksOf, type Ticked } from "./front";
 import { type Group, orderOf } from "./groups";
 import { Icon } from "./icons";
+import { type PageDeeds, stepTo } from "./keys";
 import { CardLabels } from "./label";
 import { isFlagged, labelsOn, listName, type OwnLabel } from "./labels";
 import {
@@ -84,6 +87,7 @@ export function keepLeft(): (list: string) => Left {
 }
 
 export function ListPage({
+  deeds,
   list,
   side,
   accounts,
@@ -109,6 +113,8 @@ export function ListPage({
   onOlder,
   onAgain,
 }: {
+  /** What the keyboard shortcuts do here. */
+  deeds?: Ref<PageDeeds>;
   list: List;
   /** The side that it comes in from, if it does. */
   side?: Side | undefined;
@@ -169,9 +175,11 @@ export function ListPage({
   const { chosen, end } = choosing;
   const isChoosing = chosen.length > 0;
   const chosenPaths = new Set(chosen.map(({ at }) => threadPath(at)));
-  const [isLabelling, setLabelling] = useState(false);
-  if (isLabelling && !isChoosing) {
-    setLabelling(false);
+  /** The paths of the threads whose labels the user is choosing. */
+  const [labelling, setLabelling] = useState<ReadonlySet<string>>();
+  const labelled = all.filter(({ at }) => labelling?.has(threadPath(at)));
+  if (labelling && labelled.length === 0) {
+    setLabelling(undefined);
   }
   /** The threads that the user wants to put off, while they choose the day, and the card that it was asked on. */
   const [puttingOff, setPuttingOff] = useState<{ threads: Chosen[]; path?: string }>();
@@ -357,8 +365,16 @@ export function ListPage({
   );
   const isMore = having.some(({ page }) => page?.more);
   const [first] = chosen;
-  const isOfOne = chosen.every(({ at }) => at.account === first?.at.account);
-  const labelled = having.find(({ id }) => id === first?.at.account);
+  const isOfOne = areOfOne(chosen);
+  const ofFirst = having.find(({ id }) => id === first?.at.account);
+  const ofLabelled = having.find(({ id }) => id === labelled[0]?.at.account);
+  const label = (threads: Chosen[]) => {
+    if (areOfOne(threads)) {
+      setLabelling(new Set(threads.map(({ at }) => threadPath(at))));
+    } else {
+      many.tell("Each account has labels of its own. Choose threads of only one to label them.");
+    }
+  };
   const [zone, ...otherZones] = having
     .filter(({ id }) => puttingOff?.threads.some(({ at }) => at.account === id))
     .map((one) => one.zone);
@@ -371,6 +387,82 @@ export function ListPage({
     end();
     void many.moveAll(chosen, place);
   };
+  /** The card that has the focus, which can be one in another. */
+  const cardAt = (): Card | undefined => {
+    const path = document.activeElement?.closest<HTMLElement>(".row")?.dataset["path"];
+    const own = all.filter(({ at }) => threadPath(at) === path);
+    return (
+      cards.find((card) => card.path === path) ??
+      (path !== undefined && own.length > 0 ? { path, isFold: false, threads: own } : undefined)
+    );
+  };
+  /** Does something that may take the card with the focus off the list. */
+  const change = (what: (threads: Chosen[]) => Promise<void>) => {
+    const card = isChoosing ? undefined : cardAt();
+    if (card) {
+      leaveAt(card.path, true, new Set(card.threads.map(({ at }) => threadPath(at))));
+    }
+    if (isChoosing || card) {
+      void what(card?.threads ?? chosen);
+    }
+  };
+  useImperativeHandle(deeds, () => ({
+    step: (way) =>
+      stepTo(
+        rowsIn(main.current).map((box) => ({ box, focus: toFocus(box) })),
+        way,
+        "nearest",
+      ),
+    move: (place) => {
+      const card = isChoosing ? undefined : cardAt();
+      const threads = card?.threads ?? chosen;
+      const [one] = threads;
+      const isThere = place !== DAY.id && threads.every(({ thread }) => thread.place === place);
+      if (!one || isThere || !canMoveTo.has(place)) {
+        return;
+      }
+      if (!card) {
+        moveAll(place);
+      } else if (card.isFold) {
+        row.onMoveCard(card, place);
+      } else {
+        row.onMove(one.at, one.thread, place);
+      }
+    },
+    flag: () => change(many.flagAll),
+    mark: () => change(many.markAll),
+    label: () => {
+      const threads = isChoosing ? chosen : cardAt()?.threads;
+      if (threads) {
+        label(threads);
+      }
+    },
+    choose: () => {
+      const card = cardAt();
+      if (card) {
+        row.onChoose(
+          card.path,
+          card.threads.map(({ at }) => threadPath(at)),
+        );
+        // What had the focus is no link while the user chooses.
+        left.set({ wanted: true });
+      }
+    },
+    rest: () => {
+      const { activeElement } = document;
+      const archive = ".rest .btn";
+      if (activeElement instanceof HTMLElement && activeElement.matches(archive)) {
+        activeElement.click();
+        return;
+      }
+      // With several accounts, it is that of the one that the user is at.
+      const button =
+        activeElement?.closest("main section")?.querySelector<HTMLElement>(archive) ??
+        main.current?.querySelector<HTMLElement>(archive);
+      button?.focus({ preventScroll: true });
+      button?.scrollIntoView({ block: "nearest" });
+    },
+  }));
   const choices = {
     people: having.flatMap(({ page }) => (page?.threads ?? []).flatMap(({ people }) => people)),
     places,
@@ -485,7 +577,7 @@ export function ListPage({
             isOfOne
               ? dayOn(
                   chosen.map(({ thread }) => thread),
-                  labelled?.zone,
+                  ofFirst?.zone,
                   now,
                 )
               : undefined
@@ -494,15 +586,7 @@ export function ListPage({
           onAll={choosing.chooseAll}
           onEnd={end}
           onMove={moveAll}
-          onLabel={() => {
-            if (isOfOne) {
-              setLabelling(true);
-            } else {
-              many.tell(
-                "Each account has labels of its own. Choose threads of only one to label them.",
-              );
-            }
-          }}
+          onLabel={() => label(chosen)}
           onFlag={() => void many.flagAll(chosen)}
           onSeen={() => void many.markAll(chosen)}
         />
@@ -519,21 +603,25 @@ export function ListPage({
           }}
         />
       )}
-      {isLabelling && labelled && (
+      {ofLabelled && (
         <PickLabels
-          labels={labelled.labels}
-          threads={chosen.map(({ thread }) => thread)}
-          onPicked={(picked) => void many.labelAll(chosen, picked)}
+          labels={ofLabelled.labels}
+          threads={labelled.map(({ thread }) => thread)}
+          onPicked={(picked) => void many.labelAll(labelled, picked)}
           onManage={() => {
-            setLabelling(false);
-            onManage(labelled.id);
+            setLabelling(undefined);
+            onManage(ofLabelled.id);
           }}
-          onClose={() => setLabelling(false)}
+          onClose={() => setLabelling(undefined)}
         />
       )}
     </Smooth>
   );
 }
+
+/** Whether some threads are all of one account. */
+const areOfOne = ([first, ...rest]: Chosen[]) =>
+  rest.every(({ at }) => at.account === first?.at.account);
 
 /** What a card shows: a thread, or in Sweep those of one sender. */
 interface Card {

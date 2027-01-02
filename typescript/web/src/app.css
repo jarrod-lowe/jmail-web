@@ -220,6 +220,13 @@ nav .some {
   gap: var(--space-small);
 }
 
+/* Only for fingers, a list of keys is of no use. */
+@media not (any-pointer: fine) {
+  .tools .menu .keyed {
+    display: none;
+  }
+}
+
 .menu [aria-current] {
   background: var(--quiet-fill);
 }
@@ -1463,6 +1470,53 @@ dialog::backdrop {
 
 .end > :only-child {
   margin-inline-start: auto;
+}
+
+dialog:has(.keys) {
+  --dialog-width: var(--keys-dialog);
+}
+
+.sheet > .switch {
+  justify-self: start;
+  margin: 0;
+}
+
+.keys {
+  display: grid;
+  gap: var(--space-small);
+  margin: 0;
+}
+
+.keys > div {
+  display: grid;
+  grid-template-columns: var(--keys-width) minmax(0, 1fr);
+  gap: var(--space);
+  align-items: baseline;
+}
+
+.keys dt {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--space-hair);
+  color: var(--quiet-ink);
+  font-size: var(--label);
+}
+
+.keys dd {
+  margin: 0;
+}
+
+kbd {
+  min-width: var(--key);
+  padding: 0 var(--space-tiny);
+  border-radius: var(--space-hair);
+  background: var(--quiet-fill);
+  box-shadow: inset 0 0 0 var(--hairline) var(--edge);
+  color: var(--ink);
+  font: inherit;
+  font-weight: var(--weight-strong);
+  text-align: center;
 }
 
 /* Only what there is to choose from scrolls, so that the title and "Done" stay in view. */

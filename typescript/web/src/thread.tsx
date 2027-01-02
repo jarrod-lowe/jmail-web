@@ -6,6 +6,7 @@ import {
   useCallback,
   useEffect,
   useId,
+  useImperativeHandle,
   useLayoutEffect,
   useRef,
   useState,
@@ -18,7 +19,8 @@ import { Files, type GetLinks } from "./files";
 import { Icon } from "./icons";
 import { Chip } from "./label";
 import { isFlagged, labelsOn, type OwnLabel } from "./labels";
-import { type List, QUIET } from "./lists";
+import { type PageDeeds, stepTo } from "./keys";
+import { DAY, type List, QUIET } from "./lists";
 import { Boxes, LineButton } from "./move";
 import { shownName, visible } from "./names";
 import { Button, Deed, Failed, Link, Listing, Mark, OlderButton, Subject, Unseen } from "./parts";
@@ -48,6 +50,7 @@ export interface Senders {
 }
 
 export function ThreadPage({
+  deeds,
   open,
   side,
   subject,
@@ -76,6 +79,8 @@ export function ThreadPage({
   senders,
   onMove,
 }: {
+  /** What the keyboard shortcuts do here. */
+  deeds?: Ref<PageDeeds>;
   open: OpenThread;
   /** The side that it comes in from, if it does. */
   side?: Side | undefined;
@@ -128,6 +133,29 @@ export function ThreadPage({
   const here = now?.place;
   const isOn = now !== undefined && isFlagged(now);
   const own = now ? labelsOn(now, labels) : [];
+  const isShown = open.state === "shown";
+  // Core marks the newest message that came in, so without one there is nothing to mark.
+  const canMark = isShown && open.read.messages.some(({ direction }) => direction === "in");
+  const main = useRef<HTMLElement>(null);
+  useImperativeHandle(deeds, () => ({
+    step: (way) => {
+      const messages = [...(main.current?.querySelectorAll(".message") ?? [])];
+      stepTo(
+        messages.map((box) => ({ box, focus: box.querySelector("button") })),
+        way,
+        "start",
+      );
+    },
+    move: (place) => {
+      if (isShown && (place !== here || place === DAY.id) && canMoveTo.has(place)) {
+        onMove(place);
+      }
+    },
+    flag: () => isShown && onFlag(),
+    mark: () => canMark && onUnseen(),
+    label: () => isShown && onLabel(),
+    leave: onList,
+  }));
   useLayoutEffect(() => {
     // Newer browsers return a promise, which React would take for what cleans up.
     window.scrollTo(0, 0);
@@ -139,7 +167,7 @@ export function ThreadPage({
   }, [known]);
   return (
     <>
-      <main className={side ? `reading from-${side}` : "reading"}>
+      <main className={side ? `reading from-${side}` : "reading"} ref={main}>
         <div className="keep">
           <Link to={list.path} className="back" onPress={onList}>
             <Icon name="back" />
@@ -147,8 +175,7 @@ export function ThreadPage({
           </Link>
           {open.state === "shown" && (
             <fieldset aria-label="This conversation">
-              {/* Core marks the newest message that came in, so without one there is nothing to mark. */}
-              {open.read.messages.some(({ direction }) => direction === "in") && (
+              {canMark && (
                 <Deed icon="mail" onPress={onUnseen} name="Mark unseen">
                   Unseen
                 </Deed>

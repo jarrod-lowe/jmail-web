@@ -116,6 +116,13 @@ export function SearchBox({
             setLacking(false);
             setText(target.value);
           }}
+          onKeyDown={(event) => {
+            // The browser would empty the box. This only leaves it, so that the keyboard shortcuts work again.
+            if (event.key === "Escape") {
+              event.preventDefault();
+              document.querySelector<HTMLElement>("h1")?.focus({ preventScroll: true });
+            }
+          }}
         />
         {(text !== "" || sought || number > 0) && (
           <button
