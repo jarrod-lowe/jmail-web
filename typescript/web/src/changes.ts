@@ -68,6 +68,11 @@ export interface Changes {
   /** A list with the threads that are in it now. */
   list: (account: string, list: string, page: Page) => { threads: Thread[]; more: boolean };
   /**
+   * The same of threads that core chose for another reason than what they are, such as by a search. So no other comes in,
+   * and they stay in core's order.
+   */
+  among: (account: string, list: string, page: Omit<Page, "more">) => Thread[];
+  /**
    * How many threads the lists have now, from how many core said. That was asked for at `asked`, and has to have been
    * `quietSince` then when it came, as a count doesn't say whether it has a change that was on its way. `threads` came
    * with the counts, so they say how a thread was counted. What the user saw of it may be newer.
@@ -131,6 +136,10 @@ export function openChanges(): Changes {
     return [...first.values()].map(({ at, was }) => thread(at, was, asked));
   }
 
+  /** The threads of a page as they are now, in its order. */
+  const here = (account: string, { threads, asked }: Omit<Page, "more">) =>
+    threads.map((one) => thread({ account, thread: one.id }, one, asked));
+
   /** The first change of each thread since `asked`. */
   function firsts(account: string, asked: number): Change[] {
     const first = new Map<string, Change>();
@@ -169,15 +178,15 @@ export function openChanges(): Changes {
     thread,
     unread,
     list: (account, list, page) => {
-      const here = page.threads.map((one) => thread({ account, thread: one.id }, one, page.asked));
       const came = others(account, page).filter((one) => !isTooOld(one, page));
       return {
-        threads: [...here, ...came]
+        threads: [...here(account, page), ...came]
           .filter((one) => belongs(one, list))
           .toSorted((a, b) => Date.parse(b.lastAt) - Date.parse(a.lastAt)),
         more: page.more,
       };
     },
+    among: (account, list, page) => here(account, page).filter((one) => belongs(one, list)),
     counts: (account, given, { threads, asked }) => {
       const were = firsts(account, asked).map(({ at, shown }) => {
         const was = threads.find(({ id }) => id === at.thread) ?? shown;

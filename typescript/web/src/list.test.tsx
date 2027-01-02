@@ -49,6 +49,9 @@ function show(
       canMoveTo={canMoveTo}
       left={keepLeft()("inbox")}
       many={many}
+      onSearch={nothing}
+      onClear={nothing}
+      onSearchAgain={nothing}
       onManage={nothing}
       onGo={opened}
       onMove={moved}

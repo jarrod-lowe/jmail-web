@@ -68,7 +68,7 @@ const title = () => screen.getByRole("heading", { level: 1 }).textContent;
 const nameOf = (one: Element) => one.getAttribute("aria-label") ?? one.textContent;
 const buttons = () => screen.queryAllByRole("button").map(nameOf);
 /** The button that gets the list again says whether it is busy. */
-const refreshButton = () => buttons()[0];
+const refreshButton = () => buttons()[1];
 async function logOut(): Promise<void> {
   await press("Menu");
   await press("Log out");
@@ -123,6 +123,7 @@ test("the whole way: log in, see the inbox, log out, with no token anywhere it c
   expect(title()).toBe("Sweep");
   expect(screen.getByText("Kia ora")).toBeTruthy();
   expect(buttons()).toEqual([
+    "Search",
     "Refresh",
     "Menu",
     "Choose: Kia ora",
