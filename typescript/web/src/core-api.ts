@@ -1,5 +1,5 @@
-// Made by openapi-typescript 7.13.0 from api/openapi.yaml in jmail-core, before the commit that says "seen" and
-// "unseen" there, so it is to be made again once that is merged.
+// Made by openapi-typescript 7.13.0 from api/openapi.yaml in jmail-core, at commit
+// 53ec343c576282935c78b7af4fde2da90dae13b3.
 // docs/ARCHITECTURE.md says how to make it again.
 
 /**
