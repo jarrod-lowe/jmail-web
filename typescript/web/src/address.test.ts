@@ -1,5 +1,5 @@
 import { expect, test } from "vitest";
-import { rulesAt, rulesPath, threadAt, threadPath } from "./address";
+import { isNewRule, newRulePath, rulesAt, rulesPath, threadAt, threadPath } from "./address";
 
 test("a thread's path has its IDs, and gives them back", () => {
   const address = { account: "madeup1", thread: "mfrggzdfmztwq2lknnwg23tpob" };
@@ -27,6 +27,13 @@ test("the rules have a path, and so has each of them", () => {
   expect(rulesPath({ at })).toBe("/rules/madeup1/replies-to-you_2");
   expect(rulesAt(rulesPath())).toEqual({});
   expect(rulesAt(rulesPath({ at }))).toEqual({ at });
+});
+
+test("the rule that the user is making has a path too", () => {
+  expect(newRulePath("madeup1")).toBe("/rules/madeup1/+");
+  const at = rulesAt("/rules/madeup1/+")?.at ?? { account: "", rule: "" };
+  expect([at.account, isNewRule(at)]).toEqual(["madeup1", true]);
+  expect(isNewRule({ account: "madeup1", rule: "school" })).toBe(false);
 });
 
 test.each(["/", "/rules/", "/rules/a", "/rules/a/b/c", "/rules/a/9", "/rules/a/%2e", "/x/rules"])(

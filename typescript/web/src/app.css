@@ -1971,8 +1971,12 @@ dialog input::placeholder,
 }
 
 /* It lies over the end of the row that opens and closes the message. Its two names take as much room, so nothing moves. */
-.addresses button {
+.addresses .acts {
   position: relative;
+  justify-content: flex-end;
+}
+
+.addresses .acts button:last-child {
   min-width: var(--mark-button);
   text-align: end;
 }
@@ -2788,6 +2792,11 @@ dialog input::placeholder,
 
   .message {
     padding-inline: var(--space-row);
+  }
+
+  /* Beside the address there is only room for one. */
+  .addresses .acts {
+    grid-column: 1 / -1;
   }
 
   .reading .page {

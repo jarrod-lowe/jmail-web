@@ -61,13 +61,13 @@ import {
 import { dayOf, longDay, momentOf, type Zone } from "./days";
 import {
   changesOf,
-  type Content,
   contentOf,
   type Draft,
   isChanged,
   newDraft,
   openDraft,
   refused as withRefusals,
+  type Start,
 } from "./draft";
 import { orderOf } from "./groups";
 import { searchesIn, threadEntry, threadFrom } from "./entry";
@@ -361,7 +361,9 @@ export interface Session {
    * Begins to make a rule in the list for an event, with what it has already if anything. An account has one at a time, by
    * `newRulePath`. It gives whether it began, as there can be one that isn't saved.
    */
-  newRule: (account: string, when: string, place: Spot, has?: Partial<Content>) => boolean;
+  newRule: (account: string, when: string, place: Spot, has?: Start) => boolean;
+  /** Gets what it takes to begin a rule away from the page of the rules. */
+  getRulesOf: (account: string) => Promise<void>;
   /** Changes what isn't saved yet of the rule with this path. */
   changeDraft: (path: string, become: (draft: Draft) => Draft) => void;
   /** Saves what the user changed, or the new rule. It gives the path of the rule if core took it. It can be undone. */
@@ -2236,14 +2238,19 @@ export function createSession(page: Document, browser: Browser): Session {
     redraw();
   }
 
-  function newRule(...[account, when, place, content]: Parameters<Session["newRule"]>): boolean {
+  function newRule(...[account, when, place, start]: Parameters<Session["newRule"]>): boolean {
     const path = newRulePath(account);
-    if (drafts.has(path)) {
+    const had = drafts.get(path);
+    if (had && isChanged(had)) {
       return false;
     }
-    drafts.set(path, newDraft(account, when, place, content));
+    drafts.set(path, newDraft(account, when, place, start));
     redraw();
     return true;
+  }
+
+  async function getRulesOf(account: string): Promise<void> {
+    await Promise.all([rules.loadNames(), rules.load(account)]);
   }
 
   /** What is on its way to core stays as it was sent. */
@@ -2770,6 +2777,7 @@ export function createSession(page: Document, browser: Browser): Session {
     keepSteps,
     editRule,
     newRule,
+    getRulesOf,
     changeDraft,
     saveDraft,
     dropDraft,
