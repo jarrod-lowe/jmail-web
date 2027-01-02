@@ -58,6 +58,9 @@ export class Busy extends Unsure {}
 /** Another label of the account has the name. */
 export class NameTaken extends Error {}
 
+/** Another rule of the account has the ID. */
+export class IdTaken extends Error {}
+
 /** The account has as many labels, or rules, as it can. */
 export class TooMany extends Error {}
 
@@ -393,6 +396,9 @@ async function conflict(response: Response): Promise<Error> {
   const says = "core gave a 409";
   if (kind === "overQuota") {
     return new TooMany(says);
+  }
+  if (kind === "conflict" && mistakes.some(({ at }) => at === "/id")) {
+    return new IdTaken(says);
   }
   if (kind !== "conflict" || mistakes.length > 0) {
     return mistakes.some(({ at }) => at === "/name") ? new NameTaken(says) : new Error(says);

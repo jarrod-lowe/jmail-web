@@ -4,6 +4,7 @@ import {
   addStep,
   changeStep,
   changesOf,
+  contentOf,
   choicesFor,
   comparisonsFor,
   type Draft,
@@ -11,6 +12,7 @@ import {
   isChanged,
   moveStep,
   mistakesIn,
+  newDraft,
   openDraft,
   partsFor,
   refused,
@@ -283,4 +285,17 @@ test("what core refuses is at its step, until the user changes that", () => {
   expect(mistakesIn(moved, given).some(({ step }) => step === keyOf(draft, 1))).toBe(true);
   const fixed = changeStep(draft, keyOf(draft, 1), withArg(toNow, "place", { id: "desk" }));
   expect(mistakesIn(fixed, given).some(({ step }) => step === keyOf(draft, 1))).toBe(false);
+});
+
+test("a new rule is not saved once there is something in it", () => {
+  const place = { above: ["join"], below: [] };
+  const empty = newDraft("home", "message.arrives", place);
+  expect(isChanged(empty)).toBe(false);
+  expect(says(empty)).toEqual(["Give it a name.", "Add at least one step."]);
+  expect(isChanged({ ...empty, name: "School" })).toBe(true);
+  const draft = addStep({ ...empty, name: " School " }, "stop");
+  expect(contentOf(draft)).toEqual({ name: "School", steps: [{ stop: true }] });
+  const begun = newDraft("home", "message.arrives", place, { name: "School", steps: [look] });
+  expect(isChanged(begun)).toBe(true);
+  expect(addStep(begun, "do").open).toBe(1);
 });

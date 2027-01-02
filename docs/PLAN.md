@@ -345,7 +345,7 @@ Agreed with the owner on 2027-01-02, from sketches. Four PRs, which change only 
 | | What | |
 | --- | --- | --- |
 | 1 | Change a rule | Built |
-| 2 | Make a rule, with a **+** in the list | Not built yet |
+| 2 | Make a rule, with a **+** in the list | Built |
 | 3 | Start a rule from an email | Not built yet |
 | 4 | Set and read the values that a rule names itself, for a timer | Not built yet |
 
@@ -369,18 +369,22 @@ Changing a rule:
 - **If a rule is changed on two devices, the last one saved wins,** as core doesn't check. Only what the user changed is sent, so
   a new name on one device and new steps on another both stay.
 
-Making a rule, which isn't built yet:
+Making a rule:
 
 - **A line with a + is between the rules, before the first and after the last** (the owner's idea). It makes a rule there, with no
   steps. So there is no "New rule" button, and no question of where it goes.
 - **There is one unsaved new rule at a time.** The lines are hidden until it is saved or cancelled. It can be moved up and down
-  before that.
+  before that. What isn't saved of it stays as it does for a change.
+- **"Undo" deletes it again,** unless what it says was changed since.
+- **A new rule is on once it is saved,** and acts only on what happens from then on.
+
+Starting a rule from an email, which isn't built yet:
+
 - **"Make a rule" is on each message that came in.** It lists what the message has: who it is from, the domains, who it is to, the
   subject and the kind of sender. Nothing is ticked, and each tick becomes an `if`. If it isn't proven who sent the message, it
   offers what the message claims.
 - **The editor then opens with an empty "Do",** under the sender's name. The rule goes just below the last one that has a "Join
   thread" step, as a rule above that can't label or move the thread.
-- **A new rule is on once it is saved,** and acts only on what happens from then on.
 
 #### Web 14: Sweep in batches
 

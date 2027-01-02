@@ -2,6 +2,7 @@ import { expect, test, vi } from "vitest";
 import {
   Busy,
   Limited,
+  IdTaken,
   NameTaken,
   NoAccount,
   NotThere,
@@ -453,6 +454,7 @@ test.each<[string, Call, string, string | undefined, unknown, boolean]>([
 
 test.each<[string, () => Response, object]>([
   ["the name is taken", () => said("conflict", "/name"), NameTaken],
+  ["the ID is taken", () => said("conflict", "/id"), IdTaken],
   ["there are too many", () => said("overQuota"), TooMany],
   ["the name is wrong", () => new Response(null, { status: 400 }), Wrong],
   ["there is no such label", () => new Response(null, { status: 404 }), NotThere],

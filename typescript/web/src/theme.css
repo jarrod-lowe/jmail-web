@@ -141,6 +141,8 @@
   /* The number and the kind of a rule's step, and the switch that turns a rule on. */
   --step-number: 1rem;
   --step-kind: 2.5rem;
+  /* The round + between two rules. */
+  --plus: 1.5rem;
   /* The name of something in a step, beside what it is. */
   --step-label: 5rem;
   --switch: 2.75rem;

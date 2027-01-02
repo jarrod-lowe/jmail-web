@@ -45,6 +45,38 @@ export function Button({
   );
 }
 
+/** Buttons that move something up or down in its list. */
+export function Ways({
+  name,
+  isFirst,
+  isLast,
+  onMove,
+}: {
+  name: string;
+  isFirst: boolean;
+  isLast: boolean;
+  onMove: (way: "up" | "down", button: HTMLElement) => void;
+}) {
+  const ways = [
+    { way: "up", isEnd: isFirst },
+    { way: "down", isEnd: isLast },
+  ] as const;
+  return ways.map(({ way, isEnd }) => (
+    <button
+      key={way}
+      type="button"
+      className={`way ${way}`}
+      aria-label={`Move ${way}: ${name}`}
+      title={`Move ${way}`}
+      // It can still have the focus, which would be nowhere once it is at the end.
+      aria-disabled={isEnd}
+      onClick={({ currentTarget }) => !isEnd && onMove(way, currentTarget)}
+    >
+      <Icon name={way} />
+    </button>
+  ));
+}
+
 /** Says that something didn't come, with a way to ask again. */
 export function Failed({ what, onAgain }: { what: string; onAgain: () => void }) {
   return (
