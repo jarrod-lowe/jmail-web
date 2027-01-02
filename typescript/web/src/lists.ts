@@ -29,8 +29,8 @@ export interface Tab {
 /** The owner's name for it. Core calls it `inbox`. */
 export const SWEEP: List = { id: "inbox", name: "Sweep", path: "/", counted: true };
 export const ARCHIVE: List = { id: "archive", name: "Archive", path: "/everything/archive" };
-const TRASH: List = { id: "trash", name: "Trash", path: "/everything/trash" };
-const SPAM: List = { id: "spam", name: "Spam", path: "/everything/spam" };
+export const TRASH: List = { id: "trash", name: "Trash", path: "/everything/trash" };
+export const SPAM: List = { id: "spam", name: "Spam", path: "/everything/spam" };
 export const NOW: List = { id: "now", name: "Now", path: "/now", counted: true };
 const LISTEN: List = { id: "listen", name: "Listen", path: "/waiting/listen", counted: true };
 const DESK: List = { id: "desk", name: "Desk", path: "/waiting/desk", counted: true };

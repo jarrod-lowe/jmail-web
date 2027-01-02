@@ -4,7 +4,7 @@ import { Icon } from "./icons";
 import { isFlagged } from "./labels";
 import { QUIET } from "./lists";
 import { Boxes } from "./move";
-import { Deed } from "./parts";
+import { Deed, isCovered } from "./parts";
 import type { Chosen } from "./session";
 
 /** How many threads core changes in one call. */
@@ -97,8 +97,7 @@ export function ChooseBar({
   useEffect(() => {
     const key = (event: KeyboardEvent) => {
       // What lies over the list closes first.
-      const isUnder = document.querySelector('dialog[open], header [aria-expanded="true"]');
-      if (event.key === "Escape" && !isUnder) {
+      if (event.key === "Escape" && !isCovered()) {
         end();
       }
     };

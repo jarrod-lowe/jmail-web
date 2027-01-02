@@ -103,6 +103,10 @@
   /* The rest of the page is as wide on each side of the cards. */
   --side-width: min(10.625rem, (100vw - var(--page-width)) / 2 - 1rem);
   --touch: 2.875rem;
+  /* The list of shortcuts, its column of keys, and the narrowest key. */
+  --keys-dialog: 34rem;
+  --keys-width: min(11.5rem, 42%);
+  --key: 1.625rem;
   --card-width: 30rem;
   --page-width: 47.5rem;
   --mark: 2.25rem;

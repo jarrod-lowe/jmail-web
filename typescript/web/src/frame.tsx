@@ -111,10 +111,18 @@ function fill(
   const observer = new ResizeObserver(fit);
   observer.observe(body);
   // The build makes each colour of the theme the one for light or for dark, so the frame has to be told.
+  // No key that is pressed in the frame is heard outside it, so the frame passes it on.
+  const passOn = (event: KeyboardEvent) => {
+    if (!frame.dispatchEvent(new KeyboardEvent(event.type, event))) {
+      event.preventDefault();
+    }
+  };
+  page.addEventListener("keydown", passOn);
   const dark = window.matchMedia("(prefers-color-scheme: dark)");
   dark.addEventListener("change", dress);
   return () => {
     observer.disconnect();
+    page.removeEventListener("keydown", passOn);
     dark.removeEventListener("change", dress);
   };
 }
