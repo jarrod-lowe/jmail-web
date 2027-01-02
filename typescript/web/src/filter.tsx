@@ -1,4 +1,4 @@
-import { type FormEvent, type ReactNode, useId, useState } from "react";
+import { type ReactNode, useId, useRef, useState } from "react";
 import { flushSync } from "react-dom";
 import type { Person } from "./core";
 import { Dialog } from "./dialog";
@@ -20,7 +20,7 @@ import {
   type When,
 } from "./filters";
 import { Icon } from "./icons";
-import { FLAGGED, placeName } from "./lists";
+import { FLAGGED, type List, placeName, UNREAD } from "./lists";
 import { visible } from "./names";
 import { Button, Problem } from "./parts";
 import type { Listed } from "./session";
@@ -38,8 +38,8 @@ const DIALOGS = { from: FromDialog, when: WhenDialog, places: PlacesDialog, labe
 type Opens = keyof typeof DIALOGS;
 
 /**
- * The filters, in a row. Two of them change at a press, and the others in a dialog, which says what it changed once it
- * closes, as each may search, and that costs. `onChange` shows the new search at once, if there is one.
+ * The filters, in a row. Two of them change at a press, and the others in a dialog, which says what it changed only
+ * at "Done", as each change may search, and that costs. `onChange` shows the new search at once, if there is one.
  */
 export function FilterRow({
   id,
@@ -61,8 +61,7 @@ export function FilterRow({
   /** The page of a new search has buttons of its own, and the focus goes to the same one there. */
   const change = (by: string, some: Partial<Filters>) => {
     flushSync(() => onChange({ ...filters, ...some }));
-    const button = document.querySelector<HTMLElement>(`.filters [data-filter="${by}"]`);
-    button?.focus({ preventScroll: true });
+    focusOn(by);
   };
   const opener = (what: Opens, name: string, unset: string, says: string | undefined) => (
     <button
@@ -77,13 +76,14 @@ export function FilterRow({
       <Icon name="down" />
     </button>
   );
-  const toggle = (what: "unread" | "flagged", name: string) => (
+  const toggle = (what: "unread" | "flagged", { name, icon = "" }: List) => (
     <button
       type="button"
       data-filter={what}
       aria-pressed={filters[what]}
       onClick={() => change(what, { [what]: !filters[what] })}
     >
+      <Icon name={icon} />
       {name}
       {filters[what] && <Icon name="close" />}
     </button>
@@ -95,14 +95,16 @@ export function FilterRow({
       {opener("when", "When", "Any time", saysWhen(filters.when))}
       {opener("places", "Place", "Any place", saysPlaces(filters.places))}
       {opener("labels", "Label", "Label", saysLabelled(names))}
-      {toggle("unread", "Unread")}
-      {toggle("flagged", FLAGGED.name)}
+      {toggle("unread", UNREAD)}
+      {toggle("flagged", FLAGGED)}
       {Open && (
         <Open
           filters={filters}
           choices={choices}
           onDone={(some) => {
-            setOpen(undefined);
+            // Safari doesn't give a button the focus when it is pressed, so the dialog may not know it.
+            flushSync(() => setOpen(undefined));
+            focusOn(open);
             if (some) {
               change(open, some);
             }
@@ -113,10 +115,15 @@ export function FilterRow({
   );
 }
 
+const focusOn = (filter: string) =>
+  document
+    .querySelector<HTMLElement>(`.filters [data-filter="${filter}"]`)
+    ?.focus({ preventScroll: true });
+
 interface Chooses {
   filters: Filters;
   choices: Choices;
-  /** The dialog closes, with what the user changed in it, or nothing. */
+  /** The dialog closes, with what the user changed in it. With nothing, all stays as it was. */
   onDone: (some?: Partial<Filters>) => void;
 }
 
@@ -145,6 +152,7 @@ function FromDialog({ filters: { from }, choices, onDone }: Chooses) {
   const [typed, setTyped] = useState("");
   const [problem, setProblem] = useState<string>();
   const [isPhone] = useState(isTouched);
+  const field = useRef<HTMLInputElement>(null);
   const people = [
     ...new Map([...added, ...from, ...choices.people].map((one) => [personKey(one), one])),
   ];
@@ -154,34 +162,52 @@ function FromDialog({ filters: { from }, choices, onDone }: Chooses) {
     if (!isFull) {
       setChosen(toggled(chosen, key));
     }
-    return !isFull;
   };
-  const add = (event: FormEvent) => {
-    event.preventDefault();
+  const those = (now: ReadonlySet<string>) =>
+    people.flatMap(([key, one]) => (now.has(key) ? [one] : []));
+  const refuse = (why: string) => {
+    setProblem(why);
+    field.current?.focus();
+  };
+  /** Adds what was typed, and gives all who are then chosen, or nothing if it can't be added. */
+  const add = (): Person[] | undefined => {
     const value = addressIn(typed);
     if (value === undefined) {
-      setProblem("Type a whole address, such as name@example.com.");
-      return;
+      refuse("Type a whole address, such as name@example.com.");
+      return undefined;
     }
     const person = { kind: "email", value };
     const key = personKey(person);
-    if (chosen.has(key) || tick(key)) {
-      if (!people.some(([there]) => there === key)) {
-        setAdded([person, ...added]);
-      }
-      setTyped("");
+    if (!chosen.has(key) && chosen.size >= MOST_CHOSEN) {
+      refuse(TOO_MANY);
+      return undefined;
+    }
+    const isNew = !people.some(([there]) => there === key);
+    const now = new Set([...chosen, key]);
+    setChosen(now);
+    setAdded(isNew ? [person, ...added] : added);
+    setTyped("");
+    setProblem(undefined);
+    return [...(isNew ? [person] : []), ...those(now)];
+  };
+  const done = () => {
+    const now = typed.trim() === "" ? those(chosen) : add();
+    if (now) {
+      onDone(differ(new Set(now.map(personKey)), from.map(personKey)) ? { from: now } : undefined);
     }
   };
-  const done = () =>
-    onDone(
-      differ(chosen, from.map(personKey))
-        ? { from: people.flatMap(([key, one]) => (chosen.has(key) ? [one] : [])) }
-        : undefined,
-    );
   return (
-    <Dialog title="From" onClose={done}>
-      <form className="field" noValidate onSubmit={add}>
+    <Dialog title="From" onClose={() => onDone()}>
+      <form
+        className="field"
+        noValidate
+        onSubmit={(event) => {
+          event.preventDefault();
+          add();
+        }}
+      >
         <input
+          ref={field}
           type="email"
           aria-label="A whole email address"
           placeholder="A whole email address"
@@ -198,32 +224,36 @@ function FromDialog({ filters: { from }, choices, onDone }: Chooses) {
         </button>
       </form>
       <Problem says={problem} />
-      <fieldset className="ticks" aria-label="People">
-        {people.map(([key, { name, value }], nth) => (
-          <Tick
-            key={key}
-            isOn={chosen.has(key)}
-            isFirst={isPhone && nth === 0}
-            onTick={() => tick(key)}
-          >
-            {name !== undefined && visible(name) ? (
-              <span>
-                <bdi>{name.trim()}</bdi>{" "}
-                <small>
-                  <bdi>{value}</bdi>
-                </small>
-              </span>
-            ) : (
-              <bdi>{value}</bdi>
-            )}
-          </Tick>
-        ))}
-      </fieldset>
-      <Clear
-        onPress={() => {
+      <div className="list">
+        <fieldset className="ticks" aria-label="People">
+          {people.map(([key, { name, value }], nth) => (
+            <Tick
+              key={key}
+              isOn={chosen.has(key)}
+              isFirst={isPhone && nth === 0}
+              onTick={() => tick(key)}
+            >
+              {name !== undefined && visible(name) ? (
+                <span>
+                  <bdi>{name.trim()}</bdi>{" "}
+                  <small>
+                    <bdi>{value}</bdi>
+                  </small>
+                </span>
+              ) : (
+                <bdi>{value}</bdi>
+              )}
+            </Tick>
+          ))}
+        </fieldset>
+      </div>
+      <End
+        onClear={() => {
           setChosen(new Set());
+          setTyped("");
           setProblem(undefined);
         }}
+        onDone={done}
       />
     </Dialog>
   );
@@ -236,7 +266,8 @@ function WhenDialog({ filters: { when }, onDone }: Chooses) {
   );
   const [days, setDays] = useState({ from: "", to: "", ...when });
   const { from, to } = days;
-  const problem = kind === "days" ? datesProblem(from, to) : undefined;
+  const [problem, setProblem] = useState<string>();
+  const fields = { from: useRef<HTMLInputElement>(null), to: useRef<HTMLInputElement>(null) };
   const now = ((): When | undefined => {
     if (kind !== "days") {
       return kind === "any" ? undefined : { last: kind };
@@ -246,6 +277,21 @@ function WhenDialog({ filters: { when }, onDone }: Chooses) {
       : { ...(from !== "" && { from }), ...(to !== "" && { to }) };
   })();
   const isNew = JSON.stringify([now]) !== JSON.stringify([when]);
+  /** The browser gives such a date as an empty one, and it would be left out without a word. */
+  const halfTyped = () => {
+    const which = (["from", "to"] as const).find((one) => fields[one].current?.validity.badInput);
+    return which && { which, says: "Type the whole date, or leave it empty." };
+  };
+  /** Only now does it say what is wrong, as until then the user may still be typing. */
+  const done = () => {
+    const wrong = kind === "days" ? (halfTyped() ?? datesProblem(from, to)) : undefined;
+    if (wrong) {
+      setProblem(wrong.says);
+      fields[wrong.which].current?.focus();
+    } else {
+      onDone(isNew ? { when: now } : undefined);
+    }
+  };
   const radio = (value: typeof kind, name: string) => (
     <label key={value}>
       <input
@@ -253,7 +299,10 @@ function WhenDialog({ filters: { when }, onDone }: Chooses) {
         name={group}
         checked={kind === value}
         data-first={kind === value ? true : undefined}
-        onChange={() => setKind(value)}
+        onChange={() => {
+          setKind(value);
+          setProblem(undefined);
+        }}
       />
       <span>{name}</span>
     </label>
@@ -262,29 +311,35 @@ function WhenDialog({ filters: { when }, onDone }: Chooses) {
     <label>
       {name}
       <input
+        ref={fields[which]}
         type="date"
         min={FIRST_DAY}
         max={LAST_DAY}
         value={days[which]}
-        onChange={({ target }) => setDays({ ...days, [which]: target.value })}
+        onChange={({ target }) => {
+          setDays({ ...days, [which]: target.value });
+          setProblem(undefined);
+        }}
       />
     </label>
   );
   return (
-    // Days that can't be searched change nothing.
-    <Dialog title="When" onClose={() => onDone(isNew && !problem ? { when: now } : undefined)}>
-      <fieldset className="ticks" aria-label="When">
-        {radio("any", "Any time")}
-        {LASTS.map((last) => radio(last, saysLast(last)))}
-        {radio("days", "Choose dates")}
-      </fieldset>
-      {kind === "days" && (
-        <div className="days">
-          {day("from", "From")}
-          {day("to", "To")}
-        </div>
-      )}
+    <Dialog title="When" onClose={() => onDone()}>
+      <div className="list">
+        <fieldset className="ticks" aria-label="When">
+          {radio("any", "Any time")}
+          {LASTS.map((last) => radio(last, saysLast(last)))}
+          {radio("days", "Choose dates")}
+        </fieldset>
+        {kind === "days" && (
+          <div className="days">
+            {day("from", "From")}
+            {day("to", "To")}
+          </div>
+        )}
+      </div>
       <Problem says={problem} />
+      <End onDone={done} />
     </Dialog>
   );
 }
@@ -292,26 +347,26 @@ function WhenDialog({ filters: { when }, onDone }: Chooses) {
 function PlacesDialog({ filters: { places }, choices, onDone }: Chooses) {
   const [chosen, setChosen] = useState<ReadonlySet<string>>(new Set(places));
   const all = choices.places.filter((id) => placeName(id) !== undefined);
+  const done = () =>
+    onDone(differ(chosen, places) ? { places: all.filter((id) => chosen.has(id)) } : undefined);
   return (
-    <Dialog
-      title="Place"
-      onClose={() =>
-        onDone(differ(chosen, places) ? { places: all.filter((id) => chosen.has(id)) } : undefined)
-      }
-    >
-      <fieldset className="ticks" aria-label="Places">
-        {all.map((id, nth) => (
-          <Tick
-            key={id}
-            isOn={chosen.has(id)}
-            isFirst={nth === 0}
-            onTick={() => setChosen(toggled(chosen, id))}
-          >
-            <span>{placeName(id)}</span>
-          </Tick>
-        ))}
-      </fieldset>
-      <Clear onPress={() => setChosen(new Set())} />
+    <Dialog title="Place" onClose={() => onDone()}>
+      <div className="list">
+        <fieldset className="ticks" aria-label="Places">
+          {all.map((id, nth) => (
+            <Tick
+              key={id}
+              isOn={chosen.has(id)}
+              isFirst={nth === 0}
+              onTick={() => setChosen(toggled(chosen, id))}
+            >
+              <Icon name={id} />
+              <span>{placeName(id)}</span>
+            </Tick>
+          ))}
+        </fieldset>
+      </div>
+      <End onClear={() => setChosen(new Set())} onDone={done} />
     </Dialog>
   );
 }
@@ -336,40 +391,44 @@ function LabelsDialog({ filters: { labels }, choices: { accounts }, onDone }: Ch
       setChosen(toggled(chosen, id));
     }
   };
+  const clear = () => {
+    setChosen(new Set());
+    setProblem(undefined);
+  };
   return (
-    <Dialog
-      title="Label"
-      onClose={() => onDone(differ(chosen, labels) ? { labels: [...chosen] } : undefined)}
-    >
-      {own.map((one) => (
-        <fieldset
-          key={one.id}
-          className="ticks"
-          aria-label={own.length > 1 ? `Labels of ${one.name}` : "Labels"}
-          disabled={isAny && !isOfChosen(one.labels)}
-        >
-          {own.length > 1 && (
-            <h3>
-              <bdi>{one.name}</bdi>
-            </h3>
-          )}
-          {one.labels.map(({ id, name }) => (
-            <Tick key={id} isOn={chosen.has(id)} isFirst={id === first?.id} onTick={() => tick(id)}>
-              <bdi>{name}</bdi>
-            </Tick>
-          ))}
-          {one.labels.length === 0 && <p className="quiet">You have no labels yet.</p>}
-        </fieldset>
-      ))}
+    <Dialog title="Label" onClose={() => onDone()}>
+      <div className="list">
+        {own.map((one) => (
+          <fieldset
+            key={one.id}
+            className="ticks"
+            aria-label={own.length > 1 ? `Labels of ${one.name}` : "Labels"}
+            disabled={isAny && !isOfChosen(one.labels)}
+          >
+            {own.length > 1 && (
+              <h3>
+                <bdi>{one.name}</bdi>
+              </h3>
+            )}
+            {one.labels.map(({ id, name }) => (
+              <Tick
+                key={id}
+                isOn={chosen.has(id)}
+                isFirst={id === first?.id}
+                onTick={() => tick(id)}
+              >
+                <bdi>{name}</bdi>
+              </Tick>
+            ))}
+            {one.labels.length === 0 && <p className="quiet">You have no labels yet.</p>}
+          </fieldset>
+        ))}
+      </div>
       <Problem says={problem} />
-      {first && (
-        <Clear
-          onPress={() => {
-            setChosen(new Set());
-            setProblem(undefined);
-          }}
-        />
-      )}
+      <End
+        onClear={first && clear}
+        onDone={() => onDone(differ(chosen, labels) ? { labels: [...chosen] } : undefined)}
+      />
     </Dialog>
   );
 }
@@ -399,8 +458,14 @@ function Tick({
   );
 }
 
-const Clear = ({ onPress }: { onPress: () => void }) => (
-  <Button onPress={onPress} quiet>
-    Clear
-  </Button>
+/** Only "Done" uses what was chosen. All other ways out of the dialog change nothing. */
+const End = ({ onClear, onDone }: { onClear?: (() => void) | undefined; onDone: () => void }) => (
+  <div className="end">
+    {onClear && (
+      <Button onPress={onClear} quiet>
+        Clear
+      </Button>
+    )}
+    <Button onPress={onDone}>Done</Button>
+  </div>
 );

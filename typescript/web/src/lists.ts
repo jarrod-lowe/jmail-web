@@ -7,6 +7,8 @@ export interface List {
   path: string;
   /** The app says how many threads it has. The others only grow. */
   counted?: true;
+  /** The name of its icon, if that isn't its `id`. */
+  icon?: string;
   /** The number on its tab leaves it out, as there is nothing to do with what is in it yet. */
   isLater?: true;
 }
@@ -41,14 +43,20 @@ export const DAY: List = {
   counted: true,
   isLater: true,
 };
-const UNREAD: List = {
+export const UNREAD: List = {
   id: "unread",
   name: "Unread",
   path: "/everything/unread",
   counted: true,
+  icon: "mail",
 };
 /** The flag is a label of core's own. */
-export const FLAGGED: List = { id: "flagged", name: "Flagged", path: "/everything/flagged" };
+export const FLAGGED: List = {
+  id: "flagged",
+  name: "Flagged",
+  path: "/everything/flagged",
+  icon: "flag",
+};
 export const ALL: List = { id: "all", name: "Everything", path: "/everything" };
 
 /**

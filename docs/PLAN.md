@@ -95,7 +95,7 @@ order](https://github.com/jarrod-lowe/jmail-core/blob/main/docs/design/IMPLEMENT
 - **A status such as "Failed" is a label that a rule puts on,** and not a mark of its own in the app
   ([why](BACKLOG.md#a-status-beside-the-labels)).
 - **Step 7 is Web 22,** in two PRs (the owner, 2027-01-02): first [the text](#web-22-search), and then the filters.
-  Both are in `test`. A button to find the filters by came after that.
+  A button to find the filters by came after that. All of it works in `test`.
 - **Sending waits for R34,** which lets core tell `jmail-email` to send. R17 to R23 are released. The numbers are from [core's
   list](https://github.com/jarrod-lowe/jmail-core/blob/main/docs/design/RDK-REQUIREMENTS.md).
 - **Writing a note comes before sending** (the owner, 2027-01-02). Both create a message in the same way, and a note needs
@@ -149,6 +149,9 @@ owner's phone.
 - **Tabs:** Sweep, Now, Waiting (Listen, Desk, Think, and since [Web 17](#web-17-put-a-thread-off-until-a-day) Coming back) and Everything (All, Unread, Archive, Trash, Spam).
 - **The first place is called Sweep** (the owner, 2026-12-31). "Inbox", which the app said until then, was only a stand-in.
   Core's ID for it is still `inbox`.
+- **Each place has its icon wherever the user picks one** (the owner, 2027-01-02): in the row of places, the parts of
+  Waiting and Everything, and the filters. Sweep's is a broom. The tabs and the cards have words only, and so do the parts
+  on the narrowest phones, which don't have room for both. On a phone the icons of Waiting's parts are over the words.
 - **One "Move" button on each card** opens the row of places, as in the
   [mock-up](../mockups/three-stages/index.html). Archive is just one of them. The same row is at the bottom of an open
   thread. It shows the thread's own place greyed, marked "Here".
@@ -275,7 +278,7 @@ Agreed with the owner on 2027-01-01, from what the [mock-up](../mockups/three-st
 | --- | --- | --- |
 | Web 10 | See your rules, turn them on or off, reorder and delete them. An open thread says which rule moved or labelled it | |
 | [Web 11](#web-11-starting-rules-that-are-new-or-have-changed) | Offer the starting rules that are new or have changed | Web 10 |
-| Web 12 | Make and change a rule, or start one from an email | Web 10 |
+| [Web 12](#web-12-make-and-change-a-rule) | Make and change a rule, or start one from an email | Web 10 |
 | Web 13 | Show what a rule would match | Web 12, and core 6.24 |
 | [Web 14](#web-14-sweep-in-batches) | Sweep a few threads at a time, with "Archive these" for those that you didn't move | |
 | [Web 15](#web-15-one-senders-threads-in-one-card) | Fold together the threads from one sender | Web 14 |
@@ -318,7 +321,7 @@ thread. **Done** (2027-01-01): the owner tried both in `test`, and they work. Th
 #### Web 11: starting rules that are new or have changed
 
 Agreed with the owner on 2027-01-02, from sketches. Three PRs, which change only the app: the names that a rule gives to a timer's
-values, then the page of the rules, then the dot in the menu. **All three are built.**
+values, then the page of the rules, then the dot in the menu. **Done** (2027-01-02): the owner tried it in `test`, and it works.
 
 - **Nothing in an account changes by itself.** The app compares its rules with core's [starting
   rules](https://github.com/jarrod-lowe/jmail-core/blob/main/docs/design/architecture/RULES.md#when-starting-rules-change), and
@@ -337,6 +340,50 @@ values, then the page of the rules, then the dot in the menu. **All three are bu
   the user keeps as it is.
 - **A dot on the menu and beside "Rules"** says that there is something that this browser hasn't shown yet. Opening the page
   clears it, once the rules are there.
+
+#### Web 12: make and change a rule
+
+Agreed with the owner on 2027-01-02, from sketches. Four PRs, which change only the app:
+
+| | What | |
+| --- | --- | --- |
+| 1 | Change a rule | Built |
+| 2 | Make a rule, with a **+** in the list | Not built yet |
+| 3 | Start a rule from an email | Not built yet |
+| 4 | Set and read the values that a rule names itself, for a timer | Not built yet |
+
+Changing a rule:
+
+- **"Edit" turns the card of a rule into its editor.** It has the name, the description and the steps. Each step stays a line, and
+  one at a time opens to its fields. Steps can be added, moved and deleted. The rules that an account started with can be changed
+  like any other.
+- **Nothing changes until "Save", which waits for core.** Then the editor closes, and there is an "Undo" for the name, the
+  description and the steps. "Cancel" throws the changes away.
+- **What isn't saved stays while the user looks at something else in the app.** Closing or reloading the tab loses it, after the
+  browser's own warning, and so does logging out.
+- **All that can be chosen comes from core,** with core's explanations. The app has no list of its own. What the app doesn't know
+  shows, and stays as it is.
+- **Core makes the final check,** and what it finds wrong shows at its step. The app only finds what is empty, and a value that
+  no step above gives.
+- **There are no warnings** of what a rule could do. Core's explanations are there to read.
+- **One certain thread shows, and can't be searched for.** Only a rule that starts from an email can have "This conversation".
+- **The editor makes no labels,** so far.
+- **Timers' own values show, and stay as they are,** until the fourth PR.
+- **If a rule is changed on two devices, the last one saved wins,** as core doesn't check. Only what the user changed is sent, so
+  a new name on one device and new steps on another both stay.
+
+Making a rule, which isn't built yet:
+
+- **A line with a + is between the rules, before the first and after the last** (the owner's idea). It makes a rule there, with no
+  steps. So there is no "New rule" button, and no question of where it goes.
+- **There is one unsaved new rule at a time.** The lines are hidden until it is saved or cancelled. It can be moved up and down
+  before that.
+- **"Make a rule" is on each message that came in.** It lists what the message has: who it is from, the domains, who it is to, the
+  subject and the kind of sender. Nothing is ticked, and each tick becomes an `if`. If it isn't proven who sent the message, it
+  offers what the message claims.
+- **The editor then opens with an empty "Do",** under the sender's name. The rule goes just below the last one that has a "Join
+  thread" step, as a rule above that can't label or move the thread.
+- **A new rule is on once it is saved,** and acts only on what happens from then on.
 
 #### Web 14: Sweep in batches
 
@@ -410,9 +457,10 @@ that a rule moved from `day` to `now`, until it is moved again. The app then get
 
 ### Web 22: search
 
-Agreed with the owner on 2027-01-02, from sketches. Searching by words (the first PR) and
-the filters (the second) are in `test`. **The button for the filters** was agreed after the owner tried them there and didn't
-find them, as they only showed once something was searched for. It is built.
+**Done** (2027-01-02): the owner tried the search and its filters in `test`, and they work. Both are as agreed with them on
+that day, from sketches. Two things were agreed after they had tried them: **the button for the filters,** as they didn't find
+them while those only showed once something was searched for, and **"Done" in their dialogs,** as it was odd to accept a
+filter with the X.
 
 - **A button in the band, on every page, puts the cursor in the search box.** The box is at the top of Everything, over
   its parts, and "Search all mail" is in it. On a phone the parts hide while the results show. The cross empties the box,
@@ -445,8 +493,11 @@ find them, as they only showed once something was searched for. It is built.
   words, or choose who it's from." A reload forgets what waits.
 - **From, time, place, label, Unread and Flagged.** One that is set is filled in, and says to what. An email has to fit
   them all.
-- **Unread and Flagged search at once,** if there are words or a sender. The others open a dialog, and search once when it
-  closes, if anything changed.
+- **Unread and Flagged search at once,** if there are words or a sender. The others open a dialog.
+- **"Done" in a dialog uses what was chosen,** and searches once, if anything changed. The X, Escape, a press around the
+  dialog and the browser's Back change nothing.
+- **"Done" says what is wrong,** and the dialog stays, if the dates can't be searched or what was typed isn't a whole
+  address. Until then nothing is said about a date, as it may be half typed. An address that wasn't added yet is added.
 - **From** has the people in the results, or in the list that shows, to tick, and takes any whole address. It can be any
   of up to 10. With a sender the box can be empty, and then the newest mail from them is listed.
 - **Time** is any, the last 7 days, 30 days or 12 months, or days that you choose.

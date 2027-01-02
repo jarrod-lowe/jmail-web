@@ -1,4 +1,11 @@
-import { type RulesAddress, rulesAt, type ThreadAddress, threadAt, threadPath } from "./address";
+import {
+  type RulesAddress,
+  rulesAt,
+  rulesPath,
+  type ThreadAddress,
+  threadAt,
+  threadPath,
+} from "./address";
 import { type BatchNow, type Before, openBatches } from "./batches";
 import {
   type Change,
@@ -17,6 +24,7 @@ import {
 } from "./changes";
 import {
   type Account,
+  type AccountRules,
   type Body,
   Busy,
   type Core,
@@ -37,6 +45,7 @@ import {
   Unsure,
   Wrong,
 } from "./core";
+import { changesOf, type Draft, isChanged, openDraft, refused as withRefusals } from "./draft";
 import { dayOf, longDay, momentOf, soonest, type Zone } from "./days";
 import { searchesIn, threadEntry, threadFrom } from "./entry";
 import { accountsFor, isSearchable, keyOf, queryOf, type Wanted } from "./filters";
@@ -70,7 +79,14 @@ import {
 import { type Live, openLive } from "./live";
 import { type Browser, type Login, LoginEnded, openLogin } from "./login";
 import { createPace } from "./pace";
-import { openRules, type RuleNames, type RulesSeen, type StartingSeen, type Way } from "./rules";
+import {
+  openRules,
+  type RuleEdit,
+  type RuleNames,
+  type RulesSeen,
+  type StartingSeen,
+  type Way,
+} from "./rules";
 import { backTo, type Found, type Given, resultsIn, type Search, type Trouble } from "./search";
 import { loadSettings } from "./settings";
 import { newCopy, type Spot, spotFor } from "./starting";
@@ -153,6 +169,8 @@ export interface LoggedIn {
   rules: RulesAddress | undefined;
   /** What core calls all that a rule is made of, for that page. */
   ruleNames: RuleNames;
+  /** The rules that the user is changing and hasn't saved, by their paths. */
+  drafts: ReadonlyMap<string, Draft>;
   /** The rules that a new account starts with, for that page. */
   starting: StartingSeen;
   /** Which starting rules core has now, if it says so. */
@@ -309,6 +327,14 @@ export interface Session {
   addRule: (account: string, starting: DefaultRule) => Promise<void>;
   /** Changes a rule to the steps of its starting rule. It can be undone. */
   takeSteps: (account: string, rule: Rule, now: DefaultRule) => Promise<void>;
+  /** Begins to change a rule. What the user does to it stays here until they save it or cancel. */
+  editRule: (account: string, rule: Rule) => void;
+  /** Changes what isn't saved yet of the rule with this path. */
+  changeDraft: (path: string, become: (draft: Draft) => Draft) => void;
+  /** Gives the rule what the user changed in it, and gives whether core took that. It can be undone. */
+  saveDraft: (path: string) => Promise<boolean>;
+  /** Forgets what the user changed. */
+  dropDraft: (path: string) => void;
   /** Leaves the steps of a rule as they are, so that those of its starting rule aren't offered again. */
   keepSteps: (account: string, rule: Rule, now: DefaultRule) => Promise<void>;
   /** Says what the user asked for and didn't happen. */
@@ -388,6 +414,8 @@ export function createSession(page: Document, browser: Browser): Session {
    * those that they had seen before they got the thread again.
    */
   const left = new Set<string>();
+  /** The rules that the user is changing, by their paths. */
+  const drafts = new Map<string, Draft>();
   /** The rules that the open thread's page has asked the names of, by their IDs. */
   const namedRules = new Set<string>();
 
@@ -399,6 +427,7 @@ export function createSession(page: Document, browser: Browser): Session {
       labels.clear();
       rules.clear();
       entries.forget();
+      drafts.clear();
       startingDot.clear();
       // The next person here has no use for the address of a thread.
       browser.history.replaceState(null, "", "/");
@@ -424,6 +453,7 @@ export function createSession(page: Document, browser: Browser): Session {
       ...next,
       search: now,
       ruleNames: rules.names(),
+      drafts: new Map([...drafts].filter(([, draft]) => !isDeleted(draft))),
       starting: rules.starting(),
       hasStartingDot: startingDot.shows(),
       accounts: given.map(({ id, name, counts, inbox, labels: named, timeZone, dayStartsAt }) => {
@@ -778,6 +808,7 @@ export function createSession(page: Document, browser: Browser): Session {
           thread: undefined,
           rules: undefined,
           ruleNames: "loading",
+          drafts: new Map(),
           starting: "loading",
           hasStartingDot: false,
           opened: undefined,
@@ -2108,6 +2139,83 @@ export function createSession(page: Document, browser: Browser): Session {
     await getLabelsOf(account, now);
   }
 
+  /** Whether another device deleted the rule that the user is changing. */
+  function isDeleted({ account, was }: Draft): boolean {
+    const seen = rules.of(account);
+    return seen.state === "shown" && !everyRule(seen.rules.lists).some(({ id }) => id === was.id);
+  }
+
+  function editRule(account: string, rule: Rule): void {
+    drafts.set(rulesPath({ at: { account, rule: rule.id } }), openDraft(account, rule));
+    redraw();
+  }
+
+  /** What is on its way to core stays as it was sent. */
+  function changeDraft(path: string, become: (draft: Draft) => Draft): void {
+    const draft = drafts.get(path);
+    if (draft && !draft.isSaving) {
+      drafts.set(path, become(draft));
+      redraw();
+    }
+  }
+
+  function dropDraft(path: string): void {
+    drafts.delete(path);
+    redraw();
+  }
+
+  async function saveDraft(path: string): Promise<boolean> {
+    const draft = drafts.get(path);
+    if (!draft || draft.isSaving) {
+      return false;
+    }
+    if (!isChanged(draft)) {
+      dropDraft(path);
+      return true;
+    }
+    const turn = turns.screen;
+    const { account, was } = draft;
+    const wanted = changesOf(draft);
+    const sent = { ...draft, isSaving: true, problem: undefined };
+    drafts.set(path, sent);
+    dismiss();
+    const no = await rules.edit(account, was, wanted);
+    if (turn !== turns.screen || drafts.get(path) !== sent) {
+      return false;
+    }
+    if (no) {
+      const isLost = isDeleted(draft);
+      drafts.set(path, withRefusals(draft, no.why, no.mistakes));
+      if (isLost) {
+        drafts.delete(path);
+      }
+      // The editor says it too, if it is there.
+      if (isLost || screen.name !== "loggedIn" || !screen.rules) {
+        tell(no.why);
+      }
+      redraw();
+      return false;
+    }
+    drafts.delete(path);
+    const name = wanted.name ?? was.name;
+    await doToRule(
+      { says: `Saved the rule “${name}”`, undo: () => unsave(account, was, wanted) },
+      () => Promise.resolve(undefined),
+    );
+    return true;
+  }
+
+  /** Gives a rule back only what the user had changed in it. */
+  const unsave = (account: string, was: Rule, { name, description, steps }: RuleEdit) =>
+    doToRule({ says: `Changed the rule “${was.name}” back` }, async () => {
+      const before: RuleEdit = {
+        ...(name !== undefined && { name: was.name }),
+        ...(description !== undefined && { description: was.description ?? "" }),
+        ...(steps && { steps: was.steps }),
+      };
+      return (await rules.edit(account, was, before))?.why;
+    });
+
   const keepSteps = (account: string, rule: Rule, now: DefaultRule) =>
     doToRule({ says: `Kept your steps of “${rule.name}”` }, () =>
       rules.keepMine(account, rule, now),
@@ -2425,6 +2533,10 @@ export function createSession(page: Document, browser: Browser): Session {
     addRule,
     takeSteps,
     keepSteps,
+    editRule,
+    changeDraft,
+    saveDraft,
+    dropDraft,
     tell,
     undo,
     forget,
@@ -2444,6 +2556,8 @@ const named =
     says: says(done, isOne ? "" : ` ${done.length}`),
     ...(isOne && done[0] && { subject: done[0].shown.subject }),
   });
+
+const everyRule = (lists: AccountRules["lists"]) => lists.flatMap(({ rules }) => rules);
 
 const saysDeleted = ({ name }: Rule) => `Deleted the rule “${name}”`;
 

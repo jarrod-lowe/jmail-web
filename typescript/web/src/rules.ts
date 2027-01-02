@@ -5,6 +5,8 @@ import {
   type DefaultRule,
   NotThere,
   type Rule,
+  type RuleChange,
+  type RuleMistake,
   type RuleParts,
   type RulePosition,
   type StartingRules,
@@ -33,6 +35,15 @@ export type StartingSeen = Shared<StartingRules>;
 
 type Lists = AccountRules["lists"];
 export type Way = "up" | "down";
+
+/** What the user can write in a rule themselves. */
+export type RuleEdit = Pick<RuleChange, "name" | "description" | "steps">;
+
+/** Why a rule isn't as the user wrote it. */
+export interface Refused {
+  why: string;
+  mistakes: RuleMistake[];
+}
 
 /** A change to a rule that the user asked for. It shows from then on, and is dropped if core refuses it. */
 interface Edit {
@@ -79,6 +90,8 @@ export interface Rules {
   take: (account: string, rule: Rule, now: DefaultRule) => Promise<string | undefined>;
   /** Gives a rule back the steps and the description that it had, if it has those that it was given. */
   takeBack: (account: string, was: Rule, taken: DefaultRule) => Promise<string | undefined>;
+  /** Gives a rule what the user changed in it. If core refuses that, it may say where. */
+  edit: (account: string, rule: Rule, changes: RuleEdit) => Promise<Refused | undefined>;
   /** Has core note that the user saw this version of the starting rule, and keeps the steps. */
   keepMine: (account: string, rule: Rule, now: DefaultRule) => Promise<string | undefined>;
   spotOf: (account: string, rule: Rule) => Spot;
@@ -450,6 +463,28 @@ export function openRules(
           }),
       });
     },
+    edit: async (account, { id, name }, changes) => {
+      let mistakes: RuleMistake[] = [];
+      const why = await change({
+        account,
+        apply: (lists) => withRule(lists, id, (rule) => edited(rule, changes)),
+        isDone: (lists) => {
+          const now = findRule(lists, id);
+          return now !== undefined && isSameRule(now, edited(now, changes));
+        },
+        send: (to) => to.changeRule(account, id, changes),
+        says: (error) => {
+          mistakes = error instanceof Wrong ? error.mistakes : [];
+          return trouble(error, name, "saved", {
+            wrong:
+              mistakes.length > 0
+                ? "Something in it needs fixing first."
+                : "jmail doesn’t take it like this.",
+          });
+        },
+      });
+      return why === undefined ? undefined : { why, mistakes };
+    },
     keepMine: (account, { id, name }, { id: source, rev }) =>
       change({
         account,
@@ -479,7 +514,7 @@ const CHANGED_AGAIN = "Its starting rule has changed again just now. Look at the
 
 /** Core takes only the version of a starting rule that there is now. */
 const isOldVersion = (error: unknown) =>
-  error instanceof Wrong && error.places.some((place) => place.startsWith("/from"));
+  error instanceof Wrong && error.mistakes.some(({ at }) => at.startsWith("/from"));
 
 /**
  * Adds a rule. What was beside it may be gone by now, and then it goes beside the next. A deleted rule can be a copy of a
@@ -502,7 +537,7 @@ async function create(
     });
   } catch (error) {
     const isMoved =
-      error instanceof Wrong && error.places.some((place) => place.startsWith("/position"));
+      error instanceof Wrong && error.mistakes.some(({ at }) => at.startsWith("/position"));
     // A rule that the user adds has to be the one that they saw.
     const isOld = isOldVersion(error) && end === "first";
     if (most <= 1 || !(isOld || isMoved)) {
@@ -521,6 +556,18 @@ async function create(
 function described({ description: _was, ...rule }: Rule, description: string | undefined): Rule {
   return { ...rule, ...(description !== undefined && { description }) };
 }
+
+/** A rule with what the user wrote. Core works out whether it still has the steps of its starting rule. */
+const edited = (rule: Rule, { name, description, steps }: RuleEdit): Rule => ({
+  ...(description === undefined ? rule : described(rule, description || undefined)),
+  ...(name !== undefined && { name }),
+  ...(steps && { steps, ...(rule.from && { from: { ...rule.from, edited: true } }) }),
+});
+
+const isSameRule = (one: Rule, other: Rule) =>
+  one.name === other.name &&
+  one.description === other.description &&
+  isSame(one.steps, other.steps);
 
 const findRule = (lists: Lists, id: string): Rule | undefined =>
   lists.flatMap(({ rules }) => rules).find((rule) => rule.id === id);

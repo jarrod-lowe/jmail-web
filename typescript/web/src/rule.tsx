@@ -9,6 +9,8 @@ import {
 } from "react";
 import { type RuleAddress, rulesPath } from "./address";
 import type { DefaultRule, Rule } from "./core";
+import { type Draft, isChanged } from "./draft";
+import { Editor } from "./edit";
 import { Icon } from "./icons";
 import { type Choice, type Known, StepsOf } from "./offer";
 import { Button, Failed, Link } from "./parts";
@@ -33,6 +35,7 @@ export function RulesPage({
   back,
   accounts,
   names,
+  drafts,
   starting,
   session,
   onAgain,
@@ -45,10 +48,21 @@ export function RulesPage({
   accounts: Listed[];
   /** What core calls what is in the steps. */
   names: RuleNames;
+  /** The rules that the user is changing, by their paths. */
+  drafts: ReadonlyMap<string, Draft>;
   starting: StartingSeen;
   session: Pick<
     Session,
-    "turnRule" | "moveRule" | "deleteRule" | "addRule" | "takeSteps" | "keepSteps"
+    | "turnRule"
+    | "moveRule"
+    | "deleteRule"
+    | "addRule"
+    | "takeSteps"
+    | "keepSteps"
+    | "editRule"
+    | "changeDraft"
+    | "saveDraft"
+    | "dropDraft"
   >;
   onAgain: () => void;
 }) {
@@ -57,7 +71,7 @@ export function RulesPage({
   const first = at && rulesPath({ at });
   /** The paths of the rules that are open. */
   const [open, setOpen] = useState<ReadonlySet<string>>(
-    new Set(first === undefined ? [] : [first]),
+    new Set([...(first === undefined ? [] : [first]), ...drafts.keys()]),
   );
   const [next, setNext] = useState<Next | undefined>(
     first === undefined ? undefined : { path: first, what: ".open" },
@@ -139,6 +153,38 @@ export function RulesPage({
       settleOn(rule);
       void session.addRule(account, one);
     };
+    const save = async (rule: Rule) => {
+      const isSaved = await session.saveDraft(pathTo(rule));
+      const has = document.activeElement;
+      // The user can be somewhere else by now.
+      if (
+        isSaved &&
+        (has === document.body || rowOf(main.current, pathTo(rule)) === has?.closest(".row"))
+      ) {
+        settleOn(rule);
+      }
+    };
+    const editorOf = (rule: Rule) => {
+      const path = pathTo(rule);
+      const draft = drafts.get(path);
+      return (
+        draft &&
+        typeof names === "object" && (
+          <Editor
+            draft={draft}
+            given={{ names, labels, when: rule.when }}
+            onChange={(become) => session.changeDraft(path, become)}
+            onSave={() => void save(rule)}
+            onCancel={() => {
+              setNext({ path, what: ".edit" });
+              session.dropDraft(path);
+            }}
+            onFocus={(what, top) => setNext({ path, what, ...(top !== undefined && { top }) })}
+            onSay={setSaid}
+          />
+        )
+      );
+    };
     const given = (rule: Rule) => ({
       rule,
       labels,
@@ -167,6 +213,8 @@ export function RulesPage({
                   key={rule.id}
                   {...given(rule)}
                   offer={offerOf(rule)}
+                  editor={editorOf(rule)}
+                  isUnsaved={isUnsaved(drafts.get(pathTo(rule)))}
                   can={{
                     isFirst: nth === 0,
                     isLast: nth === all.length - 1,
@@ -178,6 +226,12 @@ export function RulesPage({
                       setNext({ path: pathTo(rule), what: `.${way}`, top });
                       void session.moveRule(account, rule, way);
                     },
+                    ...(typeof names === "object" && {
+                      onEdit: () => {
+                        settleOn(rule);
+                        session.editRule(account, rule);
+                      },
+                    }),
                     onDelete: () => {
                       const heir = all[nth + 1] ?? all[nth - 1];
                       setGone(pathTo(rule));
@@ -305,11 +359,15 @@ function Missing({ number, children }: { number: number; children: ReactNode }) 
   );
 }
 
-function find(within: HTMLElement | null, { path, what }: Next): HTMLElement | null | undefined {
-  return [...(within?.querySelectorAll<HTMLElement>(".row") ?? [])]
-    .find((row) => row.dataset["path"] === path)
-    ?.querySelector<HTMLElement>(what);
-}
+const isUnsaved = (draft: Draft | undefined) => draft !== undefined && isChanged(draft);
+
+const rowOf = (within: HTMLElement | null, path: string) =>
+  [...(within?.querySelectorAll<HTMLElement>(".row") ?? [])].find(
+    (row) => row.dataset["path"] === path,
+  );
+
+const find = (within: HTMLElement | null, { path, what }: Next) =>
+  rowOf(within, path)?.querySelector<HTMLElement>(what);
 
 /**
  * Gives something the focus once it is there, and keeps it where it was on the screen. It is a part of its own, as that
@@ -347,6 +405,8 @@ interface Can {
   isLast: boolean;
   onTurn: (isOn: boolean) => void;
   onMove: (way: Way, button: HTMLElement) => void;
+  /** Not before core has said what a rule can be made of. */
+  onEdit?: () => void;
   onDelete: () => void;
 }
 
@@ -357,6 +417,8 @@ function Row({
   isOpen,
   onToggle,
   offer,
+  editor,
+  isUnsaved: hasChanges = false,
   can,
   children,
   ...known
@@ -367,6 +429,10 @@ function Row({
   onToggle: () => void;
   /** The steps of its starting rule, if it has others. */
   offer?: Choice | undefined;
+  /** What shows in place of its steps while the user changes them. */
+  editor?: ReactNode;
+  /** The user has changed something that isn't saved. */
+  isUnsaved?: boolean;
   can?: Can;
   /** What is under its steps. */
   children?: ReactNode;
@@ -391,14 +457,16 @@ function Row({
               </small>
             )}
           </span>
-          {offer?.isNew && <span className="count changed">Changed</span>}
+          {hasChanges && <span className="count changed">Not saved</span>}
+          {offer?.isNew && !editor && <span className="count changed">Changed</span>}
           {!enabled && <span className="count">Off</span>}
           <Icon name={isOpen ? "up" : "down"} />
         </button>
       </h4>
       {problem !== undefined && <p className="wrong">{saysProblem(problem)}</p>}
       <div id={body} hidden={!isOpen}>
-        {isOpen && (
+        {isOpen && editor}
+        {isOpen && !editor && (
           <>
             {description !== undefined && (
               <p className="quiet">
@@ -423,6 +491,7 @@ function Foot({
   isLast,
   onTurn,
   onMove,
+  onEdit,
   onDelete,
 }: Can & { name: string; isOn: boolean }) {
   const ways = [
@@ -456,6 +525,11 @@ function Foot({
         <span className="track" />
         <span aria-hidden="true">{isOn ? "On" : "Off"}</span>
       </button>
+      {onEdit && (
+        <button type="button" className="link edit" aria-label={`Edit: ${name}`} onClick={onEdit}>
+          Edit
+        </button>
+      )}
       <button
         type="button"
         className="link delete"

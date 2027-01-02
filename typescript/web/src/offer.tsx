@@ -3,7 +3,7 @@ import type { LabelName, Rule } from "./core";
 import { Button, Failed } from "./parts";
 import type { RuleNames } from "./rules";
 import { differing, type Offer } from "./starting";
-import { lineOf } from "./words";
+import { lineOf, type Part } from "./words";
 
 /** What it takes to show the steps of a rule. */
 export interface Known {
@@ -104,16 +104,21 @@ function Steps({
               {differs?.has(nth) && <span className="unseen"> Differs </span>}
             </span>
             <span className="kind">{kind}</span>
-            <span>
-              {parts.map(({ as, text }, place) => (
-                <span key={place} className={as}>
-                  {as === "word" ? text : <bdi>{text}</bdi>}
-                </span>
-              ))}
-            </span>
+            <StepSays parts={parts} />
           </li>
         );
       })}
     </ol>
   );
 }
+
+/** What one step says. */
+export const StepSays = ({ parts }: { parts: Part[] }) => (
+  <span>
+    {parts.map(({ as, text }, place) => (
+      <span key={place} className={as}>
+        {as === "word" ? text : <bdi>{text}</bdi>}
+      </span>
+    ))}
+  </span>
+);

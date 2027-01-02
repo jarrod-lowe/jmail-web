@@ -241,6 +241,17 @@ test("Waiting and Everything have their parts, and the others have none", () => 
   ]);
 });
 
+test.each([
+  ["/waiting/desk", "Waiting", 4],
+  ["/everything", "Everything", 6],
+])("at %s each part of %s has an icon of its own", (path, name, parts) => {
+  show([account()], { path });
+  const icons = within(screen.getByRole("navigation", { name }))
+    .getAllByRole("link")
+    .map((one) => one.querySelector("svg")?.innerHTML);
+  expect([icons.includes(undefined), new Set(icons).size]).toEqual([false, parts]);
+});
+
 test("in Everything each thread says where it is, unless the app doesn't know the place", () => {
   const threads = ["inbox", "desk", "madeup"].map((place) => thread({ place }));
   show([account({ threads })], { path: "/everything" });

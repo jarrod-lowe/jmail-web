@@ -60,8 +60,9 @@ rule that says "no summary".
 
 ## Making a rule
 
-**Not decided, and partly superseded on 2027-01-01** (the owner): the app shows the steps of a rule as they are, and hides none.
-So "Add the `run` steps without showing them" no longer holds. The rest is for Web 12 to settle.
+**Mostly superseded** by what was agreed for [Web 12](PLAN.md#web-12-make-and-change-a-rule) on 2027-01-02 (the owner). The app
+shows the steps of a rule as they are, and hides none, so "Add the `run` steps without showing them" no longer holds. There are no
+warnings, only core's explanations, so neither do the points here that say what a rule could do. "Start from a message" holds.
 
 - Start from a message, show the details it really has, and let the user pick which matter. Pick nothing for them.
 - Keep the form to "if this, do that". Add the `run` steps without showing them.

@@ -153,16 +153,23 @@ const ticks = (role = "checkbox") =>
   screen
     .getAllByRole(role)
     .map((one) => [one.parentElement?.textContent, one instanceof HTMLInputElement && one.checked]);
-const close = () => press("Close");
+const done = () => press("Done");
+/** The three ways to close a dialog and change nothing. */
+const LEAVES: [string, () => Promise<void>][] = [
+  ["the cross", () => press("Close")],
+  // As the browser says it.
+  ["Escape", () => after(() => dialog()?.dispatchEvent(new Event("cancel", { cancelable: true })))],
+  ["a press around it", () => after(() => fireEvent.click(dialog() ?? document.body))],
+];
 const fill = (label: string, value: string) =>
   after(() => fireEvent.change(screen.getByLabelText(label), { target: { value } }));
-/** Chooses in a dialog, and closes it. */
+/** Chooses in a dialog, and uses that. */
 async function choose(opener: string | RegExp, ...names: (string | RegExp)[]): Promise<void> {
   await press(opener);
   for (const name of names) {
     await tick(name);
   }
-  await close();
+  await done();
 }
 const hemi = { kind: "email", value: "hemi@example.com", name: "Hemi Walker" };
 const aroha = { kind: "email", value: "aroha@example.com", name: "Aroha Lane" };
@@ -180,6 +187,10 @@ test("the filters are behind a button in the box, and say what they are", async 
   expect(button("Filters").getAttribute("aria-controls")).toBe(row()?.id);
   expect(button("Unread").getAttribute("aria-pressed")).toBe("false");
   expect(button("When: Any time").getAttribute("aria-haspopup")).toBe("dialog");
+  // The envelope and the star are only to look at.
+  for (const name of ["Unread", "Flagged"]) {
+    expect(button(name).firstElementChild?.tagName).toBe("svg");
+  }
   await press("Filters");
   expect([row(), searches()]).toEqual([null, 0]);
   await find();
@@ -323,7 +334,7 @@ test("words in the box that weren't searched for yet go with a filter", async ()
   expect([world.searched.at(-1), last()]).toEqual([["home", "leak"], { flagged: true }]);
 });
 
-test("a dialog searches once when it closes, and not if nothing changed", async () => {
+test("Done uses what was chosen, and searches once, and not if nothing changed", async () => {
   await show("/everything");
   await find();
   await press("Place: Any place");
@@ -331,7 +342,7 @@ test("a dialog searches once when it closes, and not if nothing changed", async 
   await tick("Desk");
   await tick("Archive");
   expect(searches()).toBe(1);
-  await close();
+  await done();
   expect(dialog()).toBeNull();
   expect([searches(), last()]).toEqual([2, { places: ["desk", "archive"] }]);
   const own = button("Place: Desk or Archive");
@@ -339,16 +350,36 @@ test("a dialog searches once when it closes, and not if nothing changed", async 
   await choose("Place: Desk or Archive", "Desk", "Desk");
   expect([searches(), document.activeElement]).toEqual([2, own]);
   await press("Place: Desk or Archive");
-  await tick("Trash");
-  // As the browser says Escape.
-  await after(() => dialog()?.dispatchEvent(new Event("cancel", { cancelable: true })));
-  expect([searches(), filters()[2]]).toEqual([3, "Place: 3 places"]);
-  await press("Place: 3 places");
   await press("Clear");
   expect(ticks().filter(([, isOn]) => isOn)).toEqual([]);
-  // Around it.
-  await after(() => fireEvent.click(dialog() ?? document.body));
-  expect([searches(), last()]).toEqual([4, undefined]);
+  expect([searches(), dialog() === null]).toEqual([2, false]);
+  await done();
+  expect([searches(), last()]).toEqual([3, undefined]);
+});
+
+test.each(LEAVES)("%s closes each dialog and changes nothing", async (_name, goAway) => {
+  world.labels.set("home", [{ id: "lb_a", name: "Bach" }]);
+  world.finds.set("home", results({ ...roof, people: [hemi] }));
+  await show("/everything");
+  await find();
+  const changes: [string, string, string?][] = [
+    ["From", "Hemi Walker hemi@example.com"],
+    ["When: Any time", "Last 7 days", "radio"],
+    ["Place: Any place", "Desk"],
+    ["Label", "Bach"],
+  ];
+  for (const [opener, name, role] of changes) {
+    await press(opener);
+    await tick(name, role);
+    await goAway();
+    expect([dialog(), searches(), filters()]).toEqual([null, 1, UNSET]);
+    expect(document.activeElement).toBe(button(opener));
+    // It isn't kept for the next time either.
+    await press(opener);
+    const isOn = screen.getByRole<HTMLInputElement>(role ?? "checkbox", { name }).checked;
+    expect(isOn).toBe(false);
+    await goAway();
+  }
 });
 
 test("all places can be chosen, Trash and Spam too, and results there show", async () => {
@@ -369,8 +400,12 @@ test("all places can be chosen, Trash and Spam too, and results there show", asy
     "Trash",
     "Spam",
   ]);
+  const icons = screen
+    .getAllByRole("checkbox")
+    .map((one) => one.parentElement?.querySelector("svg")?.innerHTML);
+  expect([icons.includes(undefined), new Set(icons).size]).toEqual([false, 9]);
   await tick("Trash");
-  await close();
+  await done();
   expect([cards(), wheres()]).toEqual([
     ["Binned", "Roof quote"],
     ["In Trash", "In Desk"],
@@ -414,7 +449,7 @@ test("From has the people in the results to tick, and takes a whole address", as
   await tick(/^Hemi/);
   expect(searches()).toBe(1);
   world.finds.set("home", results({ ...roof, people: [hemi] }));
-  await close();
+  await done();
   expect([searches(), last()]).toEqual([
     2,
     {
@@ -431,8 +466,52 @@ test("From has the people in the results to tick, and takes a whole address", as
     ["Hemi Walker hemi@example.com", true],
   ]);
   await tick("moana@example.com");
-  await close();
+  await done();
   expect(filters()[0]).toBe("From: Hemi Walker");
+});
+
+test("Done adds the address that was typed, if it is a whole one", async () => {
+  await show("/everything");
+  await find();
+  await press("From");
+  const field = screen.getByLabelText("A whole email address");
+  await fill("A whole email address", "moana");
+  await done();
+  expect([alerts(), searches(), document.activeElement]).toEqual([
+    ["Type a whole address, such as name@example.com."],
+    1,
+    field,
+  ]);
+  await fill("A whole email address", "moana@example.com");
+  expect(alerts()).toEqual([""]);
+  await done();
+  expect([dialog(), searches(), last()]).toEqual([
+    null,
+    2,
+    { from: [{ kind: "email", value: "moana@example.com" }] },
+  ]);
+  expect(document.activeElement).toBe(button("From: moana@example.com"));
+  // One that is there already is no change. Clear takes out what was typed too.
+  await press("From: moana@example.com");
+  await fill("A whole email address", "moana@example.com");
+  await done();
+  expect([dialog(), searches()]).toEqual([null, 2]);
+  await press("From: moana@example.com");
+  await fill("A whole email address", "hemi");
+  await press("Clear");
+  await done();
+  expect([dialog(), searches(), last()]).toEqual([null, 3, undefined]);
+});
+
+test("Enter in the field for an address adds it, and the dialog stays", async () => {
+  await show("/everything");
+  await press("From");
+  await fill("A whole email address", "moana@example.com");
+  const field = screen.getByLabelText<HTMLInputElement>("A whole email address");
+  await after(() => fireEvent.submit(field.form ?? field));
+  expect([ticks()[0], field.value]).toEqual([["moana@example.com", true], ""]);
+  await done();
+  expect([searches(), filters()[0]]).toEqual([1, "From: moana@example.com"]);
 });
 
 test("no more than ten senders can be chosen", async () => {
@@ -449,6 +528,13 @@ test("no more than ten senders can be chosen", async () => {
   }
   expect(ticks().filter(([, isOn]) => isOn)).toHaveLength(10);
   expect(alerts()).toEqual(["You can choose up to 10."]);
+  // Nor by typing one.
+  await fill("A whole email address", "moana@example.com");
+  await done();
+  expect([alerts(), searches()]).toEqual([["You can choose up to 10."], 1]);
+  await tick("p0@example.com");
+  await done();
+  expect([dialog(), searches(), filters()[0]]).toEqual([null, 2, "From: 10 people"]);
 });
 
 test("with a sender, no words are needed, and its newest mail is listed", async () => {
@@ -469,7 +555,7 @@ test("with a sender, no words are needed, and its newest mail is listed", async 
   // Without the sender there is nothing left to search for. What there is stays.
   await press("From: Hemi Walker");
   await press("Clear");
-  await close();
+  await done();
   expect([at(tab), searches(), alerts(), filters()]).toEqual([WHERE, 3, [], UNSET]);
   expect([cards().length, document.activeElement]).toEqual([2, button("From")]);
 });
@@ -500,7 +586,7 @@ test("the time is counted back again when Refresh searches", async () => {
   await press("When: Any time");
   expect(document.activeElement).toBe(screen.getByRole("radio", { name: "Any time" }));
   await tick("Last 7 days", "radio");
-  await close();
+  await done();
   const first = new Date(Date.now() - 7 * 86_400_000).toISOString();
   expect(last()).toEqual({ since: first });
   expect(filters()[1]).toBe("When: Last 7 days");
@@ -510,27 +596,61 @@ test("the time is counted back again when Refresh searches", async () => {
   expect(searches()).toBe(3);
 });
 
-test("days can be chosen, and a last day before the first isn't searched", async () => {
+test("days can be chosen", async () => {
   await show("/everything");
   await find();
   await press("When: Any time");
   await tick("Choose dates", "radio");
-  await close();
+  await done();
   expect(searches()).toBe(1);
   await press("When: Any time");
   await tick("Choose dates", "radio");
-  await fill("From", "2026-12-24");
-  await fill("To", "2026-12-01");
-  expect(alerts()).toEqual(["The last day is before the first."]);
-  await close();
-  expect([searches(), filters()[1]]).toEqual([1, "When: Any time"]);
-  await press("When: Any time");
-  await tick("Choose dates", "radio");
   await fill("To", "2026-12-24");
-  await close();
+  await done();
   expect(last()).toEqual({ before: new Date(2026, 11, 25).toISOString() });
   await press(/^When: Until/);
   expect(screen.getByLabelText<HTMLInputElement>("To").value).toBe("2026-12-24");
+});
+
+test("with days that can't be searched, Done says why, and the dialog stays", async () => {
+  await show("/everything");
+  await find();
+  await press("When: Any time");
+  await tick("Choose dates", "radio");
+  const [first, second] = ["From", "To"].map((name) =>
+    screen.getByLabelText<HTMLInputElement>(name),
+  );
+  await fill("From", "2026-12-24");
+  await fill("To", "2026-12-01");
+  // Somebody may still be typing.
+  expect(alerts()).toEqual([""]);
+  await done();
+  expect([alerts(), searches()]).toEqual([["The last day is before the first."], 1]);
+  expect(document.activeElement).toBe(second);
+  await fill("To", "2026-12-31");
+  expect(alerts()).toEqual([""]);
+  await fill("From", "0202-12-24");
+  await done();
+  expect(alerts()).toEqual(["jmail can’t search by that date."]);
+  expect(document.activeElement).toBe(first);
+  await tick("Any time", "radio");
+  expect(alerts()).toEqual([""]);
+  await done();
+  expect([dialog(), searches()]).toEqual([null, 1]);
+});
+
+test("a day that was only partly typed isn't taken for an empty one", async () => {
+  await show("/everything");
+  await find();
+  await press("When: Any time");
+  await tick("Choose dates", "radio");
+  const second = screen.getByLabelText<HTMLInputElement>("To");
+  // Its value is then empty, and only this tells.
+  Object.defineProperty(second, "validity", { value: { badInput: true } });
+  await fill("From", "2026-12-24");
+  await done();
+  expect(alerts()).toEqual(["Type the whole date, or leave it empty."]);
+  expect([document.activeElement, searches()]).toEqual([second, 1]);
 });
 
 const two = () => {
@@ -554,7 +674,7 @@ test("only the account of a label is searched, and only its labels go together",
   const team = screen.getByRole("group", { name: "Labels of Work" });
   expect(team instanceof HTMLFieldSetElement && team.disabled).toBe(true);
   await tick("House");
-  await close();
+  await done();
   expect(world.searched.slice(2)).toEqual([["home", "roof"]]);
   expect(last()).toEqual({ labels: ["lb_a", "lb_b"] });
   expect([filters()[3], sections(), cards()]).toEqual([

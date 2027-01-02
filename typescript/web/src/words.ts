@@ -19,7 +19,7 @@ export interface Line {
 }
 
 /** What it takes to say a step. */
-interface Given {
+export interface Given {
   names: RuleParts;
   /** The event that the rule is for. */
   when: string;
@@ -27,9 +27,15 @@ interface Given {
 }
 
 /** What core says of a value or an argument. */
-type Sort = Pick<RuleParts["modules"][number]["takes"][number], "key" | "name" | "kind" | "values">;
+export type Sort = Pick<
+  RuleParts["modules"][number]["takes"][number],
+  "key" | "name" | "kind" | "values"
+> & { about?: string };
 
-const UNKNOWN = "something that this app doesn’t know";
+export const UNKNOWN = "something that this app doesn’t know";
+/** What stands for something that the user still has to choose. */
+const OPEN = "…";
+const ONLY_OPEN: Part[] = [{ as: "value", text: OPEN }];
 const ONLY_UNKNOWN: Part[] = [
   { as: "value", text: UNKNOWN.replace(/^./, (first) => first.toUpperCase()) },
 ];
@@ -46,10 +52,12 @@ export function lineOf(step: unknown, given: Given): Line {
   const { run, do: act, if: test, stop, args } = fields(step);
   const kindOf = (id: string) => byId(steps, id)?.name;
   if (typeof run === "string") {
-    return { kind: kindOf("run"), parts: saysPart(byId(modules, run), args, given) };
+    const parts = run === "" ? ONLY_OPEN : saysPart(byId(modules, run), args, given);
+    return { kind: kindOf("run"), parts };
   }
   if (typeof act === "string") {
-    return { kind: kindOf("do"), parts: saysPart(byId(actions, act), args, given) };
+    const parts = act === "" ? ONLY_OPEN : saysPart(byId(actions, act), args, given);
+    return { kind: kindOf("do"), parts };
   }
   if (stop === true) {
     const text = "No rule below it in this list runs";
@@ -58,7 +66,8 @@ export function lineOf(step: unknown, given: Given): Line {
   const asks: unknown[] = Array.isArray(test) ? test : [];
   const [ref, how, values = []] = asks;
   if (typeof ref === "string" && typeof how === "string" && Array.isArray(values)) {
-    return { kind: kindOf("if"), parts: saysTest(ref, how, values, given) };
+    const parts = ref === "" ? ONLY_OPEN : saysTest(ref, how, values, given);
+    return { kind: kindOf("if"), parts };
   }
   return { kind: undefined, parts: [{ as: "value", text: `A step with ${UNKNOWN}` }] };
 }
@@ -127,8 +136,25 @@ function refOf(ref: string, given: Given): { path: string; sort: Sort } | undefi
   return giver && sort && { path: `${giver.name} › ${sort.name}`, sort };
 }
 
+/** What a value from above is called, if the app knows it. */
+export const nameOf = (ref: string, given: Given) => refOf(ref, given)?.path ?? UNKNOWN;
+
+/** Whether what a value is named after gives it. `nobody knows` is for one that the app doesn't know. */
+export function givenBy(ref: string, given: Given): "something" | "nothing" | "nobody knows" {
+  const [of = ""] = ref.split(".");
+  const { trigger, modules, actions } = given.names;
+  const isKnown = of === trigger.id || [...modules, ...actions].some(({ id }) => id === of);
+  return refOf(ref, given) ? "something" : isKnown ? "nothing" : "nobody knows";
+}
+
+/** What sort of value it is, and its name. */
+export const sortOf = (ref: string, given: Given) => refOf(ref, given)?.sort;
+
 /** What is given to an argument, or compared with a value. */
-function valueOf(value: unknown, sort: Sort | undefined, given: Given): string {
+export function valueOf(value: unknown, sort: Sort | undefined, given: Given): string {
+  if (value === undefined) {
+    return OPEN;
+  }
   const { ref, id } = fields(value);
   if (typeof ref === "string") {
     return refOf(ref, given)?.path ?? UNKNOWN;
