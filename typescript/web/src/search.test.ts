@@ -1,13 +1,35 @@
 import { expect, test } from "vitest";
 import { result, thread } from "./fakes";
-import { type Found, nearIn, saysFound, saysLimited, saysOnlyWords } from "./search";
+import {
+  backTo,
+  type Found,
+  type Given,
+  nearIn,
+  resultsIn,
+  saysFound,
+  saysLimited,
+  saysMissing,
+  saysOnlyWords,
+} from "./search";
 
 const WORDS = { foundBy: ["words"] as const };
 const NEAR = { foundBy: ["meaning"] as const };
 const one = (id: string, { foundBy }: { foundBy: readonly ("words" | "meaning")[] }) =>
   result(thread({ id }), { foundBy: [...foundBy] });
-const came = (...results: ReturnType<typeof one>[]): Found => ({
-  given: { results, searchedByMeaning: true, asked: 1 },
+const answer = (results: ReturnType<typeof one>[], more: Partial<Given> = {}): Given => ({
+  results,
+  searchedByMeaning: true,
+  sent: { text: "roof" },
+  asked: 1,
+  ...more,
+});
+const came = (...results: ReturnType<typeof one>[]): Found => ({ given: answer(results) });
+/** What core answers without a text. */
+const listed = (number: number, more: Partial<Given> = {}): Found => ({
+  given: answer(
+    Array.from({ length: number }, (_none, nth) => one(`t${nth}`, { foundBy: [] })),
+    { sent: {}, searchedByMeaning: false, ...more },
+  ),
 });
 const many = (number: number, by: typeof WORDS | typeof NEAR = WORDS) =>
   came(...Array.from({ length: number }, (_none, nth) => one(`t${nth}`, by)));
@@ -20,6 +42,15 @@ test.each<[string, Found, number, string]>([
   ["for five", many(5), 5, "5 conversations, the best match first"],
   ["for five, of which one is gone", many(5), 4, "4 conversations, the best match first"],
   ["for two, which are both gone", many(2), 0, "There’s nothing here any more."],
+  ["for a sender", listed(50), 50, "50 conversations, the newest first"],
+  ["for a sender of one", listed(1), 1, "1 conversation"],
+  ["for a sender of none", listed(0), 0, "No email matches this."],
+  [
+    "that went further back",
+    { ...many(50), further: [answer([one("z", WORDS)])] },
+    51,
+    "51 conversations",
+  ],
   ["for as many as core gives", many(50), 50, "The best 50 matches"],
   [
     "that are only close",
@@ -50,10 +81,50 @@ test("only what is close in meaning is marked, and not if all are", () => {
 });
 
 test("if only the words were searched, a line says so", () => {
-  const given = { results: [], searchedByMeaning: false, asked: 1 };
+  const given = answer([], { searchedByMeaning: false });
   expect(saysOnlyWords({ given })).toContain("Only the words were searched just now.");
   expect(saysOnlyWords(many(1))).toBeUndefined();
   expect(saysOnlyWords({})).toBeUndefined();
+  // There were no words, so that is no trouble.
+  expect(saysOnlyWords(listed(1))).toBeUndefined();
+});
+
+test("what comes from further back is after the rest, with no thread twice", () => {
+  const found: Found = {
+    given: answer([one("a", WORDS), one("b", NEAR)], { completeBackTo: "2026-12-03T00:00:00Z" }),
+    further: [
+      answer([one("b", WORDS), one("c", WORDS)], {
+        asked: 2,
+        completeBackTo: "2026-11-03T00:00:00Z",
+      }),
+    ],
+  };
+  const those = resultsIn(found).map(({ thread: { id }, asked }) => [id, asked]);
+  expect(those).toEqual([
+    ["a", 1],
+    ["b", 1],
+    ["c", 2],
+  ]);
+  expect([...nearIn(found)]).toEqual(["b"]);
+  expect(backTo(found)).toBe("2026-11-03T00:00:00Z");
+  expect(backTo({ ...found, further: [answer([])] })).toBeUndefined();
+  expect(backTo({})).toBeUndefined();
+});
+
+const missing = (found: Found) => saysMissing(found, "en-NZ", "Pacific/Auckland");
+test("under the results it says what may be missing", () => {
+  const completeBackTo = "2026-12-02T20:00:00Z";
+  expect(missing({})).toEqual([]);
+  expect(missing(many(2))).toEqual([]);
+  expect(missing({ given: answer([], { completeBackTo }) })).toEqual([
+    "Before 3 December 2026, only mail with your words was found.",
+  ]);
+  expect(missing(listed(2, { completeBackTo }))).toEqual([
+    "Only mail since 3 December 2026 was looked at.",
+  ]);
+  expect(missing({ given: answer([], { incomplete: true }) })).toEqual([
+    "Some email that matches may be missing. More filters or a shorter time may help.",
+  ]);
 });
 
 test.each([

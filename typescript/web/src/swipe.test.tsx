@@ -65,6 +65,7 @@ const page = (threads: Thread[], batch?: BatchNow) => (
     onSearch={nothing}
     onClear={nothing}
     onSearchAgain={nothing}
+    onSearchBack={nothing}
     onManage={() => undefined}
     onGo={opened}
     onMove={moved}

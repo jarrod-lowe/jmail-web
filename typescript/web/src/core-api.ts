@@ -1,5 +1,5 @@
 // Made by openapi-typescript 7.13.0 from api/openapi.yaml in jmail-core, at commit
-// 667b1f153d7b08b61d9245ee88392b99e9ef1fa6.
+// 9158a56d7ca4b7f22e99ca1b76e4abe0133e7db3.
 // docs/ARCHITECTURE.md says how to make it again.
 
 /**
@@ -354,11 +354,14 @@ export interface paths {
     /**
      * Finds threads by the words in their messages, and by what those mean
      * @description Gives up to 50, the best first, and there is no next page: to find others, look for something else. Threads in trash or
-     *     spam are left out.
+     *     spam are left out, unless `places` names those.
      *
      *     With `filters`, a message has to fit all of them to be found. The text can be left out if they name a sender. Then the
      *     threads with messages from that sender are listed, those with the newest such message first. Messages from before core
      *     kept a list for each address aren't there.
+     *
+     *     Places, labels, unread and flagged are about the message's thread as it is now. One of the account's own labels that isn't
+     *     there or is deleted gets a 404, and a place that there isn't a 400.
      *
      *     If the text has a code, an address or something in double quotes, the words count for more. A phrase in quotes isn't
      *     always found as a whole.
@@ -2361,6 +2364,33 @@ export interface components {
        * @example 2027-01-01T00:00:00Z
        */
       before?: string;
+      /**
+       * @description The IDs of places, as startup gives them. The thread is in one of these. Without any, it can be in any but trash and spam
+       * @example [
+       *       "inbox",
+       *       "now"
+       *     ]
+       */
+      places?: string[];
+      /**
+       * @description The account's own labels, all of which the thread has
+       * @example [
+       *       "lb_mfrggzdfmztwq2lknnwg23tpob"
+       *     ]
+       */
+      labels?: components["schemas"]["LabelId"][];
+      /**
+       * @description Always true: the thread is unread
+       * @example true
+       * @enum {boolean}
+       */
+      unread?: true;
+      /**
+       * @description Always true: the thread has the label `flagged`
+       * @example true
+       * @enum {boolean}
+       */
+      flagged?: true;
     };
     /** @description What a search found */
     SearchResults: {
@@ -2382,10 +2412,19 @@ export interface components {
        *     nothing from before then is here. To go on from there, search again with this as `before`. A thread can then come
        *     again, for its older messages.
        *
-       *     It is left out if the text has a code, an address or something in double quotes, and for a search with no filters
+       *     It is left out if the text has a code, an address or something in double quotes, for a search with no filters, and with
+       *     `incomplete`
        * @example 2026-12-01T00:00:00Z
        */
       completeBackTo?: string;
+      /**
+       * @description Always true: some threads that fit may be missing. Over 500 messages, fewer if they are long, or very many threads, fit
+       *     the `places`, `labels`, `unread` and `flagged`, so threads that don't were left out of what was found. Narrower
+       *     filters or times help
+       * @example true
+       * @enum {boolean}
+       */
+      incomplete?: true;
     };
     /** @description A thread that a search found */
     SearchResult: {

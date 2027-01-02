@@ -1,4 +1,4 @@
-import { LONGEST_SEARCH } from "./core";
+import { keyOf, readWanted, type Wanted } from "./filters";
 import { type List, listAt, SEARCH } from "./lists";
 
 /**
@@ -11,36 +11,40 @@ import { type List, listAt, SEARCH } from "./lists";
 const KEY = "jmail.searches";
 
 /**
- * The texts of the searches since the login, each by an ID. The browser shows addresses, and nobody can wipe the entries
- * of its history behind this one. So an entry has only the ID, and the texts are where a log out can wipe them: in
- * the tab's storage, for after a reload, and in memory, as a browser may refuse to store them.
+ * What was searched for since the login, each by an ID. The browser shows addresses, and nobody can wipe the entries of its
+ * history behind this one. So an entry has only the ID, and the words and filters are where a log out can wipe them:
+ * in the tab's storage, for after a reload, and in memory, as a browser may refuse to store them.
  */
-export function textsIn(storage: () => Pick<Storage, "getItem" | "setItem" | "removeItem">) {
-  const texts = new Map(attempt(() => read(storage().getItem(KEY))) ?? []);
+export function searchesIn(storage: () => Pick<Storage, "getItem" | "setItem" | "removeItem">) {
+  const searches = new Map(attempt(() => read(storage().getItem(KEY))) ?? []);
   return {
-    /** What the history is to remember of a search. The same text has the same ID. */
-    entry(text: string): { search: string } {
-      const known = [...texts].find(([, one]) => one === text)?.[0];
+    /** What the history is to remember of a search. The same one has the same ID. */
+    entry(wanted: Wanted): { search: string } {
+      const key = keyOf(wanted);
+      const known = [...searches].find(([, one]) => keyOf(one) === key)?.[0];
       const id = known ?? crypto.randomUUID().slice(0, 8);
-      texts.set(id, text);
-      attempt(() => storage().setItem(KEY, JSON.stringify(Object.fromEntries(texts))));
+      searches.set(id, wanted);
+      attempt(() => storage().setItem(KEY, JSON.stringify(Object.fromEntries(searches))));
       return { search: id };
     },
-    /** The text of the search that the history remembers, if this login made it. */
-    textOf(state: unknown): string | undefined {
+    /** The search that the history remembers, if this login made it. */
+    wantedOf(state: unknown): Wanted | undefined {
       const { search: id } = fields(state);
-      return typeof id === "string" ? texts.get(id) : undefined;
+      return typeof id === "string" ? searches.get(id) : undefined;
     },
     forget(): void {
-      texts.clear();
+      searches.clear();
       attempt(() => storage().removeItem(KEY));
     },
   };
 }
 
-function read(kept: string | null): [string, string][] {
+function read(kept: string | null): [string, Wanted][] {
   const all: unknown = JSON.parse(kept ?? "{}");
-  return Object.entries(fields(all)).filter((one): one is [string, string] => isSearchable(one[1]));
+  return Object.entries(fields(all)).flatMap(([id, value]): [string, Wanted][] => {
+    const wanted = readWanted(value);
+    return wanted ? [[id, wanted]] : [];
+  });
 }
 
 /** Does what a browser may refuse, or what may be damaged. Without it, only a reload loses a search. */
@@ -51,10 +55,6 @@ function attempt<T>(what: () => T): T | undefined {
     return undefined;
   }
 }
-
-/** Whether core would take a text to search for. */
-export const isSearchable = (text: unknown): text is string =>
-  typeof text === "string" && text.trim() !== "" && text.length <= LONGEST_SEARCH;
 
 /** That of a thread that was opened from a list, perhaps to show one message first. */
 export const threadEntry = (list: List, message?: string) =>

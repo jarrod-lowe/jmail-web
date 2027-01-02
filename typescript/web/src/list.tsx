@@ -11,7 +11,8 @@ import { type ThreadAddress, threadPath } from "./address";
 import { ChooseBar, useChoosing, whyNotAll } from "./choose";
 import type { Thread } from "./core";
 import { shortTime } from "./dates";
-import { FoundStart, SearchBox } from "./find";
+import { accountsFor, isSearchable, isSet, NO_FILTERS, type Wanted, withoutGone } from "./filters";
+import { ClearFilters, FoundEnd, FoundStart, SearchBox } from "./find";
 import { Fold } from "./fold";
 import { foldsWith, foldTogether } from "./folds";
 import { Front, type FrontNeeds, looksOf, type Ticked } from "./front";
@@ -32,7 +33,7 @@ import {
 import { shownName, visible } from "./names";
 import { Failed, HowMany, howMany, Link, Listing, OlderButton, Subject, useDismiss } from "./parts";
 import { PickLabels } from "./pick";
-import { nearIn } from "./search";
+import { nearIn, resultsIn } from "./search";
 import type { Chosen, Listed, Session } from "./session";
 import { type Side, Smooth } from "./smooth";
 import { BatchEnd, BatchStart, SweepDone } from "./sweep";
@@ -78,12 +79,14 @@ export function ListPage({
   left,
   menu,
   waiting = WAITING.lists[0],
-  sought = "",
+  sought,
+  places = [],
   many,
   batches,
   onSearch,
   onClear,
   onSearchAgain,
+  onSearchBack,
   onManage,
   onGo,
   onMove,
@@ -107,16 +110,20 @@ export function ListPage({
   /** The part of Waiting that its tab leads to. */
   waiting?: List;
   /** What was searched for, if the list is what that found. */
-  sought?: string | undefined;
+  sought?: Wanted | undefined;
+  /** The IDs of all places that there are. */
+  places?: string[];
   /** What can be done with a batch of Sweep. */
   batches?: Pick<Session, "showNew" | "leave"> | undefined;
   /** What can be done with several threads. */
   many: Pick<Session, "moveAll" | "flagAll" | "readAll" | "labelAll" | "tell">;
-  onSearch: (text: string) => void;
+  onSearch: (wanted: Wanted) => void;
   /** The user is done with the search. */
   onClear: () => void;
   /** The user wants an account searched that gave nothing. */
   onSearchAgain: (account: string) => void;
+  /** The user wants an account searched for what is older than all that the search looked at. */
+  onSearchBack: (account: string) => void;
   /** The user wants to change the labels themselves, of an account. */
   onManage: (account: string) => void;
   onGo: (path: string) => void;
@@ -133,7 +140,9 @@ export function ListPage({
   // A label is of one account.
   const having = isLabelList(list)
     ? accounts.filter(({ labels }) => labels.some(({ id }) => id === list.id))
-    : accounts;
+    : sought
+      ? accountsFor(sought.filters, accounts)
+      : accounts;
   const cards = having.flatMap(cardsOf);
   const all = having.flatMap(chosenOf);
   const [unfolded, setUnfolded] = useState<ReadonlySet<string>>(
@@ -278,6 +287,7 @@ export function ListPage({
   const more = {
     onOlder,
     onSearchAgain,
+    onSearchBack,
     isAlone: having.length === 1,
     onArchive: canMoveTo.has(ARCHIVE.id)
       ? (those: Chosen[]) => {
@@ -312,6 +322,19 @@ export function ListPage({
     end();
     void many.moveAll(chosen, place);
   };
+  const choices = {
+    people: having.flatMap(({ page }) => (page?.threads ?? []).flatMap(({ people }) => people)),
+    places,
+    accounts,
+  };
+  const clear = () => {
+    end();
+    onClear();
+  };
+  const isNothing =
+    sought !== undefined &&
+    isSet(sought.filters) &&
+    having.every(({ found }) => found?.given && resultsIn(found).length === 0);
   const looks = [
     "page",
     isEverything && "everything",
@@ -325,15 +348,7 @@ export function ListPage({
           {name}
         </h1>
         {isEverything && (
-          <SearchBox
-            text={sought}
-            isResults={isSearch}
-            onSearch={onSearch}
-            onClear={() => {
-              end();
-              onClear();
-            }}
-          />
+          <SearchBox sought={sought} choices={choices} onSearch={onSearch} onClear={clear} />
         )}
         {tab && tab.lists.length > 1 && (
           <nav className={tab === WAITING ? "parts" : "places"} aria-label={tab.name}>
@@ -351,6 +366,12 @@ export function ListPage({
             ))}
             {isEverything && menu}
           </nav>
+        )}
+        {sought && (
+          <output className="left-out">
+            {withoutGone(sought.filters, accounts) !== sought.filters &&
+              "A label that you chose isn’t there any more, so a search leaves it out."}
+          </output>
         )}
         {failed && isHere && !isSearch && (
           <p className="notice" role="alert">
@@ -379,6 +400,18 @@ export function ListPage({
             : having.map((account) => (
                 <Named key={account.id} account={account} list={list} {...row} {...more} />
               )))}
+        {isNothing && (
+          <ClearFilters
+            onPress={() => {
+              const plain = { ...sought, filters: NO_FILTERS };
+              if (isSearchable(plain)) {
+                onSearch(plain);
+              } else {
+                clear();
+              }
+            }}
+          />
+        )}
       </main>
       {/* It is always there, as a screen reader says only what changes in it. */}
       <p className="unseen" aria-live="polite">
@@ -483,6 +516,7 @@ interface RowNeeds extends FrontNeeds {
 interface MoreNeeds {
   onOlder: (account: string) => void;
   onSearchAgain: (account: string) => void;
+  onSearchBack: (account: string) => void;
   /** It is the only account, so older threads come when the user is near the end. */
   isAlone: boolean;
   /** These are for a batch of Sweep. */
@@ -521,6 +555,7 @@ function Threads({
   account,
   onOlder,
   onSearchAgain,
+  onSearchBack,
   isAlone,
   onArchive,
   onLeave,
@@ -557,14 +592,18 @@ function Threads({
     watcher.observe(button.current);
     return () => watcher.disconnect();
   }, [waits, get]);
-  // The focus goes on to the first that came, and doesn't stay on the button after them.
+  const isComing = older === "loading" || (found?.back !== undefined && "asking" in found.back);
+  // The focus goes on to the first that came, and doesn't stay on the button after them. If none came, the button may be
+  // gone, and it goes to the last there is.
   useLayoutEffect(() => {
-    if (older !== "loading" && asked.current !== undefined) {
-      const first = toFocus(rowsIn(list.current)[asked.current]);
+    if (!isComing && asked.current !== undefined) {
+      const rows = rowsIn(list.current);
+      const first =
+        rows[asked.current] ?? (document.activeElement === document.body && rows.at(-1));
       asked.current = undefined;
-      first?.focus({ preventScroll: true });
+      toFocus(first || undefined)?.focus({ preventScroll: true });
     }
-  }, [older]);
+  }, [isComing]);
   return (
     <>
       {found && (
@@ -618,6 +657,15 @@ function Threads({
           onArchive={onArchive && (() => onArchive(chosenOf(account)))}
           onLeave={() => onLeave(id)}
           onOlder={get}
+        />
+      )}
+      {found && (
+        <FoundEnd
+          found={found}
+          onBack={() => {
+            asked.current = threads.length;
+            onSearchBack(id);
+          }}
         />
       )}
       {more && (

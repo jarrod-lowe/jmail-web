@@ -164,22 +164,33 @@ on core's API, which needs no login. `web` is this client's name there. Any othe
 searched for.
 
 - **The results are a list that only the user gets again.** Each search costs, so nothing else ever searches: no live
-  update, no return to the page and no Undo. Those still fetch Sweep and the counts. `search`, `searchAgain` and "Refresh"
-  in `src/session.ts` are the only ways.
+  update, no return to the page and no Undo. Those still fetch Sweep and the counts. `search`, `searchAgain`, `searchBack`
+  and "Refresh" in `src/session.ts` are the only ways.
 - **A search is sent once.** If there is no answer, or an error, the app doesn't send it again by itself, as it does a
-  change.
+  change. The one exception is a label that is gone, below.
 - **The app keeps what core gave, and when it was asked for that,** as it does for any list. The user's own changes since
   are worked out on top of it in `src/changes.ts`, so they show at once and never go back. No other thread is added, and
   the order stays core's.
-- **All searches since the login are kept in memory,** so Back and Forward don't search again. Asking for the same again
-  does.
+- **A result stays until the next search,** also if it doesn't fit a filter any more. Only one that goes to Trash or Spam
+  leaves, unless the user asked for that place, as core looks there only then.
+- **Each combination of words and filters is a search of its own.** `keyOf` in `src/filters.ts` says which are the same.
+  All since the login are kept in memory, so Back and Forward don't search again. Asking for the same again does.
+- **Times are worked out when the search is sent,** so "Last 7 days" moves on with "Refresh". Days that the user chose
+  start and end where the device is.
 - **Each account answers by itself,** so one that fails or is slow hides nothing of the others.
-- **The text is never in the browser's history,** as the browser keeps and shows that. The entry has a short random ID,
-  and the text is by that ID in the tab's `sessionStorage`, and in memory. `src/entry.ts` does this, and checks what it
-  reads. An ID without a text goes to Everything. The text goes to core in the body of a POST.
+- **A label is of one account.** With one in the filters, the others aren't searched, and don't show.
+- **A label that is gone is left out.** The app drops those that it knows are gone before it searches. Core answers 404
+  for any other. Then the app asks for the account's labels, drops those that aren't there, and searches once more. That
+  404 doesn't count towards core's limit.
+- **How far core looked** comes as `completeBackTo`. "Search further back" sends the same query with that as `before`, and
+  its results go under the others, with no thread twice. They go when the user searches again.
+- **What was searched for is never in the browser's history,** as the browser keeps and shows that. The entry has a short
+  random ID, and the words and filters, with the senders' names, are by that ID in the tab's `sessionStorage`, and in
+  memory. `src/entry.ts` does this, and `readWanted` checks what it reads. An ID without a search goes to Everything. All
+  of it goes to core in the body of a POST.
 - **After a log out nothing of it is left.** The app can't wipe the entries of the history behind the page that shows, but
-  they have only IDs. It wipes the texts when the user logs out, and when a login ends.
-- **If the browser refuses to store the texts,** search still works, and only a reload loses it.
+  they have only IDs. It wipes the searches when the user logs out, and when a login ends.
+- **If the browser refuses to store the searches,** search still works, and only a reload loses it.
 - **A thread from the results has the ID of the message that fits best** in its entry of the history. The app gets older
   messages until that one is there. If it never comes, the thread opens as any other does.
 - **When there can be more searches** comes from core's `Retry-After`, which core lets the page read. A 429 without core's
@@ -473,5 +484,6 @@ only the site and the addresses in [web.yaml](../rdk/web.yaml).
 - **It runs only after this repo's deploys.** A change in core that breaks the app shows at the next one. Core's own tests check
   its calls after each of its deploys.
 - **A search may find nothing,** as core may have stored that email before it had an index to search. So the test checks
-  that the page shows what core answered, whichever it was.
+  that the page shows what core answered, whichever it was. It does the same with a filter, for all places where the
+  email can be.
 - **It leaves out attached pictures,** as it can't reach where core keeps files.

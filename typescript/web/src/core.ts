@@ -29,6 +29,8 @@ export type RuleChange = components["schemas"]["RuleChange"];
 export type RulePosition = components["schemas"]["RulePosition"];
 /** What a search found, the best first. */
 export type SearchResults = components["schemas"]["SearchResults"];
+/** What to search for: a text, or senders in its filters, or both. */
+export type SearchQuery = components["schemas"]["SearchQuery"];
 /** A place that a thread can be in. */
 export type Place = Pick<components["schemas"]["Place"], "id" | "canMoveTo">;
 
@@ -87,8 +89,8 @@ export interface Core {
   list: (account: string, list: string, before?: string) => Promise<ThreadPage>;
   /** A thread, with what its newest messages say. With `before`, older ones in place of those. */
   thread: (account: string, thread: string, before?: string) => Promise<ReadThread>;
-  /** The threads that fit a text, the best first. It is asked once only, as each search costs. */
-  search: (account: string, text: string) => Promise<SearchResults>;
+  /** The threads that fit, the best first, or without a text the newest. It is asked once only, as each search costs. */
+  search: (account: string, query: SearchQuery) => Promise<SearchResults>;
   /** What one message says. */
   body: (account: string, message: Message) => Promise<Body>;
   /** Links to files of a message, in the same order. There is none for a file that is gone. */
@@ -240,8 +242,8 @@ export function openCore(api: string, token: Login["token"], get: typeof fetch):
       }
       return read;
     },
-    search: async (account, text) => {
-      const found = await ask(`accounts/${account}/search`, { text });
+    search: async (account, query) => {
+      const found = await ask(`accounts/${account}/search`, query);
       if (!isSearchResults(found)) {
         throw wrong();
       }
@@ -566,8 +568,13 @@ function isThread(value: unknown): value is Thread {
 }
 
 function isSearchResults(value: unknown): value is SearchResults {
-  const { results, searchedByMeaning } = fields(value);
-  return isListOf(results, isResult) && typeof searchedByMeaning === "boolean";
+  const { results, searchedByMeaning, completeBackTo, incomplete } = fields(value);
+  return (
+    isListOf(results, isResult) &&
+    typeof searchedByMeaning === "boolean" &&
+    (completeBackTo === undefined || isTime(completeBackTo)) &&
+    (incomplete === undefined || typeof incomplete === "boolean")
+  );
 }
 
 function isResult(value: unknown): value is SearchResults["results"][number] {

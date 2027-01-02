@@ -247,7 +247,8 @@ function Mail({
             />
           }
           waiting={screen.waiting}
-          sought={screen.search?.text}
+          sought={screen.search?.wanted}
+          places={places.map(({ id }) => id)}
           onSearch={session.search}
           onClear={() => {
             if (list === ALL) {
@@ -257,6 +258,7 @@ function Mail({
             }
           }}
           onSearchAgain={(account) => void session.searchAgain(account)}
+          onSearchBack={(account) => void session.searchBack(account)}
           many={session}
           batches={session}
           onManage={manage}

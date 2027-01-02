@@ -615,7 +615,9 @@ const found = (changes: object = {}) => ({
 
 test("what is searched for is in the body, and never in an address", async () => {
   const { get, opened } = core(refuse, () => Response.json(found()));
-  expect((await opened.search("home", "roof quote")).results[0]?.messages).toEqual(["abc"]);
+  expect((await opened.search("home", { text: "roof quote" })).results[0]?.messages).toEqual([
+    "abc",
+  ]);
   expect(get).toHaveBeenCalledTimes(2);
   const [address, init] = get.mock.calls[1] ?? [];
   expect(address).toBe(`${API}/v1/accounts/home/search`);
@@ -627,7 +629,7 @@ test.each<[string, () => Response]>([
   ["no answer", () => Response.error()],
 ])("a search that gets %s isn't sent again, as each one costs", async (_name, given) => {
   const { get, opened } = core(given);
-  await expect(opened.search("home", "roof")).rejects.toThrow(/core|JSON/);
+  await expect(opened.search("home", { text: "roof" })).rejects.toThrow(/core|JSON/);
   expect(get).toHaveBeenCalledTimes(1);
 });
 
@@ -636,7 +638,7 @@ test("a search with no network may have been done, and isn't sent again either",
     throw new TypeError("no network");
   });
   const { search } = openCore(API, async () => "one", get);
-  await expect(search("home", "roof")).rejects.toBeInstanceOf(Unsure);
+  await expect(search("home", { text: "roof" })).rejects.toBeInstanceOf(Unsure);
   expect(get).toHaveBeenCalledTimes(1);
 });
 
@@ -654,7 +656,7 @@ test.each<[string, string | undefined, string | undefined]>([
 ])("after too many searches there can be more %s", async (_name, after, until) => {
   vi.useFakeTimers({ toFake: ["Date"], now: new Date("2027-01-01T00:40:00Z") });
   const { opened } = core(() => limited(LIMIT, after));
-  const error = await opened.search("home", "roof").catch((why: unknown) => why);
+  const error = await opened.search("home", { text: "roof" }).catch((why: unknown) => why);
   vi.useRealTimers();
   expect(error).toBeInstanceOf(Limited);
   expect(error instanceof Limited && error.until?.toISOString()).toBe(until);
@@ -662,7 +664,7 @@ test.each<[string, string | undefined, string | undefined]>([
 
 test("a 429 that isn't from core says nothing of the user's own limit", async () => {
   const { opened } = core(() => limited({ message: "Too Many Requests" }));
-  const error = await opened.search("home", "roof").catch((why: unknown) => why);
+  const error = await opened.search("home", { text: "roof" }).catch((why: unknown) => why);
   expect(error).not.toBeInstanceOf(Limited);
 });
 
@@ -670,13 +672,14 @@ test.each<[string, unknown]>([
   ["nothing", null],
   ["no results", found({ results: undefined })],
   ["no word on how it searched", found({ searchedByMeaning: undefined })],
+  ["no time in what it is complete to", found({ completeBackTo: "then" })],
   ["a result with no thread", found({ results: [{ messages: ["abc"], foundBy: [] }] })],
   ["a result with no message", found({ results: [{ thread: thread(), foundBy: [] }] })],
   ["a result that says no reason", found({ results: [{ thread: thread(), messages: [] }] })],
 ])("a search that gives %s is an error", async (_name, given) => {
-  await expect(core(() => Response.json(given)).opened.search("home", "roof")).rejects.toThrow(
-    "isn't as its document says",
-  );
+  await expect(
+    core(() => Response.json(given)).opened.search("home", { text: "roof" }),
+  ).rejects.toThrow("isn't as its document says");
 });
 
 test.each([
